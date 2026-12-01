@@ -1,0 +1,23 @@
+V24 — 1 décembre 2026 — reprise du paquet V23.
+Sources GPS nominatives consultées ; pas de contrôle terrain.
+44 Wat Phra Ngam (Gate of Time, Khlong Sa Bua): [14.37111, 100.55528] — https://en.wikipedia.org/wiki/Wat_Phra_Ngam
+16 Baan Silapin (Artist's House): [13.7314139, 100.4632083] — https://www.travelfish.org/sight_profile/thailand/bangkok_and_surrounds/bangkok/bangkok/1784
+159 Wat Sri Suphan: [18.7787, 98.9834] — https://en.wikipedia.org/wiki/Wat_Sri_Suphan
+170 Wat Lok Moli: [18.7962444, 98.9826417] — https://en.wikipedia.org/wiki/Wat_Lok_Moli
+46 Wat Maheyong: [14.3636611, 100.5940917] — https://commons.wikimedia.org/wiki/Category:Wat_Maheyong
+14 Wat Thepthidaram: [13.753452, 100.504219] — https://en.wikipedia.org/wiki/Wat_Thepthidaram
+8 Wat Ratchanatdaram (Loha Prasat): [13.755616, 100.50393] — https://en.wikipedia.org/wiki/Wat_Ratchanatdaram
+6 Wat Yan Nawa: [13.7173, 100.5136] — https://en.wikipedia.org/wiki/Wat_Yannawa
+2 Wat Paknam Phasi Charoen: [13.7217, 100.4703] — https://en.wikipedia.org/wiki/Wat_Paknam_Bhasicharoen
+Photographies inchangées ; aucune inspection visuelle nouvelle.
+Objectif de 50 à 100 fiches non atteint.
+Totaux: 31 GPS, 56 photos.
+V25 — 4 GPS, centres de sites OpenStreetMap via Mapcarta, recoupés par sources nominatives. Pas de contrôle terrain.
+11 Wat Kalayanamit: 13.74006, 100.49128 — https://mapcarta.com/fr/15566140
+12 Wat Prayurawongsawat: 13.73671, 100.49551 — https://mapcarta.com/W304092138
+47 Wat Kudidao: 14.36319, 100.58996 — https://mapcarta.com/W570490957
+48 Wat Lokayasutharam: 14.35556, 100.5525 — https://mapcarta.com/fr/35530442
+Totaux: 35 GPS, 56 photos.
+
+V26 : 5 GPS ajoutés, sources et limites dans les fiches. Aucun nouveau contrôle photo.
+{'162': (18.8655, 99.351, 'https://en.wikipedia.org/wiki/Mae_Kampong', 'Centre du village, pas un hébergement.'), '167': (19.900333, 99.039306, 'https://en.wikipedia.org/wiki/Doi_Ang_Khang', 'Repère montagne, pas départ de randonnée.'), '179': (18.89062, 98.86112, 'https://mapcarta.com/26915562', 'Repère du jardin, entrée non vérifiée.'), '276': (14.43554, 101.41414, 'https://thailandnavigator.com/places/haew-suwat-waterfall', 'Cascade, pas parking.'), '277': (14.28968, 101.38816, 'https://thailandnavigator.com/places/haew-narok-waterfall-khao-yai', 'Cascade, pas parking. Accès au belvédère à confirmer : pont détruit en septembre 2026.')}

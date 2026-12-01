@@ -1,0 +1,1 @@
+Remplacer les cinq fichiers web à la racine du dépôt GitHub Pages. Ne pas supprimer les autres fichiers. Photos distantes et fond routier nécessitent Internet. Test hors ligne réel restant à faire.
