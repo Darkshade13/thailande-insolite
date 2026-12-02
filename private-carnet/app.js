@@ -23,9 +23,20 @@ function uiProgress(done,total){const bar=node('div');bar.className='progress';b
 function uiNav(){const nav=$('nav');nav.replaceChildren();const primary=['home','planning','hotels','budget'];const rail=node('div');rail.className='nav-rail';const extras=node('div');extras.className='nav-extras';extras.id='nav-extras';extras.hidden=true;function tab(id){const b=button('',()=>navigate(id));b.className='nav-tab';b.append(uiIcon(sectionVisuals[id][0]),node('span',sections[id]));b.setAttribute('aria-pressed',String(section===id));return b}for(const id of primary)rail.append(tab(id));const more=button('',()=>{extras.hidden=!extras.hidden;more.setAttribute('aria-expanded',String(!extras.hidden))});more.className='nav-tab nav-more';more.append(uiIcon('menu'),node('span','Plus'));more.setAttribute('aria-controls',extras.id);more.setAttribute('aria-expanded','false');if(!primary.includes(section))more.classList.add('nav-current');rail.append(more);for(const id of Object.keys(sections).filter(k=>!primary.includes(k)))extras.append(tab(id));nav.append(rail,extras);document.body.dataset.section=section}
 function uiActionMenu(a,actions){const d=node('details');d.className='ui-manage';d.append(node('summary','Gérer cet élément'),actions);a.append(d)}
 
+function journeyDates(rows){
+ const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d));
+ const planning=rows.filter(x=>x.section==='planning'&&valid(x.day)).map(x=>x.day).sort();
+ const stays=rows.filter(x=>x.section==='hotels'&&valid(x.day)).sort((a,b)=>a.day.localeCompare(b.day));
+ const first=stays[0]?.day;let departure=null;
+ if(first){const d=new Date(first+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);departure=d.toISOString().slice(0,10)}
+ const outbound=rows.filter(x=>x.section==='transports'&&valid(x.day)&&(!first||x.day<=first)&&/\b(vol|flight|avion|décollage)\b/i.test(x.title||'')).map(x=>x.day).sort()[0];
+ const start=[departure,outbound,planning[0]].filter(Boolean).sort()[0];
+ const end=[planning.at(-1),...stays.map(hotelEnd).filter(valid)].filter(Boolean).sort().at(-1);
+ return {start,end};
+}
 function renderHome(out){
  out.replaceChildren(uiHeading('home','Notre voyage','Un carnet pour préparer et vivre notre escapade à deux.'));
- const dated=items.filter(x=>x.section==='planning'&&x.day).sort((a,b)=>a.day.localeCompare(b.day));const start=dated[0]?.day,end=dated.at(-1)?.day;
+ const {start,end}=journeyDates(items);
  const hero=node('article');hero.className='hero home-hero';hero.append(node('small','THAÏLANDE · NOTRE ESCAPADE'));
  if(start&&end){const today=new Date().toLocaleDateString('sv-SE');const days=Math.round((Date.parse(start)-Date.parse(today))/86400000);hero.append(node('h3',days>0?'J−'+days:today<=end?'En voyage':'Nos souvenirs'),node('p',days>0?'Avant le départ':today<=end?'Notre escapade est en cours':'Notre voyage est terminé'),node('small',hotelDateShort(start)+' — '+hotelDateShort(end)))}else hero.append(node('h3','Notre escapade'),node('p','Retrouvez votre itinéraire et vos réservations.'));
  const go=button('Découvrir le planning',()=>navigate('planning'));go.className='hero-action';hero.append(go);out.append(hero);
@@ -105,7 +116,7 @@ function draw(){const hotel=items.find(x=>x.id===nearHotelId&&x.section==='hotel
 
 
 let selectedDay=null;
-function tripDays(){const ds=[...new Set(items.filter(x=>x.section==='planning'&&x.day&&/^\d{4}-\d{2}-\d{2}$/.test(x.day)).map(x=>x.day))].sort();return ds}
+function tripDays(){const {start,end}=journeyDates(items);const ds=[...new Set(items.filter(x=>x.section==='planning'&&x.day&&/^\d{4}-\d{2}-\d{2}$/.test(x.day)).map(x=>x.day).concat([start,end].filter(Boolean)))].sort();return ds}
 function shortDay(d){return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short'})}
 function departureISO(value){const str=String(value||'').trim().toLowerCase();let y,m,d;const iso=str.match(/^(\d{4})-(\d{2})-(\d{2})$/),numeric=str.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/),french=str.match(/^(\d{1,2})(?:er)?\s+([a-zéèûô.]+)\s+(\d{4})$/u);if(iso){[,y,m,d]=iso}else if(numeric){[,d,m,y]=numeric}else if(french){d=french[1];y=french[3];const month=french[2].replace(/\.$/,'');const months=[['janvier','janv'],['février','févr','fevrier','fevr'],['mars'],['avril','avr'],['mai'],['juin'],['juillet','juil'],['août','aout'],['septembre','sept'],['octobre','oct'],['novembre','nov'],['décembre','déc','decembre','dec']];m=months.findIndex(a=>a.includes(month))+1}else return null;const normalized=String(y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');const dt=new Date(normalized+'T12:00:00Z');return Number.isFinite(dt.getTime())&&dt.toISOString().slice(0,10)===normalized?normalized:null}
 function hotelsForDay(day){return items.filter(x=>{if(x.section!=='hotels'||!x.day)return false;const end=hotelEnd(x);return x.day===day||!!end&&x.day<day&&day<=end})}
