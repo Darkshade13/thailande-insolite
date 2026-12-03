@@ -34,6 +34,46 @@ function journeyDates(rows){
  const end=[planning.at(-1),...stays.map(hotelEnd).filter(valid)].filter(Boolean).sort().at(-1);
  return {start,end};
 }
+
+function inspectTrip(rows){
+ const issues=[];
+ const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d));
+ const add=(label,row,group)=>issues.push({label,row,group});
+ const stays=rows.filter(x=>x.section==='hotels').sort((a,b)=>String(a.day||'').localeCompare(String(b.day||'')));
+ let previous=null;
+ for(const x of stays){
+  const end=hotelEnd(x);
+  if(!validDate(x.day)||!validDate(end)||end<=x.day){add('Dates du séjour à vérifier',x,'Hébergements');continue}
+  if(previous&&previous.end!==x.day)add(previous.end<x.day?'Nuit(s) sans hébergement entre deux séjours':'Chevauchement entre deux séjours',x,'Hébergements');
+  if(!previous||end>previous.end)previous={end,x};
+  if(x.status!=='Confirmé'&&x.status!=='Terminé')add('Réservation à confirmer',x,'Hébergements');
+ }
+ for(const x of rows){
+  if(x.section==='transports'){
+   if(!validDate(x.day))add('Date du trajet non renseignée',x,'Transports');
+   if(['À organiser','En attente'].includes(x.status))add('Trajet à finaliser',x,'Transports');
+   if(['Confirmé','Terminé'].includes(x.status)&&/\b(vol|flight|avion|airasia|flight)\b/i.test(x.title)&&!scheduleMeta(x).start&&!/\b(?:[01]?\d|2[0-3])\s*(?:h|:)\s*[0-5]\d\b/i.test(String(x.notes||'')+' '+x.title))add('Horaire de vol à préciser',x,'Transports');
+  }
+  if(costSections.includes(x.section)&&['Confirmé','Terminé'].includes(x.status)){
+   if(x.amount==null||!currencies.includes(x.currency))add('Montant ou devise non renseignés',x,'Budget');
+   else if(!paymentMeta(x))add('Paiement non renseigné',x,'Budget');
+  }
+ }
+ return issues;
+}
+function renderTripAudit(out){
+ const issues=inspectTrip(items),card=node('article');card.className='trip-audit';
+ const title=node('div');title.className='ui-item-title';title.append(uiIcon('check'),node('h3','Contrôle du carnet'));card.append(title,node('small','Vérifications automatiques des données enregistrées. Une alerte invite à vérifier une information ; elle ne signifie pas que la réservation est incorrecte.'));
+ const details=node('details');details.append(node('summary',issues.length?issues.length+' point(s) à vérifier':'Aucun point détecté'));
+ if(!issues.length)details.append(node('p','Dates, statuts et montants contrôlés selon les données disponibles.'));
+ for(const group of ['Hébergements','Transports','Budget']){
+  const found=issues.filter(x=>x.group===group);if(!found.length)continue;
+  details.append(node('h3',group+' · '+found.length));
+  for(const issue of found){const row=node('div');row.className='trip-audit-row';const info=node('div');info.append(node('strong',issue.row.title),node('small',issue.label));if(issue.row.day)info.append(node('small',hotelDateShort(issue.row.day)));const go=button('Vérifier',()=>{if(group==='Budget'){navigate('budget');$('budget-audit')?.scrollIntoView({block:'start',behavior:'smooth'})}else if(issue.row.section==='hotels')openHotel(issue.row.id);else if(online()&&authorized)editFromDay(issue.row);else navigate(issue.row.section)});go.className='secondary';row.append(info,go);details.append(row)}
+ }
+ card.append(details);out.append(card);
+}
+
 function renderHome(out){
  out.replaceChildren(uiHeading('home','Notre voyage','Un carnet pour préparer et vivre notre escapade à deux.'));
  const {start,end}=journeyDates(items);
@@ -41,7 +81,7 @@ function renderHome(out){
  if(start&&end){const today=new Date().toLocaleDateString('sv-SE');const days=Math.round((Date.parse(start)-Date.parse(today))/86400000);hero.append(node('h3',days>0?'J−'+days:today<=end?'En voyage':'Nos souvenirs'),node('p',days>0?'Avant le départ':today<=end?'Notre escapade est en cours':'Notre voyage est terminé'),node('small',hotelDateShort(start)+' — '+hotelDateShort(end)))}else hero.append(node('h3','Notre escapade'),node('p','Retrouvez votre itinéraire et vos réservations.'));
  const go=button('Découvrir le planning',()=>navigate('planning'));go.className='hero-action';hero.append(go);out.append(hero);
  const g=node('div');g.className='home-tile-grid';for(const id of ['planning','hotels','transports','activites','checklist','budget','atlas','infos','documents']){const list=items.filter(x=>x.section===id&&!isAtlasFav(x)),ready=list.filter(x=>['Confirmé','Terminé'].includes(x.status)).length;const a=button('',()=>navigate(id));a.className='home-tile';const top=node('div');top.className='home-tile-top';top.append(uiIcon(sectionVisuals[id][0]),uiIcon('chevron'));a.append(top,node('strong',sections[id]));const caption={planning:'Jour par jour',hotels:list.length?ready+' / '+list.length+' confirmés':'Nos hébergements',transports:list.length?ready+' / '+list.length+' confirmés':'Nos trajets',activites:list.length?list.length+' idée'+(list.length===1?'':'s'):'Nos expériences',checklist:list.length?ready+' / '+list.length+' terminés':'Nos préparatifs',budget:'Dépenses & paiements',atlas:'Carte & favoris',infos:'À portée de main',documents:'Réservations privées'}[id];a.append(node('small',caption));if(['hotels','transports','checklist'].includes(id)&&list.length)a.append(uiProgress(ready,list.length));g.append(a)}out.append(g);
- const pending=items.filter(x=>['En attente','À organiser'].includes(x.status)&&['transports','checklist','activites'].includes(x.section));const panel=node('article');panel.className='home-pending';panel.append(node('h3','À organiser'));for(const x of pending.slice(0,6)){const row=button('',()=>navigate(x.section));row.className='home-pending-row';const content=node('span');content.append(node('strong',x.title),node('small',sections[x.section]+(x.day?' · '+hotelDateShort(x.day):'')));row.append(uiIcon(sectionVisuals[x.section][0]),content,uiIcon('chevron'));panel.append(row)}if(!pending.length)panel.append(node('p','Aucune tâche en attente.'));out.append(panel);const refresh=button('Actualiser les informations',()=>reload());refresh.className='secondary ui-refresh';out.append(refresh)
+ const pending=items.filter(x=>['En attente','À organiser'].includes(x.status)&&['transports','checklist','activites'].includes(x.section));const panel=node('article');panel.className='home-pending';panel.append(node('h3','À organiser'));for(const x of pending.slice(0,6)){const row=button('',()=>navigate(x.section));row.className='home-pending-row';const content=node('span');content.append(node('strong',x.title),node('small',sections[x.section]+(x.day?' · '+hotelDateShort(x.day):'')));row.append(uiIcon(sectionVisuals[x.section][0]),content,uiIcon('chevron'));panel.append(row)}if(!pending.length)panel.append(node('p','Aucune tâche en attente.'));out.append(panel);renderTripAudit(out);const refresh=button('Actualiser les informations',()=>reload());refresh.className='secondary ui-refresh';out.append(refresh)
 }
 const dateLabel=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'Sans date';
 const icons={home:'⌂',planning:'▦',hotels:'⌑',transports:'✈',budget:'€',checklist:'✓',activites:'✦',atlas:'⌖',infos:'ⓘ',documents:'▤'};
@@ -103,7 +143,7 @@ function hotelPanel(a,x){
 
 let atlasData=null,atlasPromise=null;
 let atlasFilter={query:'',province:'',cat:'',gps:false,photo:false,fav:false,limit:30};
-function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v11.3').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
+function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v11.4').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
 function atlasFavId(x){return 'atlas-favori:'+String(x.id)}
 function isAtlasFav(x){return x.section==='infos'&&String(x.notes||'').startsWith('atlas-favori:')}
 function favRow(p){return items.find(x=>isAtlasFav(x)&&x.notes===atlasFavId(p))}
