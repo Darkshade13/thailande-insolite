@@ -1,4 +1,4 @@
-const CACHE='carnet-public-shell-v10.5';
+const CACHE='carnet-public-shell-v11.0';
 const scope=self.registration.scope;
 const shell=new URL('index.html',scope).href;
 const atlas=new URL('../index.html',scope).href;
