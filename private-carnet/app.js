@@ -86,7 +86,12 @@ const destinationThemes={
  airport:{name:'Aéroport',sub:'Ciel et voyage',sky:'#a5bfd8',sun:'#f3dfb2',far:'#7894b2',mid:'#566f96',near:'#263d5c',accent:'#d9e4ed'}
 };
 function destinationKey(value){const s=geoNorm(value).replace(/[-_]/g,' ');if(/airport|aeroport|suvarnabhumi|don mueang|\b(?:bkk|dmk)\b/.test(s)&&!/ten six hundred/.test(s))return 'airport';if(/ayutthaya|ayuthaya|bang pa.in/.test(s))return 'ayutthaya';if(/mae kampong|lazula/.test(s))return 'mae';if(/chiang mai|99 the heritage/.test(s))return 'chiang';if(/koh lanta|ko lanta|anda lanta|casa blanca/.test(s))return 'lanta';if(/khao\s*yai|civilai/.test(s))return 'khao';if(/bangkok|ten six hundred/.test(s))return 'bangkok';return null}
-function hotelTheme(x){return destinationKey(x?.title)||destinationKey(hotelInfo(x?.notes).info.Adresse)}
+function hotelTheme(x){
+ const address=hotelInfo(x?.notes).info.Adresse;
+ const location=geoNorm([x?.title,address].filter(Boolean).join(' '));
+ if(/suvarnabhumi|don[ -]?mueang|bangkok|\bbkk\b|\bdmk\b/.test(location)&&destinationKey(location)==='airport')return 'bangkok';
+ return destinationKey(x?.title)||destinationKey(address)
+}
 function themeForDay(day){
  const plans=items.filter(x=>x.section==='planning'&&x.day===day);
  const keys=plans.map(x=>destinationKey(x.title));
@@ -95,7 +100,7 @@ function themeForDay(day){
  const stayKey=hotelTheme(arrival||active);
  if(stayKey)return stayKey;
  const lastStay=stays.find(h=>hotelEnd(h)===day);
- if(lastStay&&hotelTheme(lastStay)==='airport')return 'airport';
+ if(lastStay&&['bangkok','airport'].includes(hotelTheme(lastStay)))return hotelTheme(lastStay);
  const flight=items.some(x=>x.section==='transports'&&x.day===day&&/\b(vol|flight|avion|décollage)\b/i.test(x.title||''));
  return keys.find(k=>k&&k!=='airport')||keys.find(Boolean)||(flight?'airport':hotelTheme(lastStay))||null
 }
@@ -206,7 +211,7 @@ function hotelPanel(a,x){
 
 let atlasData=null,atlasPromise=null;
 let atlasFilter={query:'',province:'',cat:'',gps:false,photo:false,fav:false,limit:30};
-function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v11.7').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
+function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v11.8').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
 function atlasFavId(x){return 'atlas-favori:'+String(x.id)}
 function isAtlasFav(x){return x.section==='infos'&&String(x.notes||'').startsWith('atlas-favori:')}
 function favRow(p){return items.find(x=>isAtlasFav(x)&&x.notes===atlasFavId(p))}
