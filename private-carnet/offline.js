@@ -4,7 +4,7 @@ const enc=new TextEncoder(),dec=new TextDecoder();
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
 const link=(label,url)=>{const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
 const btn=(label,fn)=>{const b=node('button',label);b.type='button';b.onclick=fn;return b};
-const b64=bytes=>btoa(Array.from(new Uint8Array(bytes),n=>String.fromCharCode(n)).join(''));
+const b64=bytes=>{const data=new Uint8Array(bytes);let result='';for(let i=0;i<data.length;i+=24576)result+=btoa(String.fromCharCode(...data.subarray(i,i+24576)));return result};
 const un64=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 async function keyFor(pass,salt){const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ITER},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function seal(data,pass){if(pass.length<12)throw Error('Choisissez une phrase secrète de 12 caractères minimum.');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const key=await keyFor(pass,salt);const raw=enc.encode(JSON.stringify(data));if(raw.length>1500000)throw Error('Copie trop volumineuse.');const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('carnet-offline-v1')},key,raw);return JSON.stringify({v:1,salt:b64(salt),iv:b64(iv),cipher:b64(cipher)})}
