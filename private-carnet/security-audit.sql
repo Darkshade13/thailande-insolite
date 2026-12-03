@@ -25,3 +25,14 @@ where n.nspname='public' and p.proname='is_trip_member';
 -- Also check in the dashboard: disable public sign-ups; inspect MFA options,
 -- backups/restore, and test unauthenticated and non-member access using a test account.
 -- The result of these checks does not by itself prove the live service is secure.
+
+-- V12.8: run these read-only checks too; do not share row content or user IDs.
+select count(*) as trip_item_count from public.trip_items;
+select count(*) as document_count, coalesce(sum(case when metadata->>'size' ~ '^[0-9]+$' then (metadata->>'size')::numeric else 0 end),0) as documented_bytes from storage.objects where bucket_id='trip-documents';
+select has_table_privilege('anon','public.trip_items','SELECT') as anon_can_select,
+has_table_privilege('anon','public.trip_items','INSERT') as anon_can_insert,
+has_table_privilege('anon','public.trip_items','UPDATE') as anon_can_update,
+has_table_privilege('anon','public.trip_items','DELETE') as anon_can_delete;
+-- Review the actual plan and last successful database backup in the dashboard.
+-- Database backups do not contain the underlying Storage files; export those separately.
+-- Rehearse restoring backups in a separate project, not the live trip database.
