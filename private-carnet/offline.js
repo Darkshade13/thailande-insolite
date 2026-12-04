@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.6
+// CARNET_RELEASE:14.7
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -73,9 +73,66 @@ function mountFloatingConverter(){
  document.body.append(bubble,dialog);
 }
 function renderGuide(out){const wrap=node('section');wrap.className='practical-guide';wrap.append(node('h2','Le guide pratique'),node('small','Sources officielles consultées le 2 décembre 2026 · à revérifier avant le départ.'));const emergency=node('article');emergency.append(node('h3','Urgences en Thaïlande'));for(const [label,num] of [['Police touristique','1155'],['Urgence médicale','1669'],['Police','191']]){const p=node('p');const a=node('a',num);a.href='tel:'+num;p.append(node('strong',label+' : '),a);emergency.append(p)}emergency.append(node('small','Numéros locaux ; disponibilité depuis un téléphone étranger à vérifier.'),link('Source : Tourism Authority of Thailand','https://www.tourismthailand.org/Plan-Your-Trip/Useful-Call'));wrap.append(emergency);for(const [title,body,label,url] of facts){const a=node('article');a.append(node('h3',title),node('p',body));if(url)a.append(link(label,url));wrap.append(a)}out.append(wrap)}
-function localExists(){try{return !!localStorage.getItem(KEY)}catch{return false}}
+function localExists(){try{return !!(localStorage.getItem('carnet-offline-auto-v1')||localStorage.getItem(KEY))}catch{return false}}
 function validSnapshotDay(d){if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const t=new Date(d+'T12:00:00Z');return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===d}
 function validSnapshot(data){const sections=new Set(['planning','hotels','transports','activites','budget','checklist','infos']);const statuses=new Set(['À organiser','En attente','Confirmé','Terminé']);const ids=new Set();return !!data&&typeof data.date==='string'&&Number.isFinite(Date.parse(data.date))&&Array.isArray(data.rows)&&data.rows.length<=10000&&data.rows.every(x=>{if(!x||typeof x.id!=='string'||!x.id||ids.has(x.id)||!sections.has(x.section)||typeof x.title!=='string'||!x.title.trim()||x.title.length>250||typeof x.notes!=='string'||!statuses.has(x.status)||!(x.day==null||validSnapshotDay(x.day))||!(x.amount==null||typeof x.amount==='number'&&Number.isFinite(x.amount)&&x.amount>=0||typeof x.amount==='string'&&/^\d+(?:\.\d{1,2})?$/.test(x.amount))||!(x.currency==null||['EUR','THB','USD'].includes(x.currency)))return false;ids.add(x.id);return true})}
+
+/* Automatic encrypted copy: separate from old manual backups. No password is persisted. */
+const AUTO_KEY='carnet-offline-auto-v1';
+let autoSession=null,autoGeneration=0,autoStatus='';
+function autoExists(){try{return !!localStorage.getItem(AUTO_KEY)}catch{return false}}
+function setAutoStatus(text){autoStatus=text;const el=document.getElementById('private-offline-status');if(el)el.textContent=text;window.dispatchEvent(new Event('carnet-offline-status'))}
+function clearAutoSession(){autoGeneration++;autoSession=null;setAutoStatus(autoExists()?'Copie chiffrée enregistrée sur cet appareil.':localExists()?'Ancienne copie chiffrée disponible.':'Copie privée non préparée.')}
+function makeSnapshot(rows,owner){const data={date:new Date().toISOString(),owner,rows:rows.filter(x=>['planning','hotels','transports','activites','budget','checklist','infos'].includes(x.section)).map(({id,section,title,day,status,notes,amount,currency})=>({id,section,title,day,status,notes:String(notes||''),amount,currency}))};if(!validSnapshot(data))throw Error('Données locales invalides.');return data}
+async function autoEncrypt(data,session){const raw=enc.encode(JSON.stringify(data));if(raw.length>1500000)throw Error('Copie trop volumineuse.');const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('carnet-offline-v1')},session.key,raw);return JSON.stringify({v:1,salt:b64(session.salt),iv:b64(iv),cipher:b64(cipher)})}
+async function autoDecrypt(raw,key){const p=JSON.parse(raw);if(p.v!==1||typeof p.cipher!=='string'||p.cipher.length>2100000)throw Error('Format non reconnu.');const iv=un64(p.iv);if(iv.length!==12)throw Error('Copie invalide.');const data=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode('carnet-offline-v1')},key,un64(p.cipher))));if(!validSnapshot(data))throw Error('Copie invalide.');return data}
+async function prepareAutoCopy(pass,owner,isCurrent){
+ const generation=++autoGeneration;autoSession=null;
+ const current=()=>generation===autoGeneration&&isCurrent();
+ if(!owner||!current())return false;
+ try{
+  const original=localStorage.getItem(AUTO_KEY);
+  if(pass.length<12){setAutoStatus('Copie automatique non activée : mot de passe de 12 caractères minimum requis.');return false}
+  let salt,key,previous=null;
+  if(original){try{const p=JSON.parse(original);salt=un64(p.salt);if(salt.length!==16)throw Error('Sel invalide');key=await keyFor(pass,salt);previous=await autoDecrypt(original,key);if(previous.owner!==owner)throw Error('Compte différent')}catch{salt=null;key=null;previous=null}}
+  if(!current())return false;
+  if(!previous){
+   const message=original?'La copie automatique existante ne correspond pas à cette identification. La remplacer sur cet appareil après le prochain chargement réussi ?':'Préparer automatiquement le carnet pour une consultation hors connexion sur cet appareil ? Une copie chiffrée sera protégée par votre mot de passe habituel. Aucun mot de passe ne sera conservé. Les justificatifs restent en ligne.';
+   if(!confirm(message)){setAutoStatus('Copie automatique non activée pour cette session.');return false}
+   if(!current())return false;
+   salt=crypto.getRandomValues(new Uint8Array(16));key=await keyFor(pass,salt);
+  }
+  if(!current()||localStorage.getItem(AUTO_KEY)!==original)return false;
+  autoSession={owner,key,salt,expected:original,lastRows:previous?JSON.stringify(previous.rows):null};
+  setAutoStatus(previous?'Copie chiffrée prête · actualisation automatique.':'Préparation de la copie chiffrée…');
+  return true;
+ }catch{if(current())setAutoStatus('Impossible de préparer la copie locale. Les données en ligne restent disponibles.');return false}
+}
+async function syncAutoCopy(rows,isCurrent){
+ const session=autoSession,generation=autoGeneration;
+ const current=()=>session===autoSession&&generation===autoGeneration&&isCurrent();
+ if(!session||!current())return false;
+ try{
+  const data=makeSnapshot(rows,session.owner),signature=JSON.stringify(data.rows);
+  if(signature===session.lastRows&&localStorage.getItem(AUTO_KEY)===session.expected){setAutoStatus('Copie hors connexion à jour.');return true}
+  const sealed=await autoEncrypt(data,session);const verified=await autoDecrypt(sealed,session.key);
+  if(!current())return false;
+  if(verified.owner!==session.owner||JSON.stringify(verified.rows)!==signature)throw Error('Vérification échouée.');
+  if(localStorage.getItem(AUTO_KEY)!==session.expected)throw Error('Copie modifiée dans un autre onglet.');
+  localStorage.setItem(AUTO_KEY,sealed);session.expected=sealed;session.lastRows=signature;
+  setAutoStatus('Copie hors connexion à jour · '+new Date(data.date).toLocaleString('fr-FR'));return true;
+ }catch{if(current())setAutoStatus('Copie locale non actualisée. La sauvegarde précédente est conservée.');return false}
+}
+function renderAutoInfo(out){
+ const card=node('details');card.className='backup-panel';card.append(node('summary','Sauvegarde locale et confidentialité'));
+ const status=node('p',autoStatus|| (autoExists()?'Copie chiffrée présente sur cet appareil.':localExists()?'Ancienne copie chiffrée présente.':'Aucune copie chiffrée sur cet appareil.'));
+ const changed=()=>{if(card.isConnected)status.textContent=autoStatus;else window.removeEventListener('carnet-offline-status',changed)};window.addEventListener('carnet-offline-status',changed);
+ card.append(node('p','La copie automatique est mise à jour après les synchronisations en ligne. Elle reste chiffrée et permet une consultation en lecture seule. Les justificatifs ne sont pas inclus.'),status);
+ const exportBtn=btn('Exporter la sauvegarde chiffrée',()=>{try{const raw=localStorage.getItem(AUTO_KEY)||localStorage.getItem(KEY);if(!raw)throw Error('Aucune copie à exporter.');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=node('a');a.href=url;a.download='carnet-copie-chiffree.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){status.textContent=e.message}});exportBtn.className='secondary';
+ const remove=btn('Effacer les copies de cet appareil',()=>{if(!confirm('Effacer uniquement les copies chiffrées de cet appareil ? Les données en ligne ne changent pas.'))return;try{clearAutoSession();localStorage.removeItem(AUTO_KEY);localStorage.removeItem(KEY);setAutoStatus('Copies locales effacées. Reconnectez-vous pour réactiver la préparation automatique.')}catch{status.textContent='Impossible d’effacer les copies locales.'}});remove.className='secondary';
+ card.append(exportBtn,remove);out.append(card);
+}
+
 function renderSetup(out,rows){const card=node('article');card.append(node('h3','Copie privée hors connexion'),node('p','Facultatif : enregistre sur ce téléphone une copie chiffrée des rubriques du carnet (y compris budget, checklist et favoris). Aucun mot de passe de compte, document joint ni donnée bancaire n’est ajouté automatiquement. La copie ne se synchronise pas automatiquement. Elle permet de retrouver les données après fermeture du carnet, sans Internet.'));const pw=node('input');pw.type='password';pw.autocomplete='new-password';pw.placeholder='Phrase secrète indépendante (12 caractères min.)';pw.setAttribute('aria-label','Phrase secrète hors ligne');const again=node('input');again.type='password';again.autocomplete='new-password';again.placeholder='Confirmer la phrase secrète';again.setAttribute('aria-label','Confirmer la phrase secrète');const status=node('p',localExists()?'Une copie chiffrée existe sur ce téléphone.':'Aucune copie chiffrée sur ce téléphone.');status.setAttribute('role','status');const save=btn('Créer / actualiser la copie chiffrée',async()=>{if(pw.value!==again.value){status.textContent='Les phrases secrètes diffèrent.';return}if(pw.value.length<12){status.textContent='12 caractères minimum.';return}if(localExists()&&!confirm('Remplacer la copie chiffrée de ce téléphone ?'))return;const pass=pw.value;pw.value=again.value='';save.disabled=true;try{const data={date:new Date().toISOString(),rows:rows.filter(x=>['planning','hotels','transports','activites','budget','checklist','infos'].includes(x.section)).map(({id,section,title,day,status,notes,amount,currency})=>({id,section,title,day,status,notes:String(notes||''),amount,currency}))};if(!validSnapshot(data))throw Error('Les données contiennent une valeur invalide. La copie précédente est conservée.');const sealed=await seal(data,pass);const verified=await unseal(sealed,pass);if(!validSnapshot(verified))throw Error('Vérification de la copie échouée.');if(window.CarnetNet?.enabled===false||!card.isConnected||document.getElementById('app')?.hidden)throw Error('Session fermée. Copie non enregistrée.');localStorage.setItem(KEY,sealed);status.textContent='Copie chiffrée enregistrée. Testez le mode avion avant le départ.'}catch(e){status.textContent=e.message}finally{save.disabled=false}});const remove=btn('Effacer la copie de ce téléphone',()=>{if(!confirm('Effacer uniquement la copie hors connexion de ce téléphone ?'))return;try{localStorage.removeItem(KEY);status.textContent='Copie locale effacée.'}catch(e){status.textContent=e.message}});card.append(pw,again,save,remove,status);
  const backup=node('details');backup.className='backup-panel';backup.append(node('summary','Sauvegarde chiffrée sur un autre appareil'),node('p','Exportez la dernière copie locale chiffrée. Elle contient les rubriques du carnet à la date de sa création, mais pas les justificatifs joints. La restauration remplace uniquement la copie locale : elle ne modifie jamais les données en ligne.'));
  const live=()=>window.CarnetNet?.enabled!==false&&card.isConnected&&!document.getElementById('app')?.hidden;
@@ -86,8 +143,8 @@ function renderSetup(out,rows){const card=node('article');card.append(node('h3',
  backup.append(exportBtn,node('small','Pour restaurer : choisissez le fichier JSON chiffré et saisissez sa phrase secrète.'),pick,secret,restore);card.append(backup);
 card.append(node('small','Conservez votre phrase secrète : elle ne peut pas être récupérée. Utilisez un verrouillage d’écran. Le chiffrement ne protège pas contre un appareil ou un navigateur compromis.'));out.append(card)}
 function mountOffline(){const root=document.getElementById('offline-view');if(!root)return;const dataView=node('div');const pw=node('input');pw.type='password';pw.placeholder='Votre phrase secrète hors connexion';pw.autocomplete='off';pw.setAttribute('aria-label','Phrase secrète');const status=node('p',localExists()?'Copie chiffrée disponible.':'Aucune copie disponible. Connectez-vous en ligne pour en créer une.');status.setAttribute('role','status');let generation=0,timer;function lock(){generation++;clearTimeout(timer);dataView.replaceChildren();pw.value='';status.textContent='Copie verrouillée.'}const unlock=btn('Déverrouiller',async()=>{const blob=localStorage.getItem(KEY);if(!blob){status.textContent='Aucune copie enregistrée.';return}const pass=pw.value;pw.value='';const g=++generation;unlock.disabled=true;try{const data=await unseal(blob,pass);if(g!==generation)return;if(!Array.isArray(data.rows))throw Error('Format invalide');dataView.replaceChildren(node('h3','Copie du '+new Date(data.date).toLocaleString('fr-FR')));const names={planning:'Planning',hotels:'Hôtels',transports:'Transports',activites:'Activités'};for(const [key,name] of Object.entries(names)){const group=node('details');group.append(node('summary',name));for(const row of data.rows.filter(x=>x.section===key)){const a=node('article');a.append(node('h3',row.title),node('small',[row.day,row.status].filter(Boolean).join(' · ')));if(row.notes)a.append(node('p',row.notes));group.append(a)}dataView.append(group)}status.textContent='Copie ouverte · lecture seule · non synchronisée.';clearTimeout(timer);timer=setTimeout(lock,300000)}catch{if(g===generation)status.textContent='Phrase secrète incorrecte ou copie endommagée.'}finally{unlock.disabled=false}});root.append(pw,unlock,btn('Verrouiller',lock),btn('Effacer la copie',()=>{if(confirm('Effacer la copie chiffrée de cet appareil ?')){localStorage.removeItem(KEY);lock();status.textContent='Copie effacée.'}}),status,dataView);document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});window.addEventListener('pagehide',lock);renderConverter(document.getElementById('offline-guide'));renderGuide(document.getElementById('offline-guide'))}
-async function readSnapshot(pass){const raw=localStorage.getItem(KEY);if(!raw)throw Error('Aucune copie chiffrée enregistrée.');const data=await unseal(raw,pass);if(!validSnapshot(data))throw Error('Copie invalide');return data}
-window.CarnetOffline={renderGuide,renderSetup,renderConverter,seal,unseal,getRates,rateLabel,refreshRates,localExists,readSnapshot,cancelRates:()=>fxAbort?.abort()};if(!offlinePage()){window.addEventListener('online',refreshRates);refreshRates();setInterval(()=>{if(!document.hidden)refreshRates()},3600000)};
+async function readSnapshot(pass){const raw=localStorage.getItem(AUTO_KEY)||localStorage.getItem(KEY);if(!raw)throw Error('Aucune copie chiffrée enregistrée.');const data=await unseal(raw,pass);if(!validSnapshot(data))throw Error('Copie invalide');return data}
+window.CarnetOffline={renderGuide,renderSetup,renderAutoInfo,renderConverter,seal,unseal,getRates,rateLabel,refreshRates,localExists,autoExists,readSnapshot,prepareAutoCopy,syncAutoCopy,clearAutoSession,cancelRates:()=>fxAbort?.abort()};if(!offlinePage()){window.addEventListener('online',refreshRates);refreshRates();setInterval(()=>{if(!document.hidden)refreshRates()},3600000)};
 function mountUtilities(){mountOffline();mountFloatingConverter()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountUtilities);else mountUtilities();
 })();
