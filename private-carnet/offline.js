@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.12
+// CARNET_RELEASE:14.13
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -92,7 +92,7 @@ async function prepareAutoCopy(pass,owner,isCurrent){
  if(!owner||!current())return false;
  try{
   const original=localStorage.getItem(AUTO_KEY);
-  if(pass.length<12){setAutoStatus('Copie automatique non activée : mot de passe de 12 caractères minimum requis.');return false}
+  if(pass.length<10){setAutoStatus('Copie automatique non activée : mot de passe de 10 caractères minimum requis.');return false}
   let salt,key,previous=null;
   if(original){try{const p=JSON.parse(original);salt=un64(p.salt);if(salt.length!==16)throw Error('Sel invalide');key=await keyFor(pass,salt);previous=await autoDecrypt(original,key);if(previous.owner!==owner)throw Error('Compte différent')}catch{salt=null;key=null;previous=null}}
   if(!current())return false;
