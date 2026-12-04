@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='thailand-atlas-v34';
+const CACHE='thailand-atlas-v35';
 const ROOT=new URL('./',self.registration.scope);
 const FILES=['index.html','atelier-photos.html','manifest.webmanifest','icon-192.png','icon-512.png','thailande_432_lieux.csv'];
 const URLS=FILES.map(f=>new URL(f,ROOT).href);
