@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.0
+// CARNET_RELEASE:14.1
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -298,7 +298,7 @@ function hotelPanel(a,x){
 
 let atlasData=null,atlasPromise=null;
 let atlasFilter={query:'',province:'',cat:'',gps:false,photo:false,fav:false,limit:30};
-function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.0').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
+function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.1').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
 function atlasFavId(x){return 'atlas-favori:'+String(x.id)}
 function isAtlasFav(x){return x.section==='infos'&&String(x.notes||'').startsWith('atlas-favori:')}
 function favRow(p){return items.find(x=>isAtlasFav(x)&&x.notes===atlasFavId(p))}
@@ -428,13 +428,35 @@ function atlasViewportZoom(view,factor,from,to=from){
  const size=Math.max(360/24,Math.min(360,view.size/factor));
  return atlasViewportClamp({size,x:view.x+from.x*view.size-to.x*size,y:view.y+from.y*view.size-to.y*size});
 }
+let atlasRouteMode=false;
+function atlasRouteStops(){
+ const provinceByTheme={khao:'Nakhon Ratchasima',mae:'Chiang Mai',chiang:'Chiang Mai',lanta:'Krabi',bangkok:'Bangkok',airport:'Samut Prakan'};
+ const stops=items.filter(h=>h.section==='hotels'&&validISODate(h.day)).map(h=>{
+ const exact=hotelGPS(h),province=hotelProvince(h)||provinceByTheme[hotelTheme(h)],fallback=atlasCoords?.[province];
+ return {hotel:h,name:h.title,day:h.day,end:hotelEnd(h),gps:exact||(hasGPS({gps:fallback})?fallback:null),approx:!exact,province};
+ });
+ const visitDays=[...new Set(items.filter(x=>x.section==='planning'&&validISODate(x.day)&&destinationKey(x.title)==='ayutthaya').map(x=>x.day))];
+ for(const day of visitDays){const gps=atlasCoords?.Ayutthaya;stops.push({name:'Ayutthaya',day,gps:hasGPS({gps})?gps:null,approx:true,province:'Ayutthaya',visit:true})}
+ return stops.sort((a,b)=>a.day.localeCompare(b.day)||Number(!!b.visit)-Number(!!a.visit)||a.name.localeCompare(b.name,'fr')).map((s,i)=>({...s,number:i+1}));
+}
+function atlasClusterGroups(entries,size){
+ const cell=size*32/360,groups=new Map();
+ for(const entry of entries){
+ const p=entry.point;
+ const family=p.stop?'route':p.hotel?'hotel':p.rows?'approx':'places';
+ const key=family+':'+Math.floor(entry.x/cell)+':'+Math.floor(entry.y/cell);
+ if(!groups.has(key))groups.set(key,[]);
+ groups.get(key).push(entry);
+ }
+ return [...groups.values()];
+}
 function atlasMap(container,places,hotel){
  container.replaceChildren();
  const exact=places.filter(hasGPS),grouped=Object.create(null);
  for(const p of places.filter(p=>!hasGPS(p)))if(hasGPS({gps:atlasCoords?.[p.province]}))(grouped[p.province]??=[]).push(p);
- const points=[...exact.map(p=>({gps:p.gps,p})),...Object.entries(grouped).map(([province,rows])=>({gps:atlasCoords[province],province,rows}))];
+ const stops=atlasRouteStops();const points=atlasRouteMode?stops.filter(s=>s.gps).map(stop=>({gps:stop.gps,stop})): [...exact.map(p=>({gps:p.gps,p})),...Object.entries(grouped).map(([province,rows])=>({gps:atlasCoords[province],province,rows}))];
  const hotels=hotel?[hotel]:(!atlasFilter.query&&!atlasFilter.province&&!atlasFilter.cat&&!atlasFilter.fav&&!atlasFilter.photo?items.filter(x=>x.section==='hotels'):[]);
- for(const h of hotels){const gps=hotelGPS(h);if(gps)points.push({gps,hotel:h})}
+ if(!atlasRouteMode)for(const h of hotels){const gps=hotelGPS(h);if(gps)points.push({gps,hotel:h})}
  const bounds=points.length?points.map(p=>p.gps):[[5.5,97],[21,106]];
  const minLat=Math.min(...bounds.map(p=>p[0]))-.45,maxLat=Math.max(...bounds.map(p=>p[0]))+.45,minLon=Math.min(...bounds.map(p=>p[1]))-.45,maxLon=Math.max(...bounds.map(p=>p[1]))+.45;
  const mid=(minLat+maxLat)/2*Math.PI/180,cos=Math.max(.1,Math.cos(mid));
@@ -444,7 +466,7 @@ function atlasMap(container,places,hotel){
  const svg=svgEl('svg',{viewBox:'0 0 360 360',role:'group',tabindex:0,'aria-label':'Carte interactive. Flèches pour déplacer, plus et moins pour zoomer, 0 pour recentrer.'});svg.classList.add('atlas-interactive');
  const land=svgEl('g',{'aria-hidden':'true'}),markers=svgEl('g',{});
  for(const [country,polys] of Object.entries(atlasGeo||{})){if(!Array.isArray(polys))continue;for(const poly of polys){if(!Array.isArray(poly)||!poly.length)continue;const coords=poly.filter(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite)).map(p=>proj(p[1],p[0]));if(coords.length<3)continue;const shape=svgEl('polygon',{points:coords.map(p=>p.join(',')).join(' '),'vector-effect':'non-scaling-stroke'});shape.classList.add(country==='Thailand'?'atlas-land-thai':'atlas-land-neighbor');land.append(shape)}}
- svg.append(land,markers);frame.append(svg);
+ const routeLayer=svgEl('g',{'aria-hidden':'true'});if(atlasRouteMode){for(let i=1;i<stops.length;i++){const a=stops[i-1],b=stops[i];if(!a.gps||!b.gps)continue;const [x1,y1]=proj(...a.gps),[x2,y2]=proj(...b.gps);const line=svgEl('line',{x1,y1,x2,y2,'vector-effect':'non-scaling-stroke',class:'atlas-route-line'});routeLayer.append(line)}}svg.append(land,routeLayer,markers);frame.append(svg);
  const detail=node('div');detail.className='map-selection atlas-map-detail';detail.setAttribute('aria-live','polite');detail.append(node('p','Touchez un repère pour découvrir le lieu.'));
  const controls=node('div');controls.className='atlas-map-tools';
  const zoomText=node('span','1×');zoomText.className='atlas-zoom-label';zoomText.setAttribute('aria-live','polite');
@@ -452,14 +474,16 @@ function atlasMap(container,places,hotel){
  for(const [b,label] of [[zoomIn,'Zoom avant'],[zoomOut,'Zoom arrière'],[resetView,'Recentrer la carte']]){b.setAttribute('aria-label',label);b.title=label;b.className='atlas-map-tool'}
  controls.append(zoomIn,zoomOut,resetView,zoomText);frame.append(controls);
  const legend=node('div');legend.className='atlas-map-legend';for(const [kind,label] of [['place','Lieu GPS'],['favorite','Favori'],['hotel','Hôtel'],['approx','Province approximative']]){const entry=node('span');const dot=node('i');dot.dataset.mapKind=kind;entry.append(dot,document.createTextNode(label));legend.append(entry)}
- const entries=[];const hits=new WeakMap();let selected=null,view={x:0,y:0,size:360},raf=0;
+ const entries=[];const hits=new WeakMap();let selected=null,view={x:0,y:0,size:360},raf=0,clusterKey='',visibleEntries=[];
  function paint(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;svg.setAttribute('viewBox',[view.x,view.y,view.size,view.size].join(' '));const factor=view.size/360;
- for(const entry of entries){entry.g.setAttribute('transform','translate('+entry.x+' '+entry.y+') scale('+factor+')')}
+ const key=view.size.toFixed(5);if(key!==clusterKey){clusterKey=key;rebuildClusters()}for(const entry of visibleEntries){entry.g.setAttribute('transform','translate('+entry.x+' '+entry.y+') scale('+factor+')')}
  zoomText.textContent=(360/view.size).toFixed(1).replace(/\.0$/,'')+'×';zoomIn.disabled=view.size<=360/24+.001;zoomOut.disabled=view.size>=359.999;resetView.disabled=view.size===360&&Math.abs(view.x)<.001&&Math.abs(view.y)<.001})}
  function zoom(factor,at={x:.5,y:.5}){view=atlasViewportZoom(view,factor,at);paint()}
  function select(entry){
  if(selected)selected.g.classList.remove('atlas-marker-selected');selected=entry;entry.g.classList.add('atlas-marker-selected');
  const point=entry.point;detail.replaceChildren();
+ if(point.cluster){detail.append(node('h3',point.cluster.length+' repères regroupés'),node('small','Zoomez ou sélectionnez un lieu ci-dessous.'));if(view.size>15.001){detail.append(button('Zoomer sur ce groupe',()=>{const at={x:(entry.x-view.x)/view.size,y:(entry.y-view.y)/view.size};zoom(2,at)}))}const choices=node('div');choices.className='atlas-cluster-list';for(const member of point.cluster){const p=member.point;const label=p.stop?p.stop.number+' · '+p.stop.name:p.p?.name||p.hotel?.title||p.province+' · '+p.rows.length+' lieux approximatifs';choices.append(button(label,()=>select(member)))}detail.append(choices);return}
+ if(point.stop){const s=point.stop;detail.append(node('small','ÉTAPE '+s.number+' · '+(s.approx?'POSITION APPROXIMATIVE':'GPS ENREGISTRÉ')),node('h3',s.name),node('p',hotelDateShort(s.day)+(s.end?' – '+hotelDateShort(s.end):'')));if(s.approx)detail.append(node('small','Centre de '+(s.province||'la province')+' ; ce repère ne localise pas précisément le lieu.'));if(s.hotel)detail.append(button('Voir la fiche hôtel',()=>openHotel(s.hotel.id)));else detail.append(button('Voir la journée',()=>{selectedDay=s.day;navigate('planning')}));return}
  if(point.hotel){detail.append(node('small','HÉBERGEMENT'),node('h3',point.hotel.title),button('Voir la fiche hôtel',()=>openHotel(point.hotel.id)));return}
  if(point.rows){detail.append(node('small','POSITION APPROXIMATIVE'),node('h3',point.province),node('p',point.rows.length+' lieux sans GPS individuel — centre de province, pas leur emplacement.'));detail.append(button('Filtrer cette province',()=>{atlasFilter.province=point.province;atlasFilter.limit=30;renderAtlas($('items'))}));return}
  const p=point.p;
@@ -471,13 +495,28 @@ function atlasMap(container,places,hotel){
  }
  const ordered=points.slice().sort((a,b)=>Number(!!a.hotel)-Number(!!b.hotel)||Number(!!a.p&&!!favRow(a.p))-Number(!!b.p&&!!favRow(b.p)));
  for(const point of ordered){
- const [x,y]=proj(...point.gps);const kind=point.hotel?'hotel':point.rows?'approx':favRow(point.p)?'favorite':'place';
- const g=svgEl('g',{tabindex:0,role:'button','aria-label':point.p?.name||point.hotel?.title||point.province,'data-map-kind':kind,transform:'translate('+x+' '+y+')'});g.classList.add('atlas-marker');
- const r=kind==='hotel'?8.5:kind==='approx'?10:kind==='favorite'?7.5:5.5;
+ const [x,y]=proj(...point.gps);const kind=point.stop?(point.stop.approx?'route-approx':'route'):point.hotel?'hotel':point.rows?'approx':favRow(point.p)?'favorite':'place';
+ const g=svgEl('g',{tabindex:0,role:'button','aria-label':point.stop?point.stop.number+' · '+point.stop.name+(point.stop.approx?' (approximatif)':''):point.p?.name||point.hotel?.title||point.province,'data-map-kind':kind,transform:'translate('+x+' '+y+')'});g.classList.add('atlas-marker');
+ const r=point.stop?10:kind==='hotel'?8.5:kind==='approx'?10:kind==='favorite'?7.5:5.5;
  g.append(svgEl('circle',{r:Math.max(12,r+3),fill:'transparent',stroke:'none',class:'atlas-marker-hit'}),svgEl('circle',{r,class:'atlas-marker-dot','stroke-width':1.5}));
- if(point.rows||kind==='hotel'||kind==='favorite'){const t=svgEl('text',{x:0,y:3,'font-size':kind==='approx'?8:9,'text-anchor':'middle',class:'atlas-marker-label','pointer-events':'none'});t.textContent=point.rows?String(point.rows.length):kind==='hotel'?'H':'♥';g.append(t)}
- const title=svgEl('title',{});title.textContent=point.p?.name||point.hotel?.title||point.province;g.append(title);
+ if(point.stop||point.rows||kind==='hotel'||kind==='favorite'){const t=svgEl('text',{x:0,y:3,'font-size':kind==='approx'?8:9,'text-anchor':'middle',class:'atlas-marker-label','pointer-events':'none'});t.textContent=point.stop?String(point.stop.number):point.rows?String(point.rows.length):kind==='hotel'?'H':'♥';g.append(t)}
+ const title=svgEl('title',{});title.textContent=point.stop?point.stop.name:point.p?.name||point.hotel?.title||point.province;g.append(title);
  const entry={g,x,y,point};entries.push(entry);hits.set(g,entry);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select(entry)}};g.onclick=e=>{if(e.detail===0)select(entry)};markers.append(g);
+ }
+ function rebuildClusters(){
+ const focused=markers.contains(document.activeElement)?document.activeElement:null;
+ const groups=atlasClusterGroups(entries,view.size);visibleEntries=[];
+ const fragment=document.createDocumentFragment();
+ for(const members of groups){
+ if(members.length===1){const entry=members[0];visibleEntries.push(entry);fragment.append(entry.g);continue}
+ const x=members.reduce((n,e)=>n+e.x,0)/members.length,y=members.reduce((n,e)=>n+e.y,0)/members.length;
+ const kind=members[0].point.stop?'route-cluster':members[0].point.rows?'approx-cluster':members[0].point.hotel?'hotel-cluster':'cluster';
+ const g=svgEl('g',{tabindex:0,role:'button','aria-label':members.length+' repères regroupés','data-map-kind':kind});g.classList.add('atlas-marker');
+ const r=members.length>99?14:12;g.append(svgEl('circle',{r:r+4,fill:'transparent',stroke:'none',class:'atlas-marker-hit'}),svgEl('circle',{r,class:'atlas-marker-dot','stroke-width':1.5}));
+ const t=svgEl('text',{x:0,y:3.5,'font-size':10,'text-anchor':'middle',class:'atlas-marker-label','pointer-events':'none'});t.textContent=String(members.length);g.append(t);
+ const entry={g,x,y,point:{cluster:members}};hits.set(g,entry);visibleEntries.push(entry);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();select(entry)}};g.onclick=e=>{if(e.detail===0)select(entry)};fragment.append(g);
+ }
+ markers.replaceChildren(fragment);if(focused&&focused.isConnected)focused.focus({preventScroll:true});else if(focused)svg.focus({preventScroll:true});
  }
  const pointers=new Map();let start=null,moved=false;
  const local=e=>{const r=svg.getBoundingClientRect();return {x:(e.clientX-r.left)/Math.max(1,r.width),y:(e.clientY-r.top)/Math.max(1,r.height)}};
@@ -494,7 +533,19 @@ function atlasMap(container,places,hotel){
  svg.addEventListener('pointerup',e=>end(e));svg.addEventListener('pointercancel',e=>end(e,true));svg.addEventListener('lostpointercapture',e=>end(e,true));
  svg.addEventListener('wheel',e=>{if(!e.ctrlKey&&!svg.matches(':focus-within'))return;e.preventDefault();zoom(Math.exp(Math.max(-1,Math.min(1,-e.deltaY*.002))),local(e))},{passive:false});
  svg.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.6)}else if(e.key==='-'){e.preventDefault();zoom(1/1.6)}else if(e.key==='0'){e.preventDefault();view={x:0,y:0,size:360};paint()}else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const step=view.size*.15;view=atlasViewportClamp({size:view.size,x:view.x+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:view.y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)});paint()}});
- container.append(node('small','Glissez pour vous déplacer · pincez à deux doigts pour zoomer.'),frame,legend,node('small',exact.length+' lieux GPS · '+Object.keys(grouped).length+' regroupements approximatifs · '+hotels.filter(h=>hotelGPS(h)).length+' hôtels GPS. Fond schématique local, sans calcul routier.'),detail);paint();
+ const modes=node('div');modes.className='atlas-map-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Vue cartographique');
+ for(const [route,label] of [[false,'Découvertes'],[true,'Notre itinéraire']]){const b=button(label,()=>{if(atlasRouteMode===route)return;atlasRouteMode=route;atlasMap(container,places,hotel);container.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})});b.setAttribute('aria-pressed',String(atlasRouteMode===route));modes.append(b)}
+ container.append(modes,node('small','Glissez pour vous déplacer · pincez à deux doigts pour zoomer.'),frame);
+ if(atlasRouteMode){
+ const routeInfo=node('small','Étapes issues du carnet · traits indicatifs entre étapes, pas des routes ni des trajets calculés. Les filtres de découvertes ne modifient pas cet itinéraire.');
+ container.append(routeInfo,detail);
+ const list=node('div');list.className='atlas-route-list';
+ for(const s of stops){const row=node('div');row.className='atlas-route-stop';const number=node('span',String(s.number));number.className='atlas-route-number';const copy=node('div');copy.append(node('strong',s.name),node('small',hotelDateShort(s.day)+(s.end?' – '+hotelDateShort(s.end):'')+' · '+(!s.gps?'GPS manquant':s.approx?'Centre de province':'GPS enregistré')));row.append(number,copy);
+ const entry=entries.find(e=>e.point.stop===s);
+ const b=button(entry?'Voir sur la carte':'Voir la fiche',()=>{if(entry){const size=Math.min(view.size,90);view=atlasViewportClamp({size,x:entry.x-size/2,y:entry.y-size/2});paint();select(entry);frame.scrollIntoView({block:'nearest',behavior:'smooth'})}else if(s.hotel)openHotel(s.hotel.id);else{selectedDay=s.day;navigate('planning')}});b.className='secondary';row.append(b);list.append(row)}
+ if(!stops.length)list.append(node('p','Aucune étape datée dans le carnet.'));container.append(list);
+ }else{container.append(legend,node('small',exact.length+' lieux GPS · '+Object.keys(grouped).length+' regroupements approximatifs · '+hotels.filter(h=>hotelGPS(h)).length+' hôtels GPS. Les nombres dans les bulles indiquent les repères regroupés. Fond schématique local, sans calcul routier.'),detail)}
+ paint();
 }
 function scheduleMeta(x){const n=String(x.notes||'');const start=n.match(/^Heure\s*:\s*([01]\d|2[0-3]):([0-5]\d)\s*$/m);const duration=n.match(/^Durée\s*:\s*(\d{1,4})\s*min\s*$/m);return {start:start?start[1]+':'+start[2]:'',minutes:duration&&Number(duration[1])>=1&&Number(duration[1])<=1440?Number(duration[1]):null}}
 function sortScheduled(rows){return rows.slice().sort((a,b)=>(scheduleMeta(a).start||'99:99').localeCompare(scheduleMeta(b).start||'99:99')||a.title.localeCompare(b.title,'fr'))}
