@@ -1,4 +1,4 @@
-const VERSION='13.7';
+const VERSION='13.8';
 const CACHE='carnet-public-shell-v'+VERSION;
 const scope=self.registration.scope;
 const shell=new URL('index.html',scope).href;
