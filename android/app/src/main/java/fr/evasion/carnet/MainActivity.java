@@ -63,6 +63,22 @@ public final class MainActivity extends Activity {
                     JSONObject req=new JSONObject(raw);String id=req.optString("id","");
                     if(!id.matches("[a-zA-Z0-9_-]{1,60}"))return;
                     String action=req.optString("action");
+                    if("fcmStatus".equals(action)){
+                        reply(reply,id,true,"Service Firebase disponible.",0);return;
+                    }
+                    if("fcmToken".equals(action)){
+                        withNotificationPermission(()->{
+                            if(!NativeReminders.permitted(this)){reply(reply,id,false,"Notifications Android non autorisées.",0);return;}
+                            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task->{
+                                if(!carnet(Uri.parse(web==null||web.getUrl()==null?"":web.getUrl())))return;
+                                if(!task.isSuccessful()||task.getResult()==null){reply(reply,id,false,"Enregistrement Firebase non confirmé.",0);return;}
+                                try{JSONObject d=new JSONObject();d.put("id",id);d.put("ok",true);d.put("token",task.getResult());reply.postMessage(d.toString());}catch(Exception ignored){}
+                            });
+                        });return;
+                    }
+                    if("fcmReset".equals(action)){
+                        com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task->reply(reply,id,task.isSuccessful(),task.isSuccessful()?"Enregistrement Firebase réinitialisé.":"Réinitialisation non confirmée.",0));return;
+                    }
                     if("status".equals(action)){reply(reply,id,true,"",NativeReminders.read(this).size());return;}
                     if("clear".equals(action)){NativeReminders.replace(this,new JSONArray());reply(reply,id,true,"Rappels supprimés.",0);return;}
                     if("schedule".equals(action)){
