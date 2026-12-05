@@ -44,13 +44,14 @@ final class NativeReminders {
         JSONArray a = new JSONArray(); for (long t: values) a.put(t);
         if (!prefs(c).edit().putString("times", a.toString()).commit()) throw new IllegalStateException("Rappels non enregistrés.");
     }
+    @android.annotation.SuppressLint("ScheduleExactAlarm") // guarded by exact(c) and SecurityException fallback
     static void set(Context c, long id, long at) {
         AlarmManager a = c.getSystemService(AlarmManager.class); PendingIntent pi = alarm(c,id);
         if(exact(c)) { try { a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); return; } catch(SecurityException ignored) {} }
         a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi);
     }
     static synchronized int replace(Context c, JSONArray array) throws JSONException {
-        if(array.length()>600) throw new JSONException("Trop de rappels.");
+        if(array.length()>400) throw new JSONException("Trop de rappels.");
         long now=System.currentTimeMillis(); Set<Long> next=new TreeSet<>();
         for(int i=0;i<array.length();i++){long t=array.getLong(i);if(t>now+1000&&t<now+MAX_FUTURE)next.add(t);}
         Set<Long> old=read(c); AlarmManager am=c.getSystemService(AlarmManager.class);
@@ -74,6 +75,7 @@ final class NativeReminders {
         Set<Long> values=read(c);if(!values.contains(at)||now<at-1000)return;
         values.remove(at);write(c,values);if(now-at<LATE)show(c,"Un rappel du carnet est arrivé. Ouvrez Évasion.",false);
     }
+    @android.annotation.SuppressLint("MissingPermission") // runtime permission checked by permitted(c)
     static void show(Context c,String body,boolean test) {
         channel(c);if(!permitted(c))return;
         Intent launch=new Intent(c,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);

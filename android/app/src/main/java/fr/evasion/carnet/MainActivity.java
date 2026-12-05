@@ -27,11 +27,12 @@ public final class MainActivity extends Activity {
     private static boolean carnet(Uri u){return trusted(u)&&("/thailande-insolite/private-carnet/".equals(u.getPath())||"/thailande-insolite/private-carnet/index.html".equals(u.getPath()));}
     @Override public void onCreate(Bundle b){
         super.onCreate(b);NativeReminders.channel(this);
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(21,59,54));
         root.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(a.left,a.top,a.right,a.bottom);}
             else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-            return WindowInsets.CONSUMED;
+            return Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
         });
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(14),0,dp(8),0);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.evasion_logo);bar.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
