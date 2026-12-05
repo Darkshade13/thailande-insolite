@@ -5,7 +5,7 @@ const start=app.indexOf('function nextHotel('),end=app.indexOf('function renderN
 const c={validISODate:d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)};vm.createContext(c);vm.runInContext(app.slice(start,end),c);
 const h={section:'hotels',day:'2027-01-16',id:'a',status:'Confirmé'};const h2={...h,day:'2027-01-17',id:'b'};
 assert.equal(c.nextHotel([h2,h],'2026-12-05').id,'a');assert.equal(c.nextHotel([h,h2],'2027-01-17').id,'b');assert.equal(c.nextHotel([{...h,status:'Terminé'}],'2026-12-05'),null);
-assert(html.includes('data-release="16.9"'));assert(app.includes("const primary=['home','atlas','planning','hotels']"));assert(app.includes("target.id='evasion-openlayers-map'"));assert(app.includes('renderCuratedActivities(out)'));
+assert(html.includes('data-release="16.10"'));assert(app.includes("const primary=['home','atlas','planning','hotels']"));assert(app.includes("target.id='evasion-openlayers-map'"));assert(app.includes('renderCuratedActivities(out)'));
 assert(app.includes("summary.append(destinationMedia(context?.phase==='stay'&&context.theme?context.theme:tripProfile.cover))"));assert(html.includes('evasion-wordmark'));assert(app.includes("let explorerView='map'"));console.log('V15.1: CSP, navigation, destination and hotel banner checks passed');
 
 assert(app.includes("function ensureQuickTheme()"));assert(html.includes("#evasion-converter-bubble.floating-converter-bubble"));assert(fs.readFileSync('private-carnet/offline.js','utf8').includes('document.body.append(bubble,dialog)'));
@@ -26,12 +26,12 @@ const ctxStart=app.indexOf('function dayRecommendationContext('),ctxEnd=app.inde
 
 assert(app.includes("function explorerCandidates("));assert(app.includes("scope:explorerScope"));assert(atlas.includes("function drawEmbeddedPins(rows)"));assert(atlas.includes("function embeddedGroups("));assert(atlas.includes("leafletMap.fitBounds"));assert(atlas.includes("className='ev-map-filters'"));assert(html.includes('V16.2 — Explorer only'));console.log('V16.2: scoped original map and contextual Explorer filters checked');
 
-assert(!app.includes("const frame=node('iframe')"));assert(app.includes("import('./explorer-map.js?v=16.9')"));assert(app.includes("disposeExplorerMap();networkGeneration++"));assert(app.includes('openExplorerPlace(p,current)'));assert(html.includes('V16.3 — OpenLayers embedded directly'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'vendor/openlayers/ol.js'"));console.log('V16.3: direct map, lifecycle, local assets, original atlas and existing features retained');
+assert(!app.includes("const frame=node('iframe')"));assert(app.includes("import('./explorer-map.js?v=16.10')"));assert(app.includes("disposeExplorerMap();networkGeneration++"));assert(app.includes('openExplorerPlace(p,current)'));assert(html.includes('V16.3 — OpenLayers embedded directly'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'vendor/openlayers/ol.js'"));console.log('V16.3: direct map, lifecycle, local assets, original atlas and existing features retained');
 
 assert(app.includes("Voir la fiche détaillée →"));assert(app.includes("lookupExplorerPhotos"));assert(app.includes("Sources et vérifications"));assert(app.includes("const plan=atlasSchedule(p)"));assert(html.includes('V16.5 — two-level place sheet'));console.log('V16.5 place preview, full detail, photo search and planning checks');
 
 const design=fs.readFileSync('private-carnet/design-v1.css','utf8');
-assert(html.includes('href="./design-v1.css?v=16.9"'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'design-v1.css?v='+VERSION"));
+assert(html.includes('href="./design-v1.css?v=16.10"'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'design-v1.css?v='+VERSION"));
 assert(design.includes('--ev-petrol:#073D48'));assert(design.includes('--ev-canvas:#10272F'));assert(design.includes('prefers-reduced-motion:reduce'));assert(design.includes(':focus-visible'));
 console.log('V16.6: design tokens, offline stylesheet and accessible focus references checked');
 
@@ -51,8 +51,10 @@ assert(!home.includes('renderTravelAction('));assert(home.includes('renderHomePe
 assert(design.includes('.ev167-home'));console.log('V16.7: trip phases, contextual dates, sorted events, pending tasks, price visibility and home references checked');
 
 const sw168=fs.readFileSync('private-carnet/sw.js','utf8');
-assert(sw168.includes("VERSION='16.9'"));assert(sw168.includes("'design-v1.css?v='+VERSION"));assert(sw168.includes("['app.js','offline.js','explorer-map.js','design-v1.css']"));
+assert(sw168.includes("VERSION='16.10'"));assert(sw168.includes("'design-v1.css?v='+VERSION"));assert(sw168.includes("['app.js','offline.js','explorer-map.js','design-v1.css']"));
 assert(design.includes('--ev-canvas:#FBF4E9'));assert(design.includes('--ev-canvas:#17262F'));assert(design.includes('background:#F3DBC1!important'));assert(design.includes('linear-gradient(150deg,#FFF1D9,#FBF4E9 48%,#F8E6E3)'));
-console.log('V16.9: warm editorial palette, converter and versioned stylesheet references checked');
+console.log('V16.10: warm editorial palette, converter and versioned stylesheet references checked');
 
-assert(app.includes('renderHomeShortcuts(home)'));assert(home.indexOf('renderHomeShortcuts(home)')<home.indexOf('renderRecommendationShelf(home,'));assert(app.includes("tools.append(b)")&&app.includes('function openAccount()'));assert(app.includes("out.append(overview);if(theme"));assert(design.includes('evasion-tropical-night.svg'));assert(design.includes('min-height:38px!important'));assert(sw168.includes("'evasion-tropical.svg'"));console.log('V16.9: illustrated warm themes, shortcuts, account and planning hierarchy checks');
+assert(app.includes('renderHomeShortcuts(home)'));assert(home.indexOf('renderHomeShortcuts(home)')<home.indexOf('renderRecommendationShelf(home,'));assert(app.includes("tools.append(b)")&&app.includes('function openAccount()'));assert(app.includes("out.append(overview);if(theme"));assert(design.includes('evasion-tropical-night.svg'));assert(design.includes('min-height:38px!important'));assert(sw168.includes("'evasion-tropical.svg'"));console.log('V16.10: illustrated warm themes, shortcuts, account and planning hierarchy checks');
+
+const htStart=app.indexOf('function hotelTileDate('),htEnd=app.indexOf('const HOTEL_PUBLIC_PHOTOS=',htStart);assert(htStart>=0&&htEnd>htStart);const ht=app.slice(htStart,htEnd);assert(ht.includes('()=>openHotel(x.id)'));assert(ht.includes('HOTEL_PUBLIC_PHOTOS.find'));assert(ht.includes("caption.textContent='Paysage de la région'"));assert(ht.includes("copy.className='ev1610-hotel-copy'"));assert(ht.includes("img.onerror="));assert(design.includes('.ev1610-hotel-tile'));assert(design.includes('object-fit:cover!important;object-position:center!important'));assert(design.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));const dateContext={hotelDateShort:d=>d||'à préciser'};vm.createContext(dateContext);vm.runInContext(app.slice(htStart,app.indexOf('function hotelTilePhoto(',htStart)),dateContext);assert.equal(dateContext.hotelTileDate('17 janv.','19 janv.'),'17–19 janv.');assert.equal(dateContext.hotelTileDate('31 janv.','1 févr.'),'31 janv. – 1 févr.');console.log('V16.10: hotel tiles, source fallback, click and date formatting checked');

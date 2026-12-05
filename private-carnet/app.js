@@ -1,4 +1,4 @@
-// CARNET_RELEASE:16.9
+// CARNET_RELEASE:16.10
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -79,7 +79,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=16.9')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=16.10')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les 432 fiches restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -482,11 +482,39 @@ function attachHotelLandscape(orb,photo){
 }
 function hotelLandscapeCredit(a,x){
  const photo=hotelLandscape(x);if(!photo)return;
- const foot=node('div');foot.className='hotel-landscape-credit';foot.append(node('small','Photo de la bulle : '+photo.name+' · '+photo.author+' · '+photo.license+' · recadrage circulaire.'));
+ const foot=node('div');foot.className='hotel-landscape-credit';foot.append(node('small','Photo de paysage utilisée en secours : '+photo.name+' · '+photo.author+' · '+photo.license+' · recadrage.'));
  const links=node('div');links.className='hotel-links';for(const [label,url] of [['Source de la photo',photo.file],['Licence',photo.licenseUrl]]){const link=safeLink(label,url);if(link)links.append(link)}if(links.childElementCount)foot.append(links);a.append(foot);
 }
 
-function hotelBubble(x,index){const {info}=hotelInfo(x.notes);if(!info['Départ'])info['Départ']=hotelEnd(x);const tile=button('',()=>openHotel(x.id));tile.className='hotel-bubble-tile';tile.setAttribute('aria-label',x.title+' : '+hotelDateShort(x.day)+' au '+hotelDateShort(info['Départ']));const orb=node('span');orb.className='hotel-orb';orb.dataset.tone=String(index%4);const theme=hotelTheme(x);if(theme){orb.classList.add('destination-orb');applyDestination(orb,theme);tile.dataset.destination=theme}const photo=hotelLandscape(x);attachHotelLandscape(orb,photo);const start=hotelDateShort(x.day),end=hotelDateShort(info['Départ']);const a=start.match(/^(\d{1,2})\s+(.+)$/),b=end.match(/^(\d{1,2})\s+(.+)$/);const compact=a&&b&&a[2]===b[2];if(compact){orb.append(node('span',a[1]+'–'+b[1]),node('small',a[2]))}else{orb.append(node('span',start),node('small','→ '+end));orb.classList.add('hotel-orb-cross')}if(['Confirmé','Terminé'].includes(x.status)){const mark=node('i','✓');mark.className='hotel-orb-check';mark.setAttribute('aria-hidden','true');orb.append(mark)}const title=node('strong',x.title);title.className='hotel-bubble-name';tile.append(orb,title);const place=destinationThemes[theme]?.name||photo?.name||'';if(place){const label=node('small',place);label.className='hotel-landscape-label';tile.append(label)}return tile}
+function hotelTileDate(startDate,endDate){
+ const start=hotelDateShort(startDate),end=hotelDateShort(endDate);
+ if(!endDate)return start+' · départ à préciser';
+ const m=start.match(/^(\d{1,2})\s+(.+)$/),n=end.match(/^(\d{1,2})\s+(.+)$/);
+ return m&&n&&m[2]===n[2]?m[1]+'–'+n[1]+' '+m[2]:start+' – '+end
+}
+function hotelTilePhoto(tile,x,info){
+ const known=HOTEL_PUBLIC_PHOTOS.find(([name])=>x.title.toLowerCase().includes(name));
+ const urls=[...new Set([...(known?.[2]||[]),info.Image].filter(Boolean))].filter(u=>{try{return new URL(u).protocol==='https:'}catch{return false}});
+ const caption=node('small','Illustration de l’escale');caption.className='ev1610-photo-note';tile.append(caption);
+ const fallback=()=>{const landscape=hotelLandscape(x);if(landscape){attachHotelLandscape(tile,landscape);caption.textContent='Paysage de la région'}};
+ if(!online()||!urls.length){fallback();return}
+ const img=node('img');img.className='ev1610-hotel-photo';img.alt='';img.setAttribute('aria-hidden','true');img.referrerPolicy='no-referrer';img.decoding='async';img.loading='lazy';
+ let i=0;
+ img.onload=()=>{if(tile.isConnected){tile.classList.add('hotel-photo-ready');caption.hidden=true}};
+ img.onerror=()=>{if(!tile.isConnected)return;if(online()&&++i<urls.length){img.src=urls[i];return}img.remove();fallback()};
+ tile.prepend(img);img.src=urls[i]
+}
+function hotelBubble(x,index){
+ const {info}=hotelInfo(x.notes),end=hotelEnd(x)||info['Départ'],dates=hotelTileDate(x.day,end);
+ const tile=button('',()=>openHotel(x.id));tile.className='hotel-bubble-tile ev1610-hotel-tile';tile.dataset.tone=String(index%4);
+ tile.setAttribute('aria-label',x.title+' · '+dates+' · '+x.status);
+ const theme=hotelTheme(x);if(theme)applyDestination(tile,theme);
+ hotelTilePhoto(tile,x,info);
+ if(['Confirmé','Terminé'].includes(x.status)){const mark=node('span','✓ '+x.status);mark.className='ev1610-hotel-status';tile.append(mark)}
+ const copy=node('span');copy.className='ev1610-hotel-copy';
+ const title=node('strong',x.title);title.className='ev1610-hotel-title';copy.append(title,node('small',dates));tile.append(copy);
+ return tile
+}
 const HOTEL_PUBLIC_PHOTOS=[["chill hotel","https://www.chillhotelkhaoyai.com/about",["https://static.wixstatic.com/media/e46130_bbf1e65b8c6d43719ab3f09154963fed~mv2.jpg","https://pix8.agoda.net/hotelImages/79097217/0/f15313225bebbf315ecdc2328479a37c.jpg?ce=3&s=1024x768","https://pix10.agoda.net/hotelImages/79097217/0/ed7fb87bb8443be57a8e6ff9c8fd12d0.jpg?ce=3&s=1024x768"],"https://www.chillhotelkhaoyai.com/about"],["civilai","https://www.civilaihillkhaoyai.com/civ/?module=gallery",["https://www.civilaihillkhaoyai.com/civ/gallery/ani-bird01s.jpg","https://ak-d.tripcdn.com/images/1mi12224x8xeohsxx60A4_W_640_0_R5_Q80.jpg?proc=source%2Ftrip"],"https://www.civilaihillkhaoyai.com/civ/"],["lazula","https://www.hotels.com/ho3888057952/",["https://cf.bstatic.com/xdata/images/hotel/max1024x768/836432237.jpg?k=e0f45b3f20a550d3224b7e60d7877893fa84ce4073af65e2b6602b4fbfbb614d&o=","https://cf.bstatic.com/xdata/images/hotel/max1024x768/760164496.jpg?k=ea1ac6891351eb4cf38392c6a8cb7e6bebfccbe13449774bb058ae0ac9dc26a9&o=","https://s-light.tiket.photos/t/01E25EBZS3W0FY9GTG6C42E1SE/t_htl-dskt/tix-hotel/images-web/2025/09/04/c71230fb-7b0b-4e10-8efe-2eea0585e4ea-1756960502706-77197fd17df89f8a332c1d9ca8008a37.jpg"],"https://www.lannawildgroup.com/LaZuLa/695cc44d2389600013275865"],["99 the heritage","https://www.expedia.com/Chiang-Mai-Hotels-99-The-Heritage-Hotel.h15985491.Hotel-Information",["https://images.trvl-media.com/lodging/16000000/15990000/15985500/15985491/ba631c6b.jpg?impolicy=resizecrop&ra=fit&rw=297","https://www.99theheritagehotels.com/thailand/99-The-Heritage-Hotel-Pool-2-1.jpg"],"https://www.99theheritagehotels.com/"],["anda lanta","https://andalanta.com/resort/rooms/",["https://images.trvl-media.com/lodging/8000000/7070000/7062500/7062407/2b6aa2c8.jpg?h=800&impolicy=fcrop&quality=medium&w=1200","https://pix10.agoda.net/hotelImages/216/216200/216200_20032411220089667558.jpg?ca=10&ce=1&s=1024x"],"https://andalanta.com/"],["lanta casa blanca","https://www.lantacasablanca.com/accommodations/two-bedrooms-pool-villa",["https://www.lantacasablanca.com/images/2076x1600x1000.jpg","https://www.lantacasablanca.com/images/2075x1600x1000.jpg","https://www.lantacasablanca.com/images/2253.jpg"],"https://www.lantacasablanca.com/"],["ten six hundred","https://www.discoverasr.com/en/preference/thailand/ten-six-hundred-chao-phraya-bangkok-by-preference/klong-san-duplex-pool-suite",["https://www.discoverasr.com/content/dam/tal/media/images/properties/thailand/bangkok/ten-six-hundred-chao-phraya-bangkok-by-preference/gallery/amenities/PRCPB-floating-breakfast-bird-eye-view-01.jpg"],"https://www.discoverasr.com/en/preference/thailand/ten-six-hundred-chao-phraya-bangkok-by-preference"],["hyatt regency","https://www.hyatt.com/hyatt-regency/en-US/bkkrb-hyatt-regency-bangkok-suvarnabhumi-airport/gallery",["https://assets.hyatt.com/content/dam/hyatt/hyattdam/images/2025/03/31/0423/BKKRB-P0035-King-Bed.jpg/BKKRB-P0035-King-Bed.16x9.jpg?imwidth=2560","https://assets.hyatt.com/content/dam/hyatt/hyattdam/images/2025/01/22/0632/BKKRB-P0010-Outdoor-Swimming-Pool.jpg/BKKRB-P0010-Outdoor-Swimming-Pool.16x9.jpg?imwidth=1920"],"https://www.hyatt.com/hyatt-regency/fr-FR/bkkrb-hyatt-regency-bangkok-suvarnabhumi-airport"]];
 const HOTEL_TEXT_GROUPS=[
  ['room','bed','Chambre & villa',/\b(chambre|villa|suite|lit|king|queen|twin|terrasse|balcon|vue|beachfront|garden|bungalow|room|pool villa|surface|m²|couchage)\b/i],

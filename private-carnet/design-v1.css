@@ -268,3 +268,24 @@ nav#nav,:root[data-theme=dark] nav#nav{background:linear-gradient(110deg,var(--e
 .ev169-account-theme{padding:8px 0;color:var(--ev-ink)}
 .ev169-account-theme select{background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important}
 @media(max-width:350px){body>header #evasion-header-tools :is(#evasion-theme-quick,.reminder-bubble,#evasion-account-button){width:34px!important;min-width:34px!important;height:36px!important;min-height:36px!important}body>header #evasion-brand-slot{min-width:65px!important}.ev169-shortcut-grid{gap:4px}.ev169-shortcut-grid button{font-size:9px!important}}
+
+/* V16.10 — approved hotel access tiles: full natural photography, bottom-left overlay. */
+#items .hotel-bubble-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px!important;padding:5px 0 20px!important;align-items:stretch}
+#items .hotel-bubble-grid .ev1610-hotel-tile,:root[data-theme=dark] #items .hotel-bubble-grid .ev1610-hotel-tile[data-destination]{
+ position:relative;display:block!important;isolation:isolate;overflow:hidden!important;width:100%;aspect-ratio:9/10;min-height:0!important;
+ padding:0!important;margin:0!important;gap:0!important;border-radius:20px!important;border:1px solid #c8a47a55!important;
+ background:linear-gradient(145deg,#8b6a60,#3b4945)!important;color:#fff!important;box-shadow:0 4px 12px #362b3026!important;text-align:left!important;filter:none!important;align-self:stretch
+}
+#items .ev1610-hotel-tile>.destination-art{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:-3!important;opacity:1!important;pointer-events:none}
+#items .ev1610-hotel-tile>.destination-art svg{width:100%;height:100%;object-fit:cover}
+#items .ev1610-hotel-tile>.ev1610-hotel-photo,#items .ev1610-hotel-tile>.hotel-landscape{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border-radius:0!important;z-index:-2!important;pointer-events:none;filter:none!important;opacity:0}
+#items .ev1610-hotel-tile.hotel-photo-ready>.ev1610-hotel-photo,#items .ev1610-hotel-tile.landscape-ready>.hotel-landscape{opacity:1!important}
+#items .ev1610-hotel-tile::after{content:none!important}
+#items .ev1610-hotel-copy{position:absolute;inset:auto 0 0;display:grid;gap:3px;padding:24px 10px 11px;background:linear-gradient(0deg,#181418e6 0%,#181418a6 64%,transparent 100%);color:#fff!important;text-shadow:0 1px 3px #0008;z-index:2}
+#items .ev1610-hotel-title{font:700 clamp(14px,3.8vw,19px)/1.17 var(--ev-font-ui);color:#fff!important;overflow-wrap:anywhere;white-space:normal}
+#items .ev1610-hotel-copy>small{font-size:11px;line-height:1.3;color:#fff1e5!important;white-space:normal}
+#items .ev1610-hotel-status{position:absolute;top:8px;left:8px;max-width:calc(100% - 16px);font-size:10px;font-weight:750;line-height:1.2;background:#F2C885;color:#3e2d27;border-radius:999px;padding:5px 8px;z-index:3;white-space:normal}
+#items .ev1610-photo-note{position:absolute;right:6px;top:40px;padding:3px 6px;border-radius:7px;background:#282127bd;color:#fff!important;font-size:9px;max-width:90%;z-index:3;white-space:normal}
+#items .ev1610-hotel-tile:hover,#items .ev1610-hotel-tile:focus-visible{filter:none!important}
+@media(max-width:700px){#items .hotel-bubble-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){#items .ev1610-hotel-copy{padding:21px 8px 8px}#items .ev1610-hotel-title{font-size:13px}}
