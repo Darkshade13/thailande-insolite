@@ -34,31 +34,33 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  };
  const pins=new ol.layer.Vector({source:clusters,style,zIndex:10});
  const tiles=new ol.source.OSM({wrapX:false,maxZoom:19});
- const localLayer=new ol.layer.Tile({source:tiles,visible:false,zIndex:0});
+ const localLayer=new ol.layer.Tile({source:tiles,visible:false,zIndex:0,className:'ev174-local-basemap'});
  // Shortbread MVT carries multilingual names as attributes, unlike the raster map.
  const vectorSource=new ol.source.VectorTile({format:new ol.format.MVT(),url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',tileGrid:ol.tilegrid.createXYZ({maxZoom:14,tileSize:256}),wrapX:false,attributions:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+ let dark=document.documentElement.dataset.theme==='dark';
+ const mapTheme=()=>dark?{water:'#263F55',green:'#334B43',urban:'#453D46',land:'#39343E',building:'#544652',river:'#517D93',boundary:'#A28C93',edge:'#5D4E57',major:'#B9A170',medium:'#8B7B6D',road:'#665D68',ferry:'#6B9BB1',pier:'#7A7079',pierArea:'#554B53',text:'#EEE4DB',waterText:'#A7D4E8',halo:'#302B36'}:{water:'#bddde7',green:'#dce8d3',urban:'#eae4da',land:'#f3eddf',building:'#d8cfc0',river:'#96c7d7',boundary:'#9a9391',edge:'#c9b9a2',major:'#f9d59b',medium:'#fff0c9',road:'#fffdf7',ferry:'#75a9b9',pier:'#b5a99a',pierArea:'#e6dccb',text:'#3e494a',waterText:'#386e85',halo:'#fffdf4'};
  const fills={},lines={};
  function area(color,order){const k=color+order;return fills[k]??=new ol.style.Style({fill:new ol.style.Fill({color}),zIndex:order})}
  function line(color,width,order,dash){const k=[color,width,order,dash].join(':');return lines[k]??=new ol.style.Style({stroke:new ol.style.Stroke({color,width,lineDash:dash}),zIndex:order})}
  const vectorLabels=new Map();
  function baseStyle(f,resolution){
-  const layer=f.get('layer'),kind=f.get('kind')||'',zoom=Math.log2(156543.03392804097/resolution);
-  if(layer==='ocean'||layer==='water_polygons')return area('#bddde7',layer==='ocean'?0:2);
-  if(layer==='land'||layer==='sites')return area(/forest|wood|park|grass|meadow|nature_reserve/.test(kind)?'#dce8d3':/residential|commercial|industrial/.test(kind)?'#eae4da':'#f3eddf',1);
-  if(layer==='buildings'&&zoom>=14)return area('#d8cfc0',3);
-  if(layer==='water_lines')return line('#96c7d7',zoom>=12?1.8:1,3);
-  if(layer==='boundaries')return line('#9a9391',f.get('admin_level')===2?1.5:.7,4,[5,3]);
+  const p=mapTheme(),layer=f.get('layer'),kind=f.get('kind')||'',zoom=Math.log2(156543.03392804097/resolution);
+  if(layer==='ocean'||layer==='water_polygons')return area(p.water,layer==='ocean'?0:2);
+  if(layer==='land'||layer==='sites')return area(/forest|wood|park|grass|meadow|nature_reserve/.test(kind)?p.green:/residential|commercial|industrial/.test(kind)?p.urban:p.land,1);
+  if(layer==='buildings'&&zoom>=14)return area(p.building,3);
+  if(layer==='water_lines')return line(p.river,zoom>=12?1.8:1,3);
+  if(layer==='boundaries')return line(p.boundary,f.get('admin_level')===2?1.5:.7,4,[5,3]);
   if(layer==='streets'){
    const major=/motorway|trunk|primary/.test(kind),medium=/secondary|tertiary/.test(kind);
    if(zoom<9&&!major)return;
    if(zoom<11&&!major&&!medium)return;
    const width=major?(zoom>=13?4:2.1):medium?(zoom>=13?3:1.6):(zoom>=15?2:1);
-   return [line('#c9b9a2',width+1,5),line(major?'#f9d59b':medium?'#fff0c9':'#fffdf7',width,6)]
+   return [line(p.edge,width+1,5),line(major?p.major:medium?p.medium:p.road,width,6)]
   }
-  if(layer==='street_polygons')return area('#fffdf7',4);
-  if(layer==='ferries')return line('#75a9b9',1.2,5,[4,4]);
-  if(layer==='pier_lines')return line('#b5a99a',2,5);
-  if(layer==='pier_polygons')return area('#e6dccb',3);
+  if(layer==='street_polygons')return area(p.road,4);
+  if(layer==='ferries')return line(p.ferry,1.2,5,[4,4]);
+  if(layer==='pier_lines')return line(p.pier,2,5);
+  if(layer==='pier_polygons')return area(p.pierArea,3);
   const city=layer==='place_labels'||layer==='boundary_labels',street=layer==='street_labels'||layer==='street_labels_points'||layer==='streets_polygons_labels',water=layer==='water_polygons_labels'||layer==='water_lines_labels';
   if(!city&&!street&&!water)return;
   if(street&&zoom<13||water&&zoom<10)return;
@@ -67,9 +69,9 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
   const name=readableName(f.getProperties());if(!name)return;
   const size=city?(kind==='capital'||kind==='city'?14:12):11;
   const placement=street&&/LineString/.test(f.getGeometry()?.getType()||'')?'line':'point';
-  const key=[name,size,placement,water,city].join('|');
+  const key=[dark,name,size,placement,water,city].join('|');
   if(vectorLabels.size>2500)vectorLabels.clear();
-  if(!vectorLabels.has(key))vectorLabels.set(key,new ol.style.Style({text:new ol.style.Text({text:name,placement,font:(city?'600 ':'500 ')+size+'px system-ui,sans-serif',overflow:false,fill:new ol.style.Fill({color:water?'#386e85':'#3e494a'}),stroke:new ol.style.Stroke({color:'#fffdf4',width:3})}),zIndex:city?9:8}));
+  if(!vectorLabels.has(key))vectorLabels.set(key,new ol.style.Style({text:new ol.style.Text({text:name,placement,font:(city?'600 ':'500 ')+size+'px system-ui,sans-serif',overflow:false,fill:new ol.style.Fill({color:water?p.waterText:p.text}),stroke:new ol.style.Stroke({color:p.halo,width:3})}),zIndex:city?9:8}));
   return vectorLabels.get(key)
  }
  const vectorLayer=new ol.layer.VectorTile({source:vectorSource,style:baseStyle,declutter:true,renderMode:'hybrid',zIndex:1});
@@ -103,6 +105,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  const extent=ol.extent.createEmpty();for(const f of group)ol.extent.extend(extent,f.getGeometry().getExtent());const zoom=view.getZoom()||5;
  if(zoom<17&&(extent[0]!==extent[2]||extent[1]!==extent[3]))view.fit(extent,{size:map.getSize(),padding:[45,45,45,45],maxZoom:Math.min(17,zoom+3),duration:220})
  });
+ const updateTheme=()=>{dark=document.documentElement.dataset.theme==='dark';viewport.dataset.mapTheme=dark?'dark':'light';vectorLabels.clear();vectorLayer.changed();map.render()};const themeObserver=new MutationObserver(updateTheme);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});updateTheme();
  const observer=new ResizeObserver(()=>{if(current())map.updateSize()});observer.observe(viewport);draw();requestAnimationFrame(()=>{if(current()){map.updateSize();fit()}});
- return {getViewState:()=>({center:view.getCenter()?.slice(),zoom:view.getZoom(),rotation:view.getRotation()}),resize:()=>{if(current())map.updateSize()},dispose:()=>{if(disposed)return;disposed=true;clearTimeout(filterTimer);observer.disconnect();clusters.setSource(null);map.setTarget(undefined);map.dispose()}}
+ return {getViewState:()=>({center:view.getCenter()?.slice(),zoom:view.getZoom(),rotation:view.getRotation()}),resize:()=>{if(current())map.updateSize()},dispose:()=>{if(disposed)return;disposed=true;clearTimeout(filterTimer);observer.disconnect();themeObserver.disconnect();clusters.setSource(null);map.setTarget(undefined);map.dispose()}}
 }

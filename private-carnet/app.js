@@ -1,4 +1,4 @@
-// CARNET_RELEASE:17.3
+// CARNET_RELEASE:17.4
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -13,17 +13,45 @@ function renderNextHotel(out,fromDay=null){
  if(!x)return;const key=String(x.id)+':'+x.day;if(preferenceGet('dismissed-hotel')===key)return;
  const bar=node('div');bar.className='evasion-next-hotel';const go=button('',()=>openHotel(x.id));go.className='next-hotel-link';go.append(uiIcon('bed'));const copy=node('span');copy.append(node('small','Votre prochain hôtel'),node('strong',x.title),node('small',hotelDateShort(x.day)+(hotelEnd(x)?' – '+hotelDateShort(hotelEnd(x)):'')));go.append(copy,uiIcon('chevron'));const close=button('×',()=>{preferenceSet('dismissed-hotel',key);bar.remove()});close.className='next-hotel-dismiss';close.setAttribute('aria-label','Masquer ce prochain hôtel');bar.append(go,close);out.append(bar)
 }
+function homeItineraryStops(rows,days){
+ const allowed=['khao','ayutthaya','mae','chiang','lanta','bangkok'],stops=[];
+ const add=(key,day)=>{if(!allowed.includes(key))return;const last=stops.at(-1);if(last?.key===key){if(!last.days.includes(day))last.days.push(day)}else stops.push({key,days:[day]})};
+ for(const day of days){
+ const planKeys=[...new Set(rows.filter(x=>x.section==='planning'&&x.day===day).map(x=>destinationKey(x.title)).filter(k=>allowed.includes(k)))];
+ const hotels=rows.filter(x=>x.section==='hotels'&&x.day<=day&&((hotelEnd(x)&&day<hotelEnd(x))||x.day===day));
+ const stayKeys=[...new Set(hotels.map(hotelTheme).filter(k=>allowed.includes(k)))];
+ for(const key of planKeys.filter(k=>k!== 'airport'&&!stayKeys.includes(k)))add(key,day);
+ for(const key of stayKeys)add(key,day);
+ if(!stayKeys.length&&!planKeys.length){const key=themeForDay(day);if(allowed.includes(key))add(key,day)}
+ }
+ return stops
+}
+function homeStopDates(stop){const start=stop.days[0],end=stop.days.at(-1);return hotelDateShort(start)+(end!==start?' – '+hotelDateShort(end):'')}
+function openHomeStop(stop){
+ const theme=destinationThemes[stop.key];if(!theme||$('app').hidden)return;
+ const out=$('items');out.replaceChildren();const panel=node('section');panel.className='ev174-stop-recap';out.append(panel);
+ const back=button('← Toutes les étapes',()=>navigate('home'));back.className='secondary';panel.append(back);
+ const hero=node('div');hero.className='ev174-stop-hero';hero.append(destinationMedia(stop.key));const title=node('div');title.append(node('h2',theme.name),node('p',theme.sub+' · '+homeStopDates(stop)));hero.append(title);panel.append(hero);
+ const hotels=items.filter(x=>x.section==='hotels'&&hotelTheme(x)===stop.key&&stop.days.some(day=>x.day===day||x.day<day&&hotelEnd(x)>day));
+ if(hotels.length){const group=accountGroup(panel,'Hébergement');for(const x of hotels){const b=button(x.title+' · '+hotelDateShort(x.day),()=>openHotel(x.id));b.className='ev174-stop-link';group.append(b)}}
+ const program=accountGroup(panel,'Programme de cette étape');for(const day of stop.days){const group=node('div');group.className='ev174-stop-day';group.append(node('strong',dateLabel(day)));
+ const rows=items.filter(x=>['planning','transports','activites'].includes(x.section)&&x.day===day&&(!destinationKey(x.title)||destinationKey(x.title)===stop.key||x.section==='transports'));
+ for(const x of rows){const b=button(x.title,()=>openPendingItem(x));b.className='ev174-stop-link';group.append(b)}
+ const dayButton=button('Voir la journée →',()=>{selectedDay=day;navigate('planning')});dayButton.className='secondary';group.append(dayButton);program.append(group)}
+ if(explorerScopes[stop.key]){const ideas=button('Explorer cette étape →',()=>showExplorerSelection(stop.key,stop.days[0]));panel.append(ideas)}
+ window.scrollTo({top:0,behavior:'instant'})
+}
 function renderDestinationIntro(out,context=null){
  const d=node('details');d.className='evasion-destination evasion-immersion';d.dataset.palette=tripProfile.palette;d.open=preferenceGet('destination-open','1')!=='0';
  const summary=node('summary');summary.className='immersion-cover';summary.append(destinationMedia(context?.phase==='stay'&&context.theme?context.theme:tripProfile.cover));
  const copy=node('span');copy.className='immersion-heading';const kicker=node('span');kicker.className='immersion-kicker';kicker.append(node('span','NOTRE VOYAGE'));if(context?.start)kicker.append(node('span',new Date(context.start+'T12:00:00Z').toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).toUpperCase()));copy.append(kicker,node('strong',tripProfile.destination),node('span',tripProfile.mood));
  const {start,end}=journeyDates(items);if(start&&end){const today=new Date().toLocaleDateString('sv-SE',{timeZone:tripProfile.zone});const days=Math.round((Date.parse(start)-Date.parse(today))/86400000);const meta=node('span');meta.className='immersion-meta';meta.append(node('span',hotelDateShort(start)+' — '+hotelDateShort(end)),node('b',days>0?'J−'+days:today<=end?'En voyage':'Voyage terminé'));copy.append(meta)}
  summary.append(copy,uiIcon('chevron'));d.append(summary);const body=node('div');body.className='evasion-destination-copy';const lead=node('div');lead.className='ev169-destination-lead';lead.append(node('small','DE LA JUNGLE AU LAGON'),node('h2','Nos escales, mille horizons'),node('p',tripProfile.description));body.append(lead);
- const route=node('div');route.className='immersion-route';route.setAttribute('aria-label','Les escales de votre itinéraire');
- const days=tripDays(),keys=[...new Set(days.map(themeForDay).filter(k=>k&&k!=='airport'))];
- for(const key of keys){const day=days.find(d=>themeForDay(d)===key),b=button('',()=>{selectedDay=day;navigate('planning')});b.className='immersion-route-stop';b.setAttribute('aria-label','Voir '+destinationThemes[key].name+' dans le planning');const picture=destinationMedia(key);const note=node('small','Photo indisponible');note.className='ev173-photo-fallback';picture.append(note);const info=node('span');info.className='ev169-stop-copy';const dates=days.filter(d=>themeForDay(d)===key);info.append(node('strong',destinationThemes[key].name),node('small',hotelDateShort(dates[0])+(dates.length>1?' – '+hotelDateShort(dates.at(-1)):'')));b.append(picture,info);route.append(b)}
- if(keys.length)body.append(route);
- if(!keys.length){const go=button('Ouvrir le planning',()=>navigate('planning'));go.className='immersion-link';go.append(uiIcon('chevron'));body.append(go)}d.append(body);d.ontoggle=()=>preferenceSet('destination-open',d.open?'1':'0');out.append(d)
+ const route=node('div');route.className='immersion-route ev174-route';route.setAttribute('aria-label','Les étapes de votre itinéraire');
+ const stops=homeItineraryStops(items,tripDays());
+ for(const stop of stops){const b=button('',()=>openHomeStop(stop));b.className='immersion-route-stop';b.setAttribute('aria-label','Voir le séjour à '+destinationThemes[stop.key].name);const picture=destinationMedia(stop.key);const note=node('small','Photo indisponible');note.className='ev173-photo-fallback';picture.append(note);const info=node('span');info.className='ev169-stop-copy';info.append(node('strong',destinationThemes[stop.key].name),node('small',homeStopDates(stop)));b.append(picture,info,uiIcon('chevron'));route.append(b)}
+ if(stops.length)body.append(route);
+ if(!stops.length){const go=button('Ouvrir le planning',()=>navigate('planning'));go.className='immersion-link';go.append(uiIcon('chevron'));body.append(go)}d.append(body);d.ontoggle=()=>preferenceSet('destination-open',d.open?'1':'0');out.append(d)
 }
 function renderJourneyTabs(out){
  const tabs=node('div');tabs.className='evasion-journey-tabs';tabs.setAttribute('aria-label','Mon voyage');for(const id of ['planning','hotels','transports','checklist','documents','budget']){const b=button(sections[id],()=>navigate(id));b.setAttribute('aria-pressed',String(section===id));tabs.append(b)}out.prepend(tabs)
@@ -79,7 +107,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=17.3')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=17.4')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les 432 fiches restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -402,7 +430,6 @@ function renderHome(out){
  const home=node('div');home.className='ev167-home';home.dataset.phase=context.phase;out.append(home);
  const tripSwitch=button('Voyage actuel · Thaïlande 2027 ▾',()=>openTrips());tripSwitch.className='ev170-trip-switch';home.append(tripSwitch);
  renderDestinationIntro(home,context);
- renderHomeShortcuts(home);
  if(context.phase==='prepare'){renderNextHotel(home);renderHomePending(home)}
  if(context.phase==='stay'){renderHomeDay(home,context);const tomorrow=new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);renderNextHotel(home,tomorrow)}
  if(context.phase==='empty'){const empty=node('section');empty.className='ev167-day-card';empty.append(node('h2','Préparer votre itinéraire'),node('p','Ajoutez vos dates et étapes dans le planning pour personnaliser cet accueil.'));home.append(empty)}
@@ -1058,12 +1085,13 @@ function reminderRows(){
  }
  return result.sort((a,b)=>(a.day||'9999-12-31').localeCompare(b.day||'9999-12-31')||a.label.localeCompare(b.label,'fr'));
 }
-function closeReminderCenter(){const d=$('reminder-center');if(d?.open)d.close();d?.replaceChildren();reminderPanelOpen=false;reminderDraft=null;reminderFeedback='';const b=$('reminder-bubble');if(b)b.hidden=true}
+let reminderSettingsMode=false;
+function closeReminderCenter(){reminderSettingsMode=false;const d=$('reminder-center');if(d?.open)d.close();d?.replaceChildren();reminderPanelOpen=false;reminderDraft=null;reminderFeedback='';const b=$('reminder-bubble');if(b)b.hidden=true}
 function ensureReminderCenter(){
  if($('reminder-bubble'))return;
- const b=button('',()=>{const d=$('reminder-center');if($('app').hidden)return;if(!$('editor').hidden){msg('Termine ou annule la saisie avant d’ouvrir les notifications.');return}reminderDraft=JSON.parse(JSON.stringify(reminderPrefs));reminderFeedback='';reminderPanelOpen=true;renderReminderCenter();if(!d.open)d.showModal()});b.id='reminder-bubble';b.className='reminder-bubble';b.setAttribute('aria-label','Notifications');b.setAttribute('aria-haspopup','dialog');b.hidden=true;
+ const b=button('',()=>{const d=$('reminder-center');if($('app').hidden)return;if(!$('editor').hidden){msg('Termine ou annule la saisie avant d’ouvrir les notifications.');return}reminderSettingsMode=false;reminderDraft=null;reminderFeedback='';reminderPanelOpen=false;renderReminderCenter();if(!d.open)d.showModal()});b.id='reminder-bubble';b.className='reminder-bubble';b.setAttribute('aria-label','Notifications');b.setAttribute('aria-haspopup','dialog');b.hidden=true;
  const bell=node('span','♧');bell.className='reminder-bell';bell.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>';const count=node('span');count.id='reminder-count';count.hidden=true;b.append(bell,count);
- const d=node('dialog');d.id='reminder-center';d.className='reminder-center';d.setAttribute('aria-label','Centre de notifications');d.addEventListener('close',()=>{d.replaceChildren();reminderDraft=null;reminderFeedback='';if(!$('app').hidden)b.focus({preventScroll:true})});($('evasion-header-tools')||document.body).append(b);document.body.append(d);
+ const d=node('dialog');d.id='reminder-center';d.className='reminder-center';d.setAttribute('aria-label','Centre de notifications');d.addEventListener('close',()=>{if(d.open)return;d.replaceChildren();reminderSettingsMode=false;reminderDraft=null;reminderFeedback='';if(!$('app').hidden)b.focus({preventScroll:true})});($('evasion-header-tools')||document.body).append(b);document.body.append(d);
 }
 function refreshReminderBadge(){ensureReminderCenter();const b=$('reminder-bubble');b.hidden=$('app').hidden;const n=reminderRows().length,c=$('reminder-count');c.textContent=String(Math.min(n,99))+(n>99?'+':'');c.hidden=!n;b.setAttribute('aria-label',n?'Notifications : '+n+' rappels':'Notifications')}
 
@@ -1299,9 +1327,11 @@ async function localNotificationTest(){
  }catch(e){reminderFeedback='Test local : '+(e?.message||'échec')}
  finally{reminderBusy=false;if($('reminder-center')?.open&&!$('app').hidden)renderReminderCenter()}
 }
+function openReminderPreferences(){if($('app').hidden)return;ensureReminderCenter();const d=$('reminder-center');reminderSettingsMode=true;reminderDraft=JSON.parse(JSON.stringify(reminderPrefs));reminderFeedback='';reminderPanelOpen=true;renderReminderCenter();if(!d.open)d.showModal()}
 function renderReminderCenter(){
  const d=$('reminder-center');if(!d||$('app').hidden)return;if(!reminderDraft)reminderDraft=JSON.parse(JSON.stringify(reminderPrefs));const draft=reminderDraft,editable=online()&&authorized&&!reminderBusy;
- d.replaceChildren();const head=node('div');head.className='reminder-heading';head.append(node('h3','Notifications'),button('×',()=>d.close()));head.lastChild.className='secondary reminder-close';head.lastChild.setAttribute('aria-label','Fermer');d.append(head);
+ d.replaceChildren();const head=node('div');head.className='reminder-heading';head.append(node('h3',reminderSettingsMode?'Préférences de notifications':'Notifications'),button('×',()=>d.close()));head.lastChild.className='secondary reminder-close';head.lastChild.setAttribute('aria-label','Fermer');d.append(head);
+ if(reminderSettingsMode){
  const settings=node('details');settings.className='reminder-settings';settings.open=reminderPanelOpen||!reminderPrefs.enabled;settings.addEventListener('toggle',()=>{if(settings.isConnected)reminderPanelOpen=settings.open});settings.append(node('summary','Mes préférences'));
  function toggle(label,checked,change){const l=node('label');l.className='reminder-toggle';const c=node('input');c.type='checkbox';c.checked=checked;c.disabled=!editable;c.addEventListener('change',()=>change(c.checked));l.append(node('span',label),c);return l}
  settings.append(toggle('Activer les rappels',draft.enabled,v=>{draft.enabled=v;reminderPanelOpen=true;renderReminderCenter()}));
@@ -1316,9 +1346,9 @@ function renderReminderCenter(){
  if(!online()||!authorized)options.append(node('small','Lecture seule : reconnecte-toi pour modifier les réglages sur le serveur.'));
  const save=button('Enregistrer mes préférences',savePushPreferences);save.disabled=!editable;options.append(save);
  const test=button(nativeBridge()?'Tester carnet fermé (30 s)':'Envoyer une notification de test',testPush);test.className='secondary';test.disabled=!editable;if(!nativeBridge())options.append(test);const localTest=button(nativeBridge()?'Tester une notification native':'Tester uniquement l’affichage Android',localNotificationTest);localTest.className='secondary';localTest.disabled=!editable;if(!nativeBridge())options.append(localTest);
- const status=node('p',reminderFeedback||(reminderPrefs.enabled&&reminderPrefs.native?(nativeBridge()?(reminderPrefs.synced?'Rappels Android enregistrés.':'Synchronisation des rappels Android à confirmer.'):(reminderPrefs.synced?'Abonnement push confirmé.':'Choix enregistrés · abonnement push à confirmer.')):'Notifications du téléphone non activées.'));status.className='reminder-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');options.prepend(status);settings.append(options);d.append(settings);
+ const status=node('p',reminderFeedback||(reminderPrefs.enabled&&reminderPrefs.native?(nativeBridge()?(reminderPrefs.synced?'Rappels Android enregistrés.':'Synchronisation des rappels Android à confirmer.'):(reminderPrefs.synced?'Abonnement push confirmé.':'Choix enregistrés · abonnement push à confirmer.')):'Notifications du téléphone non activées.'));status.className='reminder-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');options.prepend(status);settings.append(options);d.append(settings);return}
  const rows=reminderRows();const list=node('div');list.className='reminder-list';list.append(node('h4','Échéances à venir'),node('small','Aujourd’hui, demain et éléments à préparer. Les notifications suivent les délais choisis.'));
- if(!reminderPrefs.enabled)list.append(node('p','Active les rappels et choisis les catégories qui t’intéressent.'));else if(!rows.length)list.append(node('p','Aucun élément correspondant à tes préférences pour le moment.'));
+ if(!reminderPrefs.enabled)list.append(node('p','Aucune notification activée.'));else if(!rows.length)list.append(node('p','Aucun élément correspondant à tes préférences pour le moment.'));
  for(const r of rows){const a=button('',()=>{d.close();if(r.x.section==='hotels')openHotel(r.x.id);else if(r.x.section==='budget')navigate('budget');else openPendingItem(r.x)});a.className='reminder-row';a.append(node('small',r.label+(r.day?' · '+dateLabel(r.day):' · sans date, non programmé')),node('strong',r.x.title));list.append(a)}d.append(list)
 }
 function tickReminders(){if($('app').hidden)return;refreshReminderBadge()}
@@ -1343,7 +1373,7 @@ function openAccount(){
  if($('app').hidden)return;if(!$('editor').hidden){msg('Termine ou annule la saisie avant d’ouvrir ton compte.');return}
  const {d}=accountPage('Mon compte');const profile=node('div');profile.className='ev169-account-profile';profile.append(node('strong',accountEmail||'Carnet déverrouillé'),node('small','Mon espace personnel'));d.append(profile);
  const space=accountGroup(d,'Mon espace');accountRow(space,'user','Mes informations',openPersonalInfo);accountRow(space,'globe','Mes voyages',()=>openTrips());accountRow(space,'users','Voyages partagés',()=>openTrips(true));
- const prefs=accountGroup(d,'Mes préférences');accountRow(prefs,'palette','Apparence',openAccountAppearance);accountRow(prefs,'bell','Mes notifications',()=>{d.close();$('reminder-bubble').click()});accountRow(prefs,'document','Données hors connexion',()=>{d.close();navigate('infos');const settings=document.querySelector('.device-settings');if(settings){settings.open=true;settings.scrollIntoView({block:'start'})}});
+ const prefs=accountGroup(d,'Mes préférences');accountRow(prefs,'palette','Apparence',openAccountAppearance);accountRow(prefs,'bell','Mes notifications',()=>{d.close();openReminderPreferences()});accountRow(prefs,'document','Données hors connexion',()=>{d.close();navigate('infos');const settings=document.querySelector('.device-settings');if(settings){settings.open=true;settings.scrollIntoView({block:'start'})}});
  const legal=accountGroup(d,'Confidentialité et application');accountRow(legal,'shield','Sécurité du compte',()=>accountText('Sécurité du compte',['Accès réservé aux comptes autorisés. Utilise un mot de passe unique. La modification du mot de passe dans Évasion reste à intégrer.']));accountRow(legal,'lock','Confidentialité et données personnelles',()=>accountText('Confidentialité et données personnelles',['Évasion utilise ton adresse e-mail pour la connexion et les données que tu enregistres dans ton carnet.','Données et authentification : Supabase. Interface : GitHub Pages. Des services tiers fournissent des cartes et photos.','Le carnet Thaïlande reste partagé entre ses membres autorisés. Les nouveaux voyages privés sont isolés.','Notice provisoire : coordonnées du responsable, durées de conservation et modalités d’exercice des droits à compléter.']));accountRow(legal,'scale','Mentions légales',()=>accountText('Mentions légales',['Évasion — application privée en développement.','Éditeur et coordonnées : à renseigner.','Interface hébergée sur GitHub Pages ; données hébergées par Supabase.','Les cartes, photographies et contenus tiers restent soumis à leurs droits respectifs. Mentions définitives et conditions d’utilisation à valider.']));accountRow(legal,'note','À propos d’Évasion',()=>accountText('À propos d’Évasion',['Carnet de voyage personnel et partagé.',document.querySelector('.release-label')?.textContent||'']));accountRow(legal,'user','Déconnexion',()=>$('logout').click())
 }
 function openAccountAppearance(){const {d}=accountPage('Apparence',openAccount);const wrap=node('label','Apparence sur cet appareil');wrap.className='ev169-account-theme';const select=node('select');for(const opt of $('theme-preference').options){const option=node('option',opt.textContent);option.value=opt.value;select.append(option)}select.value=$('theme-preference').value;select.onchange=()=>{$('theme-preference').value=select.value;$('theme-preference').dispatchEvent(new Event('change',{bubbles:true}))};wrap.append(select);d.append(wrap,node('p','Automatique suit le réglage de ton téléphone.'))}
