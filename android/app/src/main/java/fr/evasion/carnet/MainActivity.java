@@ -3,6 +3,7 @@ package fr.evasion.carnet;
 import android.Manifest;
 import android.app.*;
 import android.content.*;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -42,9 +43,11 @@ public final class MainActivity extends Activity {
         web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSafeBrowsingEnabled(true);
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))WebSettingsCompat.setAlgorithmicDarkeningAllowed(s,false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if(!r.isForMainFrame())return true;Uri u=r.getUrl();if(trusted(u))return false;if("https".equals(u.getScheme())&&r.hasGesture()){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
+            @Override public void onPageFinished(WebView w,String url){super.onPageFinished(w,url);syncSystemTheme();}
             @Override public void onReceivedSslError(WebView w,SslErrorHandler h,android.net.http.SslError e){h.cancel();}
             @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())Toast.makeText(MainActivity.this,"Carnet indisponible. Vérifie Internet ou réessaie.",Toast.LENGTH_LONG).show();}
         });
@@ -123,7 +126,13 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] grants){super.onRequestPermissionsResult(code,p,grants);if(code==202){Runnable r=pendingPermission;pendingPermission=null;if(r!=null)r.run();}}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==201&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;}}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
+    private void syncSystemTheme(){
+        if(web==null||!carnet(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
+        final boolean dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        web.evaluateJavascript("document.dispatchEvent(new CustomEvent('evasion-native-theme',{detail:'"+(dark?"dark":"light")+"'}));",null);
+    }
+    @Override public void onConfigurationChanged(Configuration config){super.onConfigurationChanged(config);syncSystemTheme();}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();syncSystemTheme();}}
     @Override protected void onPause(){if(web!=null)web.onPause();super.onPause();}
     @Override protected void onDestroy(){if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }

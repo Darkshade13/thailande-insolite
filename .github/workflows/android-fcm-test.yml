@@ -48,11 +48,11 @@ jobs:
           grep -q "package: name='fr.evasion.carnet'" /tmp/evasion-badging.txt
           if grep -q "application-debuggable" /tmp/evasion-badging.txt; then exit 1; fi
           mkdir -p dist
-          cp "$APK" dist/Evasion-Android-2.0-fcm-test.apk
-          sha256sum dist/Evasion-Android-2.0-fcm-test.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Android-2.0.1-fcm-test.apk
+          sha256sum dist/Evasion-Android-2.0.1-fcm-test.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Android-2.0-fcm-test
+          name: Evasion-Android-2.0.1-fcm-test
           path: dist/
           retention-days: 7
           if-no-files-found: error
