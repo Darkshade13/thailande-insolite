@@ -115,7 +115,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
     private void applySystemBars(){
         final boolean dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        int color=dark?Color.rgb(20,28,43):Color.rgb(255,254,250);
+        int color=dark?Color.rgb(23,38,47):Color.rgb(255,250,242);
         if(root!=null)root.setBackgroundColor(color);
         getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
         if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(dark?0:mask,mask);}}
