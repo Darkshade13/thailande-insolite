@@ -1,9 +1,9 @@
-// CARNET_RELEASE:15.3
+// CARNET_RELEASE:15.4
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
 // Public destination presentation, independent of private trip rows.
-const tripProfile=Object.freeze({key:'thailand',destination:'Thaïlande',mood:'Nature • Romance • Évasion',cover:'lanta',palette:'ocean-champagne',description:'Des montagnes de Khao Yai aux temples d’Ayutthaya, de la forêt du Nord aux plages de Koh Lanta, puis Bangkok : un voyage entre découvertes, intimité et détente.',currency:'THB',locale:'fr-FR',zone:'Asia/Bangkok'});
+const tripProfile=Object.freeze({key:'thailand',destination:'Thaïlande',mood:'Nature • Romance • Évasion',cover:'lanta',palette:'warm-sunset-lagoon',description:'Des montagnes de Khao Yai aux temples d’Ayutthaya, de la forêt du Nord aux plages de Koh Lanta, puis Bangkok : un voyage entre découvertes, intimité et détente.',currency:'THB',locale:'fr-FR',zone:'Asia/Bangkok'});
 let viewerKey='device';
 function preferenceGet(key,fallback=''){try{return localStorage.getItem('evasion:'+tripProfile.key+':'+viewerKey+':'+key)??fallback}catch{return fallback}}
 function preferenceSet(key,value){try{localStorage.setItem('evasion:'+tripProfile.key+':'+viewerKey+':'+key,value)}catch{}}
