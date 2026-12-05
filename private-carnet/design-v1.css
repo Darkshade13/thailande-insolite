@@ -623,3 +623,8 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 .ev195-device-tools>[hidden]{display:none!important}
 .ev195-device-tools small{color:var(--ev191-muted)!important}
 .ev195-budget-warning{padding:8px 10px;border:1px solid var(--ev191-gold);border-radius:10px}
+
+/* V19.7 — no separate reminder panel in the itinerary; original programme stays editable through the day title. */
+.ev197-day-program{background:transparent!important;color:inherit!important;box-shadow:none!important;border:0!important;padding:0!important;margin:4px 0!important}
+.ev197-day-program>summary{cursor:pointer;font-weight:700;font-size:16px;line-height:1.4;color:inherit!important}
+.ev197-day-program .day-event-details{background:var(--ev191-card)!important;color:var(--ev191-ink)!important;border-color:var(--ev191-line)!important}
