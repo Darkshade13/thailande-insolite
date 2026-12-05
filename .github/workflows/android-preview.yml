@@ -34,6 +34,9 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n '1,15p'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/evasion-badging.txt
+          grep -q "package: name='fr.evasion.carnet.preview'" /tmp/evasion-badging.txt
+          if grep -q "application-debuggable" /tmp/evasion-badging.txt; then echo "Debug APK refused"; exit 1; fi
           mkdir -p dist
           cp "$APK" dist/Evasion-Android-1.0-preview.apk
           sha256sum dist/Evasion-Android-1.0-preview.apk > dist/SHA256SUMS.txt
