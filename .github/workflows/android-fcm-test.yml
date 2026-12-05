@@ -79,7 +79,7 @@ jobs:
           grep -Fxq "Signer #1 certificate SHA-256 digest: cb5d39686f286bb4d89bd83fbcb4b19474ed5d89f17d6304a6de79f45ce6e82d" "$RUNNER_TEMP/evasion-signature.txt"
           grep -Fxq "Number of signers: 1" "$RUNNER_TEMP/evasion-signature.txt"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/evasion-badging.txt
-          grep -q "package: name='fr.evasion.carnet' versionCode='11' versionName='2.0.9-v17.6'" /tmp/evasion-badging.txt
+          grep -q "package: name='fr.evasion.carnet' versionCode='12' versionName='2.0.10-v18.10'" /tmp/evasion-badging.txt
           if grep -q "application-debuggable" /tmp/evasion-badging.txt; then exit 1; fi
           python - "$APK" <<'PY'
           import sys, zipfile, io
@@ -90,8 +90,8 @@ jobs:
               assert any(Image.open(io.BytesIO(z.read(n))).size == expected.size and ImageChops.difference(Image.open(io.BytesIO(z.read(n))).convert("RGBA"),expected).getbbox(alpha_only=False) is None for n in candidates), "Official V0 icon not found in APK"
           PY
           mkdir -p dist
-          cp "$APK" dist/Evasion-Android-2.0.9-v17.6.apk
-          sha256sum dist/Evasion-Android-2.0.9-v17.6.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Android-2.0.10-v18.10.apk
+          sha256sum dist/Evasion-Android-2.0.10-v18.10.apk > dist/SHA256SUMS.txt
       - name: Remove signing material before runtime tests
         run: |
           rm -f "$RUNNER_TEMP/evasion-signing.p12" "$RUNNER_TEMP/evasion-cert.der" android/app/google-services.json
@@ -110,10 +110,10 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-boot-timeout: 600
-          script: bash android/tests/smoke-startup.sh dist/Evasion-Android-2.0.9-v17.6.apk
+          script: bash android/tests/smoke-startup.sh dist/Evasion-Android-2.0.10-v18.10.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Android-2.0.9-v17.6
+          name: Evasion-Android-2.0.10-v18.10
           path: dist/
           retention-days: 7
           if-no-files-found: error
