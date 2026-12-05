@@ -1,4 +1,4 @@
-// CARNET_RELEASE:15.6
+// CARNET_RELEASE:15.7
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -62,7 +62,7 @@ function renderConverter(out,fixedRates=null){
 }
 function mountFloatingConverter(){
  if(offlinePage()||document.getElementById('evasion-converter-bubble'))return;
- const bubble=btn('',()=>{if(dialog.open)return;converter.update();dialog.showModal()});const symbols=node('span');symbols.className='floating-converter-symbols';symbols.setAttribute('aria-hidden','true');const arrow=node('span','⇄');arrow.className='floating-converter-arrow';symbols.append(node('span','€'),arrow,node('span','฿'));bubble.append(symbols);bubble.id='evasion-converter-bubble';bubble.className='floating-converter-bubble';bubble.setAttribute('aria-label','Ouvrir le convertisseur euros et bahts');bubble.setAttribute('aria-haspopup','dialog');bubble.setAttribute('aria-controls','evasion-converter-dialog');bubble.setAttribute('aria-expanded','false');
+ const bubble=btn('',()=>{if(dialog.open)return;converter.update();dialog.showModal()});const symbols=node('span');symbols.className='floating-converter-symbols';symbols.setAttribute('aria-hidden','true');const arrow=node('span','⇄');arrow.className='floating-converter-arrow';symbols.append(node('span','€'),arrow,node('span','฿'));bubble.append(symbols,node('span','Convertir'));bubble.id='evasion-converter-bubble';bubble.className='floating-converter-bubble';bubble.setAttribute('aria-label','Ouvrir le convertisseur euros et bahts');bubble.setAttribute('aria-haspopup','dialog');bubble.setAttribute('aria-controls','evasion-converter-dialog');bubble.setAttribute('aria-expanded','false');
  const dialog=node('dialog');dialog.id='evasion-converter-dialog';dialog.className='floating-converter-dialog';dialog.setAttribute('aria-label','Convertisseur de devises');
  const top=node('div');top.className='floating-converter-top';top.append(node('strong','Conversion rapide'));
  const close=btn('×',()=>dialog.close());close.className='floating-converter-close';close.setAttribute('aria-label','Fermer le convertisseur');close.autofocus=true;top.append(close);dialog.append(top);
