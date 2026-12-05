@@ -486,7 +486,7 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
  --ev191-shadow:0 6px 22px #19333820;--ev191-scrim:#10242E80;
 }
 :root[data-theme=dark] {
- --ev191-page:#111E28;--ev191-chrome:#142B37;--ev191-panel:#203644;--ev191-card:#10242F;
+ --ev191-page:#42343E;--ev191-chrome:#49363C;--ev191-panel:#203644;--ev191-card:#10242F;
  --ev191-field:#0C1C26;--ev191-line:#67818C;--ev191-ink:#F4F7F5;--ev191-muted:#BDCFD4;
  --ev191-gold:#F0CD8D;--ev191-teal:#8CE0CC;--ev191-on-action:#102D2A;--ev191-selection:#174F4B;
  --ev191-discovery:#254D43;--ev191-photo:#3B385C;--ev191-visit:#52402A;--ev191-source:#29495D;
@@ -574,3 +574,11 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 .ev192-near-list{display:grid;gap:8px;margin:10px 0}
 .ev192-near-card{display:grid;gap:6px;padding:12px!important;background:var(--ev191-card)!important;color:var(--ev191-ink)!important;border:1px solid var(--ev191-line)!important;border-radius:12px!important}
 .ev192-near-card small{color:var(--ev191-muted)!important}.ev192-near-card .secondary{background:var(--ev191-field)!important;color:var(--ev191-ink)!important;border-color:var(--ev191-line)!important}
+
+
+/* V19.3 — restore the original warm plum-brown nighttime backdrop without recoloring cards. */
+:root[data-theme=dark] body,:root[data-theme=dark] body:has(.ev167-home){
+ background-color:var(--ev191-page)!important;
+ background-image:radial-gradient(ellipse at 0% 5%,#A26A596B,transparent 62%),radial-gradient(ellipse at 100% 82%,#458A8177,transparent 72%),linear-gradient(145deg,#42343E,#3B3947 58%,#344F4D)!important;
+ background-attachment:fixed!important;
+}
