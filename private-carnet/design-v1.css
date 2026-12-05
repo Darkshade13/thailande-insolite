@@ -439,3 +439,6 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 .ev1610-hotel-status{background:linear-gradient(125deg,#F0D8A5,#DDB779)!important;color:#493522!important}
 .ev176-greeting{font:500 24px/1.2 var(--ev-font-editorial);color:var(--ev-ink);padding:4px 0 5px;margin:0!important}
 .ev176-greeting:after{content:'';display:block;width:35px;height:2px;background:var(--ev176-gold);margin-top:7px;border-radius:4px}
+
+/* V18.1 personal travel preferences */
+.ev181-profile fieldset{margin:0;padding:12px;border:1px solid var(--ev-border);border-radius:14px;min-width:0}.ev181-profile legend{font-weight:650;color:var(--ev-gold-text);padding:0 6px}.ev181-interests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ev181-profile .ev181-interests label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:7px;border-radius:10px;border:1px solid var(--ev-border);background:var(--ev-soft);color:var(--ev-ink);font-size:13px}.ev181-interests label:has(input:checked){border-color:var(--ev176-gold);background:var(--ev-selected)}.ev181-interests input{width:18px!important;height:18px!important;flex:0 0 18px;accent-color:var(--ev-link);margin:0!important}.ev181-profile-open{width:100%;margin:6px 0!important}
