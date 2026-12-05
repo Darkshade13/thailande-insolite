@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.18
+// CARNET_RELEASE:14.19
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -299,7 +299,7 @@ function hotelPanel(a,x){
 
 let atlasData=null,atlasPromise=null;
 let atlasFilter={query:'',province:'',cat:'',gps:false,photo:false,fav:false,limit:30};
-function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.18').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
+function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.19').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
 function atlasFavId(x){return 'atlas-favori:'+String(x.id)}
 function isAtlasFav(x){return x.section==='infos'&&String(x.notes||'').startsWith('atlas-favori:')}
 function favRow(p){return items.find(x=>isAtlasFav(x)&&x.notes===atlasFavId(p))}
@@ -769,8 +769,8 @@ function renderCuratedActivities(out){
 }
 const reminderCategories={transports:'Départs et transferts',hotels:'Arrivées et départs des hôtels',activites:'Activités au planning',reservations:'Réservations à confirmer',budget:'Paiements à vérifier',checklist:'Préparatifs à terminer'};
 const reminderKey='evasion-reminder-settings-v1';
-let reminderPrefs={enabled:false,categories:Object.fromEntries(Object.keys(reminderCategories).map(k=>[k,false])),offsets:[1440,60],native:false,synced:false},reminderPanelOpen=false,reminderBusy=false,reminderDraft=null,reminderFeedback='';
-try{const p=JSON.parse(localStorage.getItem(reminderKey)||'null');if(p){reminderPrefs.enabled=p.enabled===true;reminderPrefs.native=p.native===true;reminderPrefs.synced=p.synced===true;reminderPrefs.offsets=Array.isArray(p.offsets)?[...new Set(p.offsets.filter(v=>[1440,60].includes(v)))]:[1440,60];for(const k of Object.keys(reminderCategories))reminderPrefs.categories[k]=p.categories?.[k]===true}}catch{}
+let reminderPrefs={enabled:false,categories:Object.fromEntries(Object.keys(reminderCategories).map(k=>[k,false])),offsets:[1440,60],native:false,synced:false,independent:false},reminderPanelOpen=false,reminderBusy=false,reminderDraft=null,reminderFeedback='';
+try{const p=JSON.parse(localStorage.getItem(reminderKey)||'null');if(p){reminderPrefs.enabled=p.enabled===true;reminderPrefs.native=p.native===true;reminderPrefs.synced=p.synced===true;reminderPrefs.independent=p.independent===true;reminderPrefs.offsets=Array.isArray(p.offsets)?[...new Set(p.offsets.filter(v=>[1440,60].includes(v)))]:[1440,60];for(const k of Object.keys(reminderCategories))reminderPrefs.categories[k]=p.categories?.[k]===true}}catch{}
 function saveReminderPrefs(){try{localStorage.setItem(reminderKey,JSON.stringify(reminderPrefs))}catch{msg('Les préférences ne pourront pas être conservées sur cet appareil.')}}
 function reminderDay(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function reminderRows(){
@@ -817,7 +817,32 @@ async function pushCall(body,current,active){
  return data
 }
 function decodePushKey(key){if(typeof key!=='string'||!/^[A-Za-z0-9_-]+$/.test(key))throw Error('Clé du serveur invalide.');const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'='));const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));if(bytes.length!==65||bytes[0]!==4)throw Error('Clé du serveur invalide.');return bytes}
-async function pushRegistration(){const reg=await pushDeadline(navigator.serviceWorker.getRegistration(),'Service worker');if(!reg?.active||!reg.pushManager)throw Error('Le carnet doit être installé et son cache prêt.');return reg}
+const notificationScope=()=>new URL('../notifications-service/',location.href).href;
+const carnetScope=()=>new URL('./',location.href).href;
+async function existingPushRegistration(independent){
+ const url=independent?notificationScope():carnetScope();
+ const r=await pushDeadline(navigator.serviceWorker.getRegistration(url),'Recherche du service');
+ return r?.scope===url?r:null;
+}
+async function pushRegistration(independent=reminderPrefs.independent){
+ if(!independent){const reg=await existingPushRegistration(false);if(!reg?.active||!reg.pushManager)throw Error('Le carnet doit être installé et son cache prêt.');return reg}
+ const scope=notificationScope();
+ const reg=await pushDeadline(navigator.serviceWorker.register(new URL('sw.js',scope),{scope,updateViaCache:'none'}),'Service indépendant',15000);
+ if(reg.scope!==scope||!reg.pushManager)throw Error('Service indépendant non disponible.');
+ const start=Date.now();
+ while(reg.active?.state!=='activated'){
+  if(Date.now()-start>12000)throw Error('Activation du service indépendant non confirmée.');
+  await new Promise(resolve=>setTimeout(resolve,200));
+ }
+ return reg;
+}
+async function removePushRegistration(independent,current,active){
+ const reg=await existingPushRegistration(independent),sub=reg?await pushDeadline(reg.pushManager.getSubscription(),'Recherche de l’ancien abonnement'):null;
+ if(!sub)return;
+ const response=await pushCall({action:'unsubscribe',endpoint:sub.endpoint},current,active);
+ if(response.ok!==true)throw Error('Désactivation de l’ancien abonnement non confirmée.');
+ await pushDeadline(sub.unsubscribe(),'Désabonnement du téléphone');
+}
 async function savePushPreferences(runTest=false){
  if(reminderBusy||!reminderDraft||!online()||!authorized)return false;
  const draft=JSON.parse(JSON.stringify(reminderDraft)),active=client,g=networkGeneration,l=lockGeneration;
@@ -841,7 +866,7 @@ async function savePushPreferences(runTest=false){
    if(permission!=='granted')throw Error('Autorise les notifications dans les réglages Android ou du navigateur.');
    if(!current())throw Error('Connexion interrompue.');
    stage='Service de notifications';pushStage(stage);
-   const reg=await pushRegistration();
+   const reg=await pushRegistration(draft.independent);
    stage='Recherche de l’abonnement existant';pushStage(stage);
    let sub=await pushDeadline(reg.pushManager.getSubscription(),stage);
    if(!sub){stage='Clé publique du serveur';pushStage(stage);const key=await pushCall({action:'key'},current,active);stage='Abonnement du téléphone au service push';pushStage(stage);sub=await pushDeadline(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodePushKey(key.publicKey)}),stage,20000);created=sub}
@@ -849,10 +874,13 @@ async function savePushPreferences(runTest=false){
    stage='Enregistrement Supabase';pushStage(stage);
    const response=await pushCall({action:'subscribe',subscription:sub.toJSON(),categories:selected,offsets:draft.offsets,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris',enabled:true},current,active);
    if(response.ok!==true)throw Error('Abonnement non confirmé.');
+   created=null;
+   stage='Désactivation de l’ancien abonnement';pushStage(stage);
+   await removePushRegistration(!draft.independent,current,active);
   }else if(pushReady()){
    stage='Désactivation du push';
-   const reg=await pushDeadline(navigator.serviceWorker.getRegistration(),stage),sub=await pushDeadline(reg?.pushManager?.getSubscription(),stage);
-   if(sub){const response=await pushCall({action:'unsubscribe',endpoint:sub.endpoint},current,active);if(response.ok!==true)throw Error('Désactivation non confirmée.');await pushDeadline(sub.unsubscribe(),'Désabonnement du téléphone')}
+   await removePushRegistration(false,current,active);
+   await removePushRegistration(true,current,active);
   }
   if(!current())throw Error('Connexion interrompue.');
   reminderPrefs.synced=true;saveReminderPrefs();created=null;
@@ -865,7 +893,7 @@ async function savePushPreferences(runTest=false){
 let pushTestStarted=0,pushTestReceipt=null;
 function pushReceiptText(receipt){return receipt.shown?'Test push reçu par le téléphone et transmis à Android. Vérifie le panneau des notifications.':'Test push reçu, mais Android n’a pas confirmé son affichage.'}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{
- const d=event.data;if(d?.type!=='EVASION_PUSH_TEST'||typeof d.at!=='number'||typeof d.shown!=='boolean'||!event.source?.scriptURL||new URL(event.source.scriptURL).pathname!==new URL('./sw.js',location.href).pathname)return;
+ const d=event.data;if(d?.type!=='EVASION_PUSH_TEST'||typeof d.at!=='number'||typeof d.shown!=='boolean'||!event.source?.scriptURL||![new URL('./sw.js',location.href).href,new URL('sw.js',notificationScope()).href].includes(event.source.scriptURL))return;
  if(!pushTestStarted||d.at<pushTestStarted-1000||Date.now()-d.at>120000||$('app').hidden)return;
  pushTestReceipt=d;if(!reminderBusy&&$('reminder-center')?.open){reminderFeedback=pushReceiptText(d);renderReminderCenter()}
 });
@@ -891,7 +919,7 @@ async function localNotificationTest(){
   if(!pushReady())throw Error('Notifications non prises en charge.');
   const permission=permissionPromise?await pushDeadline(permissionPromise,'Autorisation Android',15000):Notification.permission;
   if(permission!=='granted')throw Error('Autorise les notifications dans Android ou dans le navigateur.');
-  const reg=await pushRegistration();
+  const reg=await pushRegistration(reminderDraft?.independent===true);
   const title='Évasion — test Android';
   const body='Test simple, '+new Date().toLocaleTimeString('fr-FR');
   await pushDeadline(reg.showNotification(title,{body}),'Affichage local');
@@ -911,6 +939,8 @@ function renderReminderCenter(){
  options.append(node('strong','Quand me prévenir ?'));
  for(const [offset,label] of [[1440,'J-1 · 24 heures avant'],[60,'H-1 · 1 heure avant']])options.append(toggle(label,draft.offsets.includes(offset),v=>{draft.offsets=v?[...new Set([...draft.offsets,offset])]:draft.offsets.filter(x=>x!==offset)}));
  options.append(toggle('Notifications sur ce téléphone (même carnet fermé)',draft.native,v=>{draft.native=v;if(v)draft.enabled=true;reminderPanelOpen=true;renderReminderCenter()}));
+ options.append(toggle('Mode compatibilité Samsung (service indépendant)',draft.independent,v=>{draft.independent=v;reminderPanelOpen=true;renderReminderCenter()}));
+ options.append(node('small','Active ce mode puis teste l’affichage Android avant d’enregistrer. Si la notification apparaît, enregistre tes préférences pour basculer les rappels.'));
  options.append(node('small','Pour les événements sans horaire, J-1 est envoyé la veille à 18 h. H-1 nécessite une heure précise. Les éléments sans date restent visibles dans le carnet, sans notification programmée. Les messages du téléphone n’affichent aucun détail privé.'));
  if(!online()||!authorized)options.append(node('small','Lecture seule : reconnecte-toi pour modifier les réglages sur le serveur.'));
  const save=button('Enregistrer mes préférences',savePushPreferences);save.disabled=!editable;options.append(save);
