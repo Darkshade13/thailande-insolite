@@ -1,0 +1,110 @@
+/* Évasion Design System V1.0 — phase 1, common shell.
+   Original brand artwork, navigation, map logic and private data remain unchanged.
+   Loaded after historical styles; scoped overrides migrate shared components without
+   changing destination photography or map interactions. */
+:root {
+  --ev-petrol:#073D48;--ev-lagoon:#159EA5;--ev-champagne:#D4AA62;
+  --ev-sand:#FAF5EB;--ev-amber:#E9A64C;--ev-coral:#DC8070;--ev-night:#10272F;
+  --ev-ink:#073D48;--ev-muted:#52686C;--ev-surface:#FFFFFF;--ev-soft:#E9F2EF;
+  --ev-action:#073D48;--ev-on-action:#FFFFFF;--ev-link:#086C72;--ev-gold-text:#805A24;
+  --ev-border:#D4E1DD;--ev-focus:#086C72;--ev-success:#216447;--ev-warning:#A54C1D;--ev-error:#A12E37;
+  --ev-selected:#D9ECE8;--ev-surface-raised:#F5E9D5;--ev-canvas:#FAF5EB;
+  --ev-space-1:4px;--ev-space-2:8px;--ev-space-3:12px;--ev-space-4:16px;--ev-space-5:20px;--ev-space-6:24px;
+  --ev-radius-control:12px;--ev-radius-card:16px;--ev-radius-cover:20px;
+  --ev-font-ui:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --ev-font-editorial:Georgia,"Times New Roman",serif;
+  --ev-shadow:0 4px 16px #073d480e;--ev-motion:160ms;
+  --ink:var(--ev-ink);--muted:var(--ev-muted);--white:var(--ev-surface);--paper:var(--ev-canvas);
+  --line:var(--ev-border);--green:var(--ev-link);--gold:var(--ev-gold-text);
+  --surface-soft:var(--ev-soft);--surface-raised:var(--ev-surface-raised);--shadow:var(--ev-shadow);
+}
+:root[data-theme=dark] {
+  --ev-ink:#F6EBDD;--ev-muted:#AFC6C8;--ev-surface:#1D3C45;--ev-soft:#25454D;
+  --ev-action:#9CDBD7;--ev-on-action:#10272F;--ev-link:#9CDBD7;--ev-gold-text:#E4BF79;
+  --ev-border:#45616A;--ev-focus:#9CDBD7;--ev-success:#A5E4B9;--ev-warning:#FFD29B;--ev-error:#FFB8B8;
+  --ev-selected:#254E56;--ev-surface-raised:#394E51;--ev-canvas:#10272F;--ev-shadow:0 4px 16px #0003;
+  --ink:var(--ev-ink);--muted:var(--ev-muted);--white:var(--ev-surface);--paper:var(--ev-canvas);
+  --line:var(--ev-border);--green:var(--ev-link);--gold:var(--ev-gold-text);
+  --surface-soft:var(--ev-soft);--surface-raised:var(--ev-surface-raised);--shadow:var(--ev-shadow);
+}
+html body {background:var(--ev-canvas)!important;color:var(--ev-ink);font-family:var(--ev-font-ui)}
+:root[data-theme=dark] body {background:var(--ev-canvas)!important}
+body>header, :root[data-theme=dark] body>header {
+  background:var(--ev-surface)!important;border-bottom:1px solid var(--ev-border)!important;
+  color:var(--ev-ink)!important;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))!important;
+  box-shadow:0 2px 10px #073d4809!important;overflow:visible;
+}
+body>header .carnet-brand {gap:8px;min-height:48px;align-items:center}
+body>header #evasion-brand-slot {flex:1 1 152px;min-width:0;max-width:180px}
+body>header #evasion-brand-slot .official-logo {display:block;width:100%;height:auto;max-height:62px;object-fit:contain;object-position:left center}
+body>header .connection-toggle {min-height:44px;gap:4px}
+body>header .connection-toggle input {background:var(--ev-muted)!important;border-color:var(--ev-muted)!important}
+body>header .connection-toggle input:checked {background:var(--ev-link)!important;border-color:var(--ev-link)!important}
+body>header #internet-label:after {font-size:10px;color:var(--ev-ink)}
+#evasion-theme-quick,#evasion-header-tools .reminder-bubble {
+  width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+  background:var(--ev-soft)!important;color:var(--ev-ink)!important;border:1px solid var(--ev-border)!important;border-radius:var(--ev-radius-control)!important;
+}
+body>header #evasion-header-tools {gap:4px;flex-shrink:0}
+body>main {padding-left:16px!important;padding-right:16px!important}
+main h2 {font-family:var(--ev-font-editorial);color:var(--ev-ink)}
+main h3 {line-height:1.35}
+nav#nav,:root[data-theme=dark] nav#nav {background:var(--ev-surface)!important;border-color:var(--ev-border)!important;box-shadow:0 -4px 18px #073d4810!important}
+nav#nav .nav-tab {background:transparent!important;color:var(--ev-muted)!important;border-color:transparent!important;min-height:54px!important;white-space:normal!important}
+nav#nav .nav-tab>span:last-child {font-size:11px;line-height:1.2}
+nav#nav .nav-tab .hotel-icon,nav#nav .nav-tab[data-nav-section="atlas"] .hotel-icon {color:inherit!important}
+nav#nav .nav-tab[aria-pressed=true],nav#nav .nav-current,
+:root[data-theme=dark] nav#nav .nav-tab[aria-pressed=true],:root[data-theme=dark] nav#nav .nav-current {
+  background:var(--ev-selected)!important;color:var(--ev-ink)!important;border-color:transparent!important;
+  box-shadow:inset 0 -3px var(--ev-link)!important;
+}
+nav#nav .nav-more[aria-expanded=true] {background:var(--ev-soft)!important;color:var(--ev-ink)!important}
+nav#nav .nav-extras {background:var(--ev-surface)!important;border-color:var(--ev-border)!important}
+#login,#editor,#docs,.device-settings {background:var(--ev-surface)!important;border-color:var(--ev-border)!important;border-radius:var(--ev-radius-card)!important;box-shadow:var(--ev-shadow)!important}
+#login {padding:24px!important;margin:24px auto!important}
+#login h2 {font-size:28px;margin-bottom:8px}
+#login label,#editor label {font-size:13px;font-weight:650;color:var(--ev-ink)}
+#login input,#editor input,#editor select,#editor textarea,#docs input,.device-settings select {
+  color:var(--ev-ink)!important;background:var(--ev-surface)!important;border:1px solid var(--ev-muted)!important;
+  border-radius:var(--ev-radius-control)!important;min-height:44px;font-size:16px;
+}
+#login button,#editor form>button:not(.secondary),#docs #upload {
+  background:var(--ev-action)!important;color:var(--ev-on-action)!important;border-color:var(--ev-action)!important;
+  border-radius:var(--ev-radius-control)!important;min-height:48px;
+}
+#editor .secondary,.device-settings button,#logout {
+  background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important;
+  border-radius:var(--ev-radius-control)!important;min-height:44px;
+}
+#login button:disabled,#editor button:disabled,#docs button:disabled {background:var(--ev-soft)!important;color:var(--ev-muted)!important;border-color:var(--ev-border)!important;opacity:1;cursor:not-allowed}
+.device-settings>summary {min-height:44px;color:var(--ev-ink)}
+#message:not(:empty) {padding:12px;border:1px solid var(--ev-border);border-radius:var(--ev-radius-control);background:var(--ev-soft);color:var(--ev-ink)}
+#evasion-converter-bubble.floating-converter-bubble,:root[data-theme=dark] #evasion-converter-bubble.floating-converter-bubble {
+  background:var(--ev-action)!important;color:var(--ev-on-action)!important;border:1px solid var(--ev-link)!important;
+  box-shadow:0 5px 16px #073d483b!important;
+}
+.evasion-next-hotel,:root[data-theme=dark] .evasion-next-hotel {background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important;border-left:3px solid var(--ev-champagne)!important}
+.evasion-next-hotel .next-hotel-dismiss {min-width:44px;min-height:44px;flex-basis:44px}
+.v16-rec-kicker,.v162-explore-head small,.v161-why {color:var(--ev-gold-text)!important}
+:root[data-theme=dark] .v16-rec-kicker,:root[data-theme=dark] .v161-why {color:var(--ev-gold-text)!important}
+.v16-rec-body .v16-rec-action,:root[data-theme=dark] .v16-rec-body .v16-rec-action {background:var(--ev-soft)!important;color:var(--ev-link)!important;min-height:44px!important;border-radius:var(--ev-radius-control)!important}
+.v16-rec-all {color:var(--ev-link)!important;min-height:44px!important}
+.v162-tabs button {min-height:44px}
+.v162-tabs button[aria-pressed=true] {color:var(--ev-link)!important}
+.v162-atlas-launch,:root[data-theme=dark] .v162-atlas-launch {background:var(--ev-action)!important;color:var(--ev-on-action)!important;border-color:var(--ev-action)!important}
+body :is(button,a,input,select,textarea,summary):focus-visible {outline:3px solid var(--ev-focus)!important;outline-offset:2px!important}
+@media (max-width:390px) {
+  body>main {padding-left:12px!important;padding-right:12px!important}
+  body>header #evasion-brand-slot {max-width:152px}
+  body>header .carnet-brand {gap:6px}
+}
+@media (max-width:350px) {
+  body>header .carnet-brand {flex-wrap:wrap}
+  body>header #evasion-brand-slot {flex:1 1 125px;max-width:160px}
+  body>header .connection-top {margin-left:auto!important}
+  body>header #evasion-header-tools {margin-left:auto!important}
+}
+@media (prefers-reduced-motion:reduce) {
+  html:focus-within {scroll-behavior:auto!important}
+  #login button,#editor button,nav#nav .nav-tab,.hotel-orb,.v16-rec-card {transition:none!important;animation:none!important}
+}

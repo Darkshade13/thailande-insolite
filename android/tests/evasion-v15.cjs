@@ -5,7 +5,7 @@ const start=app.indexOf('function nextHotel('),end=app.indexOf('function renderN
 const c={validISODate:d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)};vm.createContext(c);vm.runInContext(app.slice(start,end),c);
 const h={section:'hotels',day:'2027-01-16',id:'a',status:'Confirmé'};const h2={...h,day:'2027-01-17',id:'b'};
 assert.equal(c.nextHotel([h2,h],'2026-12-05').id,'a');assert.equal(c.nextHotel([h,h2],'2027-01-17').id,'b');assert.equal(c.nextHotel([{...h,status:'Terminé'}],'2026-12-05'),null);
-assert(html.includes('data-release="16.5"'));assert(app.includes("const primary=['home','atlas','planning','hotels']"));assert(app.includes("target.id='evasion-openlayers-map'"));assert(app.includes('renderCuratedActivities(out)'));
+assert(html.includes('data-release="16.6"'));assert(app.includes("const primary=['home','atlas','planning','hotels']"));assert(app.includes("target.id='evasion-openlayers-map'"));assert(app.includes('renderCuratedActivities(out)'));
 assert(app.includes("summary.append(destinationMedia(tripProfile.cover))"));assert(html.includes('evasion-wordmark'));assert(app.includes("let explorerView='map'"));console.log('V15.1: CSP, navigation, destination and hotel banner checks passed');
 
 assert(app.includes("function ensureQuickTheme()"));assert(html.includes("#evasion-converter-bubble.floating-converter-bubble"));assert(fs.readFileSync('private-carnet/offline.js','utf8').includes('document.body.append(bubble,dialog)'));
@@ -26,6 +26,11 @@ const ctxStart=app.indexOf('function dayRecommendationContext('),ctxEnd=app.inde
 
 assert(app.includes("function explorerCandidates("));assert(app.includes("scope:explorerScope"));assert(atlas.includes("function drawEmbeddedPins(rows)"));assert(atlas.includes("function embeddedGroups("));assert(atlas.includes("leafletMap.fitBounds"));assert(atlas.includes("className='ev-map-filters'"));assert(html.includes('V16.2 — Explorer only'));console.log('V16.2: scoped original map and contextual Explorer filters checked');
 
-assert(!app.includes("const frame=node('iframe')"));assert(app.includes("import('./explorer-map.js?v=16.5')"));assert(app.includes("disposeExplorerMap();networkGeneration++"));assert(app.includes('openExplorerPlace(p,current)'));assert(html.includes('V16.3 — OpenLayers embedded directly'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'vendor/openlayers/ol.js'"));console.log('V16.3: direct map, lifecycle, local assets, original atlas and existing features retained');
+assert(!app.includes("const frame=node('iframe')"));assert(app.includes("import('./explorer-map.js?v=16.6')"));assert(app.includes("disposeExplorerMap();networkGeneration++"));assert(app.includes('openExplorerPlace(p,current)'));assert(html.includes('V16.3 — OpenLayers embedded directly'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'vendor/openlayers/ol.js'"));console.log('V16.3: direct map, lifecycle, local assets, original atlas and existing features retained');
 
 assert(app.includes("Voir la fiche détaillée →"));assert(app.includes("lookupExplorerPhotos"));assert(app.includes("Sources et vérifications"));assert(app.includes("const plan=atlasSchedule(p)"));assert(html.includes('V16.5 — two-level place sheet'));console.log('V16.5 place preview, full detail, photo search and planning checks');
+
+const design=fs.readFileSync('private-carnet/design-v1.css','utf8');
+assert(html.includes('href="./design-v1.css"'));assert(fs.readFileSync('private-carnet/sw.js','utf8').includes("'design-v1.css'"));
+assert(design.includes('--ev-petrol:#073D48'));assert(design.includes('--ev-canvas:#10272F'));assert(design.includes('prefers-reduced-motion:reduce'));assert(design.includes(':focus-visible'));
+console.log('V16.6: design tokens, offline stylesheet and accessible focus references checked');
