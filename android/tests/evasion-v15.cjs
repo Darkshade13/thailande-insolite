@@ -36,7 +36,7 @@ assert(design.includes('--ev-petrol:#073D48'));assert(design.includes('--ev-canv
 console.log('V16.6: design tokens, offline stylesheet and accessible focus references checked');
 
 const hs=app.indexOf('function homeTripContext('),he=app.indexOf('function renderHomeDay(',hs);assert(hs>=0&&he>hs);
-const hc={validISODate:d=>typeof d==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(d),curatedRegions:{khao:'Khao Yai',mae:'Mae Kampong'},eventOnDay:(x,d)=>x.day===d?x.slice:null};
+const hc={validISODate:d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d),curatedRegions:{khao:'Khao Yai',mae:'Mae Kampong'},eventOnDay:(x,d)=>x.day===d?x.slice:null};
 vm.createContext(hc);vm.runInContext(app.slice(hs,he),hc);
 const ds=['2027-01-16','2027-01-17','2027-01-18'],theme=d=>d===ds[0]?'airport':d===ds[1]?'khao':'mae';
 assert.equal(hc.homeTripContext(ds[0],ds[2],'2026-12-05',ds,theme).phase,'prepare');
