@@ -1,4 +1,4 @@
-// CARNET_RELEASE:19.0
+// CARNET_RELEASE:19.1
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -38,7 +38,7 @@ function renderConverter(out,fixedRates=null){
  const fields=node('div');fields.className='dual-currency-fields';
  const inputs={};let source='THB';
  for(const [code,symbol,label] of [['THB','฿','Baht thaïlandais'],['EUR','€','Euro']]){
- const row=node('label');row.className='dual-currency-row';
+ const row=node('label');row.className='dual-currency-row';row.dataset.currency=code;
  const caption=node('span');caption.className='dual-currency-caption';caption.append(node('strong',symbol+' '+code),node('small',label));
  const input=node('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;input.placeholder='0,00';input.maxLength=24;input.setAttribute('aria-label','Montant en '+label);inputs[code]=input;
  input.addEventListener('input',()=>{source=code;update()});

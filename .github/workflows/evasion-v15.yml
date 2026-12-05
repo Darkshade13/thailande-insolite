@@ -29,3 +29,4 @@ jobs:
           test -x "$CHROME_BIN"
           node android/tests/evasion-v163-browser.cjs
           node android/tests/evasion-v185-preview.cjs
+          node android/tests/evasion-v191-theme.cjs

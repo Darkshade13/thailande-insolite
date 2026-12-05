@@ -1,4 +1,4 @@
-// CARNET_RELEASE:19.0
+// CARNET_RELEASE:19.1
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -63,7 +63,7 @@ function renderDestinationIntro(out,context=null){
  summary.append(copy,uiIcon('chevron'));d.append(summary);const body=node('div');body.className='evasion-destination-copy';const lead=node('div');lead.className='ev169-destination-lead';lead.append(node('small','DE LA JUNGLE AU LAGON'),node('h2','Nos escales, mille horizons'),node('p',tripProfile.description));body.append(lead);
  const route=node('div');route.className='immersion-route ev174-route';route.setAttribute('aria-label','Les étapes de votre itinéraire');
  const stops=homeItineraryStops(items,tripDays());
- for(const stop of stops){const b=button('',()=>openHomeStop(stop));b.className='immersion-route-stop';b.setAttribute('aria-label','Voir le séjour à '+destinationThemes[stop.key].name);const picture=destinationMedia(stop.key);const note=node('small','Photo indisponible');note.className='ev173-photo-fallback';picture.append(note);const info=node('span');info.className='ev169-stop-copy';info.append(node('strong',destinationThemes[stop.key].name),node('small',homeStopDates(stop)));b.append(picture,info,uiIcon('chevron'));route.append(b)}
+ for(const stop of stops){const b=button('',()=>openHomeStop(stop));b.className='immersion-route-stop';b.dataset.destination=stop.key;b.setAttribute('aria-label','Voir le séjour à '+destinationThemes[stop.key].name);const picture=destinationMedia(stop.key);const note=node('small','Photo indisponible');note.className='ev173-photo-fallback';picture.append(note);const info=node('span');info.className='ev169-stop-copy';info.append(node('strong',destinationThemes[stop.key].name),node('small',homeStopDates(stop)));b.append(picture,info,uiIcon('chevron'));route.append(b)}
  if(stops.length)body.append(route);
  if(!stops.length){const go=button('Ouvrir le planning',()=>navigate('planning'));go.className='immersion-link';go.append(uiIcon('chevron'));body.append(go)}d.append(body);d.ontoggle=()=>preferenceSet('destination-open',d.open?'1':'0');out.append(d)
 }
@@ -118,7 +118,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=19.0')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=19.1')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les fiches des lieux localisés restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -174,17 +174,17 @@ function openExplorerPlace(p,current){
   page=full?1:0;d.classList.toggle('ev165-full',full);d.classList.toggle('ev165-preview',!full);back.hidden=!full;content.replaceChildren();actions.replaceChildren();content.scrollTop=0;
   const meta=node('small',[p.region,p.province,p.cat].filter(Boolean).join(' · '));meta.className='ev165-meta';content.append(meta,explorerPhoto(p,full));
   if(!full){const desc=node('p',p.desc||'Description à compléter.');desc.className='ev165-preview-desc';content.append(desc);const cta=button('Voir la fiche détaillée →',()=>renderPage(true));cta.className='ev165-detail-cta';actions.append(cta,makeFav());return}
-  const description=node('section');description.className='ev165-detail-section';description.append(node('h4','Découvrir le lieu'),node('p',p.desc||'Description à compléter.'));
+  const description=node('section');description.className='ev165-detail-section';description.dataset.tone='discovery';description.append(node('h4','Découvrir le lieu'),node('p',p.desc||'Description à compléter.'));
   if(p.loc)description.append(node('small',p.loc));content.append(description);
-  const photos=node('section');photos.className='ev165-detail-section';photos.append(node('h4','Photos du lieu'));
+  const photos=node('section');photos.className='ev165-detail-section';photos.dataset.tone='photos';photos.append(node('h4','Photos du lieu'));
   const search=safeLink('Voir les photos sur Wikimedia Commons','https://commons.wikimedia.org/w/index.php?search='+encodeURIComponent(explorerCommonsURL(p)+' '+p.province)+'&title=Special:MediaSearch&type=image');
   const results=node('div');results.className='ev165-photo-results';const lookup=button('Rechercher des photos',()=>{photoLoaded=true;void lookupExplorerPhotos(p,results,lookup,()=>valid()&&page===1)});lookup.className='secondary';photos.append(lookup);if(search)photos.append(search);photos.append(results);content.append(photos);
-  const practical=node('section');practical.className='ev165-detail-section';practical.append(node('h4','Préparer la visite'),node('p','Horaires, tarifs, accès et conditions de visite restent à vérifier auprès des sources.'));
+  const practical=node('section');practical.className='ev165-detail-section';practical.dataset.tone='visit';practical.append(node('h4','Préparer la visite'),node('p','Horaires, tarifs, accès et conditions de visite restent à vérifier auprès des sources.'));
   if(p.verify)practical.append(node('small',p.verify));
   const precision={site:'Position publiée du site',zone:'Repère de zone, non exact',indicatif:'Position indicative',acces:'Point de départ ou accès',lien_documente:'Lien cartographique documenté'};
   practical.append(node('p',hasGPS(p)?(precision[p.gpsPrecision]||'Coordonnées documentées, précision à vérifier')+' : '+p.gps.join(', '):'GPS individuel à confirmer'));
   if(p.gpsAudit)practical.append(node('small',p.gpsAudit));practical.append(mapLinks(true));content.append(practical);
-  const sources=node('section');sources.className='ev165-detail-section';sources.append(node('h4','Sources et vérifications'));
+  const sources=node('section');sources.className='ev165-detail-section';sources.dataset.tone='sources';sources.append(node('h4','Sources et vérifications'));
   if(p.status)sources.append(node('p',p.status));if(p.audit)sources.append(node('small',p.audit));
   const links=node('div');links.className='hotel-links';for(const [label,url] of [['Source du lieu',p.source],['Source complémentaire',p.extra],['Source GPS',p.gpsSource]]){const link=safeLink(label,url);if(link)links.append(link)}sources.append(links);content.append(sources);
   const plan=atlasSchedule(p);content.append(plan);const schedule=button('＋ Ajouter au planning',()=>{plan.open=true;plan.scrollIntoView({block:'nearest',behavior:'smooth'})});schedule.className='ev165-detail-cta';actions.append(schedule,makeFav());
@@ -1610,7 +1610,7 @@ async function openTripParticipants(trip,role){
 const PRIVATE_TRIP_DOC_BUCKET='evasion-trip-documents';
 const privateDocUrls=new Set();let previewGeneration=0,activeDocumentPreview=null;
 function closeDocumentPreview(){previewGeneration++;const d=activeDocumentPreview;activeDocumentPreview=null;d?.dispose()}
-async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.0');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
+async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.1');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
 function clearPrivateDocUrls(){closeDocumentPreview();for(const url of privateDocUrls)URL.revokeObjectURL(url);privateDocUrls.clear();document.querySelectorAll('a.ev171-private-download').forEach(a=>a.remove())}
 function privateDocPath(trip,name){if(trip.storage_mode!=='isolated'||!/^[a-f0-9-]{36}$/i.test(trip.id)||typeof name!=='string'||!name||/[\\/]/.test(name)||name==='.'||name==='..')throw Error('Chemin invalide');return trip.id+'/'+name}
 async function openTripDocuments(trip,role){
