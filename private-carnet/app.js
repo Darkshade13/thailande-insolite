@@ -1,4 +1,4 @@
-// CARNET_RELEASE:17.2
+// CARNET_RELEASE:17.3
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -21,7 +21,7 @@ function renderDestinationIntro(out,context=null){
  summary.append(copy,uiIcon('chevron'));d.append(summary);const body=node('div');body.className='evasion-destination-copy';const lead=node('div');lead.className='ev169-destination-lead';lead.append(node('small','DE LA JUNGLE AU LAGON'),node('h2','Nos escales, mille horizons'),node('p',tripProfile.description));body.append(lead);
  const route=node('div');route.className='immersion-route';route.setAttribute('aria-label','Les escales de votre itinéraire');
  const days=tripDays(),keys=[...new Set(days.map(themeForDay).filter(k=>k&&k!=='airport'))];
- for(const key of keys){const day=days.find(d=>themeForDay(d)===key),b=button('',()=>{selectedDay=day;navigate('planning')});b.className='immersion-route-stop';b.setAttribute('aria-label','Voir '+destinationThemes[key].name+' dans le planning');const picture=destinationMedia(key);const info=node('span');info.className='ev169-stop-copy';const dates=days.filter(d=>themeForDay(d)===key);info.append(node('strong',destinationThemes[key].name),node('small',hotelDateShort(dates[0])+(dates.length>1?' – '+hotelDateShort(dates.at(-1)):'')));b.append(picture,info);route.append(b)}
+ for(const key of keys){const day=days.find(d=>themeForDay(d)===key),b=button('',()=>{selectedDay=day;navigate('planning')});b.className='immersion-route-stop';b.setAttribute('aria-label','Voir '+destinationThemes[key].name+' dans le planning');const picture=destinationMedia(key);const note=node('small','Photo indisponible');note.className='ev173-photo-fallback';picture.append(note);const info=node('span');info.className='ev169-stop-copy';const dates=days.filter(d=>themeForDay(d)===key);info.append(node('strong',destinationThemes[key].name),node('small',hotelDateShort(dates[0])+(dates.length>1?' – '+hotelDateShort(dates.at(-1)):'')));b.append(picture,info);route.append(b)}
  if(keys.length)body.append(route);
  if(!keys.length){const go=button('Ouvrir le planning',()=>navigate('planning'));go.className='immersion-link';go.append(uiIcon('chevron'));body.append(go)}d.append(body);d.ontoggle=()=>preferenceSet('destination-open',d.open?'1':'0');out.append(d)
 }
@@ -79,7 +79,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=17.2')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=17.3')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les 432 fiches restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -313,7 +313,7 @@ function themeForDay(day){
 }
 function destinationArt(key){const t=destinationThemes[key];if(!t)return null;const el=node('span');el.className='destination-art ev170-destination-light';el.dataset.destination=key;el.setAttribute('aria-hidden','true');return el}
 function applyDestination(el,key){if(!destinationThemes[key])return;el.dataset.destination=key;const art=destinationArt(key);if(art)el.prepend(art)}
-function destinationPhoto(key){const name={khao:'Haew Suwat Waterfall',mae:'Mae Kampong',chiang:'Wat Lok Moli',lanta:'Long Beach',bangkok:'Wat Yan Nawa',airport:'Erawan Museum'}[key];return HOTEL_LANDSCAPES[name]||null}
+function destinationPhoto(key){if(key==='ayutthaya')return curatedPhoto('ayut-heritage');const name={khao:'Haew Suwat Waterfall',mae:'Mae Kampong',chiang:'Wat Lok Moli',lanta:'Long Beach',bangkok:'Wat Yan Nawa',airport:'Erawan Museum'}[key];return HOTEL_LANDSCAPES[name]||null}
 function destinationMedia(key){const media=node('span');media.className='v12-destination-media';media.dataset.destination=key;const art=destinationArt(key);if(art)media.append(art);const photo=destinationPhoto(key);if(photo)attachHotelLandscape(media,photo);return media}
 function destinationCredits(out){const panel=node('details');panel.className='destination-credits';panel.append(node('summary','Crédits des photos'));for(const photo of new Set(Object.keys(destinationThemes).map(destinationPhoto).filter(Boolean))){const row=node('div');row.className='destination-credit-row';row.append(node('strong',photo.name),node('small',photo.author+' · '+photo.license+' · recadrage'));const links=node('div');links.className='hotel-links';for(const [label,url] of [['Photo originale',photo.file],['Licence',photo.licenseUrl]]){const link=safeLink(label,url);if(link)links.append(link)}if(links.childElementCount)row.append(links);panel.append(row)}out.append(panel)}
 function renderEscapes(out){
@@ -371,12 +371,12 @@ function renderHomeDay(out,context){
  const go=button('Voir la journée',()=>{selectedDay=day;navigate('planning')});go.className='ev167-text-action';head.append(title,go);card.append(head);
  if(context.theme&&destinationThemes[context.theme])card.append(node('p',destinationThemes[context.theme].name+' · '+destinationThemes[context.theme].sub));
  const events=homeDayRows(items,day);
- for(const {x,s} of events.slice(0,2)){const row=button('',()=>openPendingItem(x));row.className='ev167-day-row';const copy=node('span');copy.append(node('strong',x.title),node('small',eventSliceText(s)||'Horaire à préciser'));row.append(uiIcon(sectionVisuals[x.section][0]),copy,uiIcon('chevron'));card.append(row)}
+ for(const {x,s} of events.slice(0,2)){const row=button('',()=>openPendingItem(x));row.className='ev167-day-row';row.dataset.sectionTile=x.section;const copy=node('span');copy.append(node('strong',x.title),node('small',eventSliceText(s)||'Horaire à préciser'));row.append(uiIcon(sectionVisuals[x.section][0]),copy,uiIcon('chevron'));card.append(row)}
  if(!events.length)card.append(node('p','Aucun transport ou activité restante enregistré pour cette journée.'));
  if(events.length>2)card.append(node('small',String(events.length-2)+' autre(s) événement(s) dans le planning.'));
  const stays=hotelsForDay(day).filter(x=>x.status!=='Terminé'&&x.day<=day&&(!hotelEnd(x)||day<hotelEnd(x)));
  const stay=stays.find(x=>x.day===day)||stays[0];
- if(stay){const row=button('',()=>openHotel(stay.id));row.className='ev167-day-row ev167-stay';const copy=node('span');copy.append(node('small',stay.day===day?'Arrivée à l’hôtel':'Votre hébergement'),node('strong',stay.title));row.append(uiIcon('bed'),copy,uiIcon('chevron'));card.append(row)}
+ if(stay){const row=button('',()=>openHotel(stay.id));row.className='ev167-day-row ev167-stay';row.dataset.sectionTile='hotels';const copy=node('span');copy.append(node('small',stay.day===day?'Arrivée à l’hôtel':'Votre hébergement'),node('strong',stay.title));row.append(uiIcon('bed'),copy,uiIcon('chevron'));card.append(row)}
  out.append(card);
 }
 function renderHomePending(out){
@@ -975,13 +975,13 @@ function curatedMedia(id,region,category){
  const el=node('div');el.className='curated-media';el.dataset.category=category;
  const art=destinationArt(region);if(art)el.append(art);
  const photo=curatedPhoto(id);
- const fallback=node('span','Illustration · '+curatedRegions[region]);fallback.className='curated-media-label curated-art-label';el.append(fallback);
+ const fallback=node('span','Photo indisponible · '+curatedRegions[region]);fallback.className='curated-media-label curated-art-label';el.append(fallback);
  if(photo){const caption=node('span','Photo : '+photo.name);caption.className='curated-media-label curated-photo-label';el.append(caption);
  const start=()=>{if(el.isConnected)attachHotelLandscape(el,photo)};
  if(typeof IntersectionObserver==='function'){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start()}},{rootMargin:'200px'});observer.observe(el)}else Promise.resolve().then(start);
  }return el
 }
-function curatedPhotoCredits(a,id){const photo=curatedPhoto(id);if(!photo)return;const d=node('details');d.className='curated-credit';d.append(node('summary','Crédit du visuel'),node('small',photo.name+' · '+photo.author+' · '+photo.license+' · affichage redimensionné. Illustration de secours si la photo ne se charge pas.'));for(const [label,url] of [['Photo originale',photo.file],['Licence',photo.licenseUrl]]){const link=safeLink(label,url);if(link)d.append(link)}a.append(d)}
+function curatedPhotoCredits(a,id){const photo=curatedPhoto(id);if(!photo)return;const d=node('details');d.className='curated-credit';d.append(node('summary','Crédit du visuel'),node('small',photo.name+' · '+photo.author+' · '+photo.license+' · affichage redimensionné. Fond dégradé si la photo ne se charge pas.'));for(const [label,url] of [['Photo originale',photo.file],['Licence',photo.licenseUrl]]){const link=safeLink(label,url);if(link)d.append(link)}a.append(d)}
 const curatedVerified={
  'ky-safari':['800 ฿ pour deux adultes (entrée du parc seulement ; guide et transport en supplément)','Parc : 6 h–18 h','https://www.khaoyainationalpark.com/en/plan-your-visit/getting-here/park-entry-fees','Tarifs et accès du parc'],
  'ky-water':['Entrée du parc : 800 ฿ pour deux (même billet si même journée)','Parc : 6 h–18 h','https://www.khaoyainationalpark.com/en/plan-your-visit/getting-here/park-entry-fees','Tarifs et accès du parc'],
