@@ -1,4 +1,4 @@
-const VERSION='14.7';
+const VERSION='14.8';
 const CACHE='carnet-public-shell-v'+VERSION;
 const scope=self.registration.scope;
 const shell=new URL('index.html',scope).href;
@@ -9,3 +9,16 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=aw
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('message',event=>{if(event.data?.type==='CARNET_VERSION')event.ports[0]?.postMessage({version:VERSION})});
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET')return;const url=new URL(req.url);const samePage=url.origin===self.location.origin&&[new URL(scope).pathname,new URL(shell).pathname,new URL('offline.html',scope).pathname].includes(url.pathname);if(req.mode==='navigate'&&samePage){event.respondWith((async()=>{const c=await caches.open(CACHE);return await c.match(shell)||fetch(shell,{credentials:'omit',cache:'no-store'})})());return}if(!permitted.has(url.href)){if(url.origin===self.location.origin&&['app.js','offline.js'].some(p=>url.pathname===new URL(p,scope).pathname)&&/^\d+\.\d+$/.test(url.searchParams.get('v')||'')){event.respondWith((async()=>{const key='carnet-public-shell-v'+url.searchParams.get('v');if((await caches.keys()).includes(key)){const hit=await (await caches.open(key)).match(req);if(hit)return hit}return fetch(req)})())}return}event.respondWith((async()=>{const c=await caches.open(CACHE);return await c.match(url.href)||fetch(req)})())});
+
+self.addEventListener('push',event=>event.waitUntil((async()=>{
+ let payload={};try{payload=event.data?.json()||{}}catch{}
+ const test=payload.kind==='test';
+ const body=test?'Notifications activées sur cet appareil.':payload.offset==='hour'?'Un événement approche dans une heure. Ouvrez votre carnet.':'Un événement approche. Ouvrez votre carnet.';
+ await self.registration.showNotification('Évasion',{body,icon:new URL('evasion-icon-192.png',scope).href,badge:new URL('evasion-icon-192.png',scope).href,tag:test?'evasion-test':undefined,data:{openCarnet:true}});
+})()));
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{
+ const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ const existing=windows.find(c=>c.url.startsWith(scope));
+ if(existing){await existing.focus();return}
+ await self.clients.openWindow(scope)
+})())});
