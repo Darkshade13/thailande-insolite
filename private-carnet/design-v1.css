@@ -289,3 +289,31 @@ nav#nav,:root[data-theme=dark] nav#nav{background:linear-gradient(110deg,var(--e
 #items .ev1610-hotel-tile:hover,#items .ev1610-hotel-tile:focus-visible{filter:none!important}
 @media(max-width:700px){#items .hotel-bubble-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:350px){#items .ev1610-hotel-copy{padding:21px 8px 8px}#items .ev1610-hotel-title{font-size:13px}}
+
+/* V17.0 — refined atmospheric surfaces, no figurative vector illustrations. */
+:root{--ev169-art:none}
+:root[data-theme=dark]{--ev169-art:none}
+html body{background:radial-gradient(ellipse at 9% 0%,#F4BFAF88,transparent 58%),radial-gradient(ellipse at 100% 38%,#BDDCD078,transparent 65%),linear-gradient(145deg,#F7DCD1,#F0CFC3 52%,#D3E5D9)!important;background-attachment:fixed!important}
+:root[data-theme=dark] body{background:radial-gradient(ellipse at 0% 0%,#69485188,transparent 57%),radial-gradient(ellipse at 100% 75%,#55615A45,transparent 70%),linear-gradient(150deg,#352D34,#2D3034 60%,#333E3A)!important;background-attachment:fixed!important}
+.destination-art.ev170-destination-light{background:radial-gradient(ellipse at 82% 15%,#f2bd8c55,transparent 58%),linear-gradient(145deg,#69525B,#354E49)!important}
+.destination-art.ev170-destination-light[data-destination=khao],.destination-art.ev170-destination-light[data-destination=mae]{background:radial-gradient(ellipse at 80% 10%,#E6C29A77,transparent 65%),linear-gradient(135deg,#799688,#35534B)!important}
+.destination-art.ev170-destination-light[data-destination=lanta]{background:radial-gradient(ellipse at 80% 10%,#ECC7A788,transparent 60%),linear-gradient(135deg,#779A95,#32616A)!important}
+.destination-art.ev170-destination-light[data-destination=bangkok],.destination-art.ev170-destination-light[data-destination=chiang],.destination-art.ev170-destination-light[data-destination=ayutthaya]{background:radial-gradient(ellipse at 82% 8%,#F2C18A88,transparent 60%),linear-gradient(145deg,#9A6E63,#523F4A)!important}
+.device-settings .theme-preference{display:none!important}
+.ev170-trip-switch{width:100%;margin:0 0 9px!important;min-height:40px!important;padding:8px 12px!important;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important;text-align:left!important}
+.ev170-account-group{margin:12px 0;padding:8px 10px!important;background:var(--ev-soft)!important;border:1px solid var(--ev-border);border-radius:16px}
+.ev170-account-group h3{margin:0 0 6px;font-size:12px;color:var(--ev-gold-text);font-weight:650}
+.ev170-account-group .ev169-account-row{border:0!important;border-radius:0!important;margin:0!important;border-bottom:1px solid var(--ev-border)!important;font-size:13px}
+.ev170-account-group .ev169-account-row:last-child{border-bottom:0!important}
+.ev170-account-group .hotel-icon{background:transparent!important;color:var(--ev-gold-text)!important}
+.ev170-trip-list h3{font-size:14px;color:var(--ev-muted)}
+.ev170-trip-card{display:block!important;width:100%;padding:0!important;overflow:hidden;text-align:left!important;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border:1px solid var(--ev-border)!important;border-radius:17px!important;margin:10px 0!important}
+.ev170-trip-card>.v12-destination-media,.ev170-trip-art{display:grid;place-items:center;position:relative;width:100%;aspect-ratio:16/8;overflow:hidden;border-radius:0;background:linear-gradient(135deg,var(--ev169-peach),var(--ev169-lagoon))}
+.ev170-trip-art .hotel-icon{width:52px;height:52px;background:transparent!important;color:var(--ev-gold-text)}
+.ev170-trip-copy{display:grid;gap:4px;padding:12px;white-space:normal}
+.ev170-trip-copy strong{font-size:19px;color:var(--ev-gold-text)}
+.ev170-trip-copy small{color:var(--ev-muted);font-size:12px}
+.ev170-create-trip{width:100%;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border:1px solid var(--ev-border)!important;min-height:55px!important}
+.ev170-form{display:grid;gap:9px}.ev170-form label{display:grid;gap:5px}.ev170-form input,.ev170-form textarea{width:100%;background:var(--ev-surface)!important;color:var(--ev-ink)!important}
+.ev170-private-entry{padding:9px!important;margin:6px 0!important;background:var(--ev-surface)!important;border-radius:10px!important}.ev170-private-entry strong,.ev170-private-entry small{display:block}.ev170-private-entry p{white-space:pre-wrap;overflow-wrap:anywhere}
+.ev170-small-add{min-height:36px!important;width:auto!important;padding:5px 10px!important;margin:6px 0!important}
