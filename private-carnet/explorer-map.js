@@ -1,6 +1,7 @@
 // Evasion V16.5 - public atlas only; no private data sent to tile provider.
 const provinces={khao:['Nakhon Ratchasima','Saraburi','Prachin Buri','Nakhon Nayok'],ayutthaya:['Ayutthaya'],mae:['Chiang Mai'],chiang:['Chiang Mai'],lanta:['Krabi','Trang'],bangkok:['Bangkok','Samut Prakan','Nonthaburi']};
 const palette={'Temple / sanctuaire':['#b58645','T'],'Culture / curiosité':['#965d8e','C'],'Nature / paysage':['#397c68','N'],'Cascade / source':['#307da6','E'],'Point de vue':['#c57547','V'],'Grotte':['#70638b','G'],'Île / plage':['#168b9b','M'],'Café insolite':['#9e654f','K'],'Nature / jardin':['#61834d','J']};
+export function explorerMapPalette(dark){return dark?{water:'#123E55',green:'#345E50',urban:'#504554',land:'#403D49',building:'#6D5E70',river:'#63A5BE',boundary:'#82758B',edge:'#2D2935',major:'#E5BC78',medium:'#BCA28A',road:'#817687',ferry:'#8BCAD9',pier:'#A29AA9',pierArea:'#64576A',text:'#FFF4E7',waterText:'#B7E4F0',halo:'#292532'}:{water:'#A7D6E4',green:'#BFD8B6',urban:'#E9DCD1',land:'#F5EBDD',building:'#D5C4B8',river:'#75B6CA',boundary:'#A79893',edge:'#C8B6A1',major:'#EEC68E',medium:'#FFF0D0',road:'#FFFEF8',ferry:'#5496AF',pier:'#B5A99A',pierArea:'#E6DCCB',text:'#3B424B',waterText:'#285F78',halo:'#FFFDF5'}}
 export const validGPS=p=>Array.isArray(p?.gps)&&p.gps.length===2&&p.gps.every(Number.isFinite)&&Math.abs(p.gps[0])<=90&&Math.abs(p.gps[1])<=180;
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function filterMapPlaces(places,{scope='',query='',category=''}={}){return places.filter(p=>(!scope||!provinces[scope]||provinces[scope].includes(p.province))&&(!category||p.cat===category)&&norm([p.name,p.loc,p.province,p.cat,p.desc].join(' ')).includes(norm(query)))}
@@ -26,12 +27,12 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  const toolbar=el('div');toolbar.className='ev163-map-toolbar';const status=el('span');status.setAttribute('aria-live','polite');const reset=button('Recentrer',()=>fit());reset.className='ev163-map-reset';const mode=button('Noms locaux',()=>switchBasemap());mode.className='ev163-map-mode';mode.setAttribute('aria-pressed','false');toolbar.append(status,mode,reset);target.append(toolbar);
  const viewport=el('div');viewport.className='ev163-map';viewport.tabIndex=0;viewport.style.touchAction='none';viewport.setAttribute('aria-label','Carte interactive de Thaïlande. Glissez avec un doigt et pincez avec deux doigts pour zoomer.');target.append(viewport);
  const tileStatus=el('p');tileStatus.className='ev163-tile-status';tileStatus.hidden=true;target.append(tileStatus);
- const ideas=el('div');ideas.className='ev199-map-ideas';target.append(ideas);if(renderSuggestions)renderSuggestions(ideas);
+ const legend=el('div');legend.className='ev1911-map-legend';for(const [kind,label] of [['water','Eau'],['green','Nature'],['major','Routes'],['pin','Lieux']]){const item=el('span',label);item.dataset.legend=kind;legend.append(item)}target.append(legend);const ideas=el('div');ideas.className='ev199-map-ideas';target.append(ideas);if(renderSuggestions)renderSuggestions(ideas);
  const results=el('div');results.className='ev163-map-results';target.append(results);
  const source=new ol.source.Vector({wrapX:false});const clusters=new ol.source.Cluster({distance:38,minDistance:13,source});
  const styleCache=new Map();const style=feature=>{
-  const group=feature.get('features')||[];const count=group.length;const p=group[0]?.get('place');const entry=palette[p?.cat]||['#476f7a','•'];const label=count>1?String(count):entry[1],color=count>1?'#276c70':entry[0];const key=color+':'+label;
-  if(!styleCache.has(key))styleCache.set(key,new ol.style.Style({image:new ol.style.Circle({radius:count>1?18:13,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:'#fffaf0',width:2.5})}),text:new ol.style.Text({text:label,font:'bold 12px system-ui',fill:new ol.style.Fill({color:'#ffffff'}),stroke:new ol.style.Stroke({color:'#172d32',width:.75})})}));return styleCache.get(key)
+  const group=feature.get('features')||[];const count=group.length;const p=group[0]?.get('place');const entry=palette[p?.cat]||['#476f7a','•'];const label=count>1?String(count):entry[1],color=count>1?(dark?'#D8B47A':'#245F65'):entry[0],ink=count>1&&dark?'#302331':'#FFFFFF';const key=color+':'+label+':'+dark;
+  if(!styleCache.has(key))styleCache.set(key,new ol.style.Style({image:new ol.style.Circle({radius:count>1?16:12,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:dark?'#F3DEBB':'#FFFDF6',width:2})}),text:new ol.style.Text({text:label,font:'bold 12px system-ui',fill:new ol.style.Fill({color:ink}),stroke:new ol.style.Stroke({color:count>1&&dark?'#D8B47A':'#26333D',width:.6})})}));return styleCache.get(key)
  };
  const pins=new ol.layer.Vector({source:clusters,style,zIndex:10});
  const tiles=new ol.source.OSM({wrapX:false,maxZoom:19});
@@ -39,7 +40,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  // Shortbread MVT carries multilingual names as attributes, unlike the raster map.
  const vectorSource=new ol.source.VectorTile({format:new ol.format.MVT(),url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',tileGrid:ol.tilegrid.createXYZ({maxZoom:14,tileSize:256}),wrapX:false,attributions:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
  let dark=document.documentElement.dataset.theme==='dark';
- const mapTheme=()=>dark?{water:'#173D59',green:'#345C4D',urban:'#655464',land:'#3B343E',building:'#77606B',river:'#69A0BD',boundary:'#B39BA9',edge:'#282630',major:'#E4BF79',medium:'#BCA58D',road:'#90838E',ferry:'#83B8D1',pier:'#A39CA5',pierArea:'#655869',text:'#FFF2E6',waterText:'#B9E6FA',halo:'#262330'}:{water:'#bddde7',green:'#dce8d3',urban:'#eae4da',land:'#f3eddf',building:'#d8cfc0',river:'#96c7d7',boundary:'#9a9391',edge:'#c9b9a2',major:'#f9d59b',medium:'#fff0c9',road:'#fffdf7',ferry:'#75a9b9',pier:'#b5a99a',pierArea:'#e6dccb',text:'#3e494a',waterText:'#386e85',halo:'#fffdf4'};
+ const mapTheme=()=>explorerMapPalette(dark);
  const fills={},lines={};
  function area(color,order){const k=color+order;return fills[k]??=new ol.style.Style({fill:new ol.style.Fill({color}),zIndex:order})}
  function line(color,width,order,dash){const k=[color,width,order,dash].join(':');return lines[k]??=new ol.style.Style({stroke:new ol.style.Stroke({color,width,lineDash:dash}),zIndex:order})}
@@ -47,7 +48,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  function baseStyle(f,resolution){
   const p=mapTheme(),layer=f.get('layer'),kind=f.get('kind')||'',zoom=Math.log2(156543.03392804097/resolution);
   if(layer==='ocean'||layer==='water_polygons')return area(p.water,layer==='ocean'?0:2);
-  if(layer==='land'||layer==='sites')return area(/forest|wood|park|grass|meadow|nature_reserve/.test(kind)?p.green:/residential|commercial|industrial/.test(kind)?p.urban:p.land,1);
+  if(layer==='land'||layer==='sites'){if(/forest|wood|park|grass|meadow|nature_reserve|scrub|orchard|garden/.test(kind))return area(p.green,1);if(/residential|commercial|industrial|retail|hospital|school/.test(kind))return area(p.urban,1);return area(p.land,1)}
   if(layer==='buildings'&&zoom>=14)return area(p.building,3);
   if(layer==='water_lines')return line(p.river,zoom>=12?1.8:1,3);
   if(layer==='boundaries')return line(p.boundary,f.get('admin_level')===2?1.5:.7,4,[5,3]);
@@ -94,7 +95,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
   if(rows.length>limit){const more=button('Afficher davantage',()=>{limit+=12;drawList(rows)});more.className='ev163-more';results.append(more)}
  }
  function fit(){if(!current())return;map.updateSize();const size=map.getSize();if(!size||!size.every(v=>v>0))return;const features=source.getFeatures();if(!features.length){view.setCenter(ol.proj.fromLonLat([101,13.5]));view.setZoom(5);return}view.fit(source.getExtent(),{size,padding:[42,42,42,42],maxZoom:12,duration:200})}
- function draw(refit=true){if(!current())return;filters.query=input.value;filters.category=select.value;filtered=filterMapPlaces(places,{scope,query:input.value,category:select.value});selectedGroup=null;limit=12;source.clear(true);const features=filtered.filter(validGPS).map(p=>new ol.Feature({geometry:new ol.geom.Point(ol.proj.fromLonLat([p.gps[1],p.gps[0]])),place:p}));source.addFeatures(features);status.textContent=features.length+' repères · '+(filtered.length-features.length)+' sans GPS précis';drawList();if(refit)fit()}
+ function draw(refit=true){if(!current())return;filters.query=input.value;filters.category=select.value;filtered=filterMapPlaces(places,{scope,query:input.value,category:select.value});selectedGroup=null;limit=12;source.clear(true);const features=filtered.filter(validGPS).map(p=>new ol.Feature({geometry:new ol.geom.Point(ol.proj.fromLonLat([p.gps[1],p.gps[0]])),place:p}));source.addFeatures(features);status.textContent=features.length+' lieux sur la carte';drawList();if(refit)fit()}
  input.oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(()=>draw(),160)};select.onchange=()=>draw();
  for(const [src,isLocal] of [[tiles,true],[vectorSource,false]]){
   src.on('tileloaderror',()=>{if(current()&&localMode===isLocal){tileStatus.hidden=false;tileStatus.textContent=isLocal?'Fond routier momentanément indisponible. Les repères restent accessibles.':'Fond lisible momentanément indisponible. Essayez « Noms locaux » ; les repères restent accessibles.'}});
@@ -106,7 +107,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  const extent=ol.extent.createEmpty();for(const f of group)ol.extent.extend(extent,f.getGeometry().getExtent());const zoom=view.getZoom()||5;
  if(zoom<17&&(extent[0]!==extent[2]||extent[1]!==extent[3]))view.fit(extent,{size:map.getSize(),padding:[45,45,45,45],maxZoom:Math.min(17,zoom+3),duration:220})
  });
- const updateTheme=()=>{dark=document.documentElement.dataset.theme==='dark';viewport.dataset.mapTheme=dark?'dark':'light';viewport.style.backgroundColor=mapTheme().land;vectorLabels.clear();vectorLayer.changed();map.render()};const themeObserver=new MutationObserver(updateTheme);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});updateTheme();
+ const updateTheme=()=>{dark=document.documentElement.dataset.theme==='dark';viewport.dataset.mapTheme=dark?'dark':'light';viewport.style.backgroundColor=mapTheme().land;vectorLabels.clear();styleCache.clear();pins.changed();vectorLayer.changed();map.render()};const themeObserver=new MutationObserver(updateTheme);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});updateTheme();
  const observer=new ResizeObserver(()=>{if(current())map.updateSize()});observer.observe(viewport);draw();requestAnimationFrame(()=>{if(current()){map.updateSize();fit()}});
  return {getViewState:()=>({center:view.getCenter()?.slice(),zoom:view.getZoom(),rotation:view.getRotation()}),resize:()=>{if(current())map.updateSize()},dispose:()=>{if(disposed)return;disposed=true;clearTimeout(filterTimer);observer.disconnect();themeObserver.disconnect();clusters.setSource(null);map.setTarget(undefined);map.dispose()}}
 }
