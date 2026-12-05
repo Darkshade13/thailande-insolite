@@ -1,0 +1,85 @@
+name: Évasion Android - signature durable
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Numéro du run GitHub Actions Android FCM à signer
+        required: true
+        type: string
+      minimum_version_code:
+        description: Plus petit versionCode admissible (augmenter après chaque version distribuée)
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: evasion-android-sign-release
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+      - name: Fetch one candidate from verified Android CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.candidate_run }}
+          MIN_VERSION: ${{ inputs.minimum_version_code }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$MIN_VERSION" =~ ^[1-9][0-9]{0,8}$ ]]
+          (( MIN_VERSION >= 6 ))
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .conclusion == "success" and .head_branch == "android-fcm-stage" and
+            .head_repository.full_name == $repo and
+            (.path | split("@")[0]) == ".github/workflows/android-fcm-test.yml"
+          ' <<< "$run" >/dev/null
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" |
+            jq -er '[.artifacts[] | select(.expired == false and (.name | test("^Evasion-Android-[0-9][0-9A-Za-z.-]*-test$")))] |
+              if length == 1 then .[0].name else error("Expected one Android candidate") end')
+          mkdir candidate
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir candidate
+          mapfile -d '' apks < <(find candidate -type f -name '*.apk' -print0)
+          [[ ${#apks[@]} -eq 1 ]]
+          cp -- "${apks[0]}" candidate.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate.apk > candidate.badging
+          code=$(sed -n "s/^package:.* versionCode='\([0-9][0-9]*\)'.*/\1/p" candidate.badging)
+          [[ "$code" =~ ^[1-9][0-9]{0,8}$ ]]
+          (( code >= MIN_VERSION ))
+      - name: Sign and pin the fingerprint
+        env:
+          EVASION_KEYSTORE_B64: ${{ secrets.EVASION_KEYSTORE_B64 }}
+          EVASION_STORE_PASSWORD: ${{ secrets.EVASION_STORE_PASSWORD }}
+          EVASION_KEY_PASSWORD: ${{ secrets.EVASION_KEY_PASSWORD }}
+          EVASION_CERT_SHA256: ${{ vars.EVASION_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${EVASION_KEYSTORE_B64:?Add the release keystore to the protected android-release environment}"
+          key=$(mktemp "$RUNNER_TEMP/evasion-keystore.XXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$EVASION_KEYSTORE_B64" | base64 --decode > "$key"
+          unset EVASION_KEYSTORE_B64
+          mkdir dist
+          EVASION_KEYSTORE="$key" bash android/scripts/sign-apk.sh candidate.apk dist/Evasion-Android-signee.apk
+          (cd dist && sha256sum Evasion-Android-signee.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Evasion-Android-signature-durable
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
