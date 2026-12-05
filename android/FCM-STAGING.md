@@ -1,9 +1,9 @@
-# Android FCM staging
+# Android FCM staging and permanent APK signing
 
-This branch is isolated from main and uses the exact Android application ID fr.evasion.carnet registered in Firebase. The preview is temporarily debug-key signed and is not the final release. The web app on main remains unchanged.
+Application ID: fr.evasion.carnet. This branch builds the Android shell and loads the hosted carnet. The web app on main remains unchanged.
 
-The Firebase Android client configuration is read from the GitHub Actions secret FIREBASE_ANDROID_CONFIG (the original google-services.json, never a service account private key). Firebase auto-init and analytics are disabled. The trusted origin bridge supports explicit token retrieval and reset. The receiver accepts only a fixed diagnostic message type, displays no private itinerary data, and does not log tokens.
+Since 2.0.5, the APK requires a permanent PKCS12 signing key from the encrypted GitHub Actions repository secret EVASION_ANDROID_SIGNING. Its JSON holds keystore_b64 and password; the alias is evasion. Do not commit the key, password, or secret JSON. Keep an encrypted offline backup under the owner's control. The SHA-256 fingerprint of the public certificate is locked to cb5d39686f286bb4d89bd83fbcb4b19474ed5d89f17d6304a6de79f45ce6e82d. Both the input key and the final APK certificate are checked. No temporary debug signing fallback is permitted. Future builds must reuse this key and increase versionCode. Restrict signing to this workflow's trusted branch; never supply secrets to untrusted pull requests.
 
-The authenticated server test route, device preferences and recurring FCM synchronization are subsequent integration work. The native local reminders are unchanged. Do not release this staging build as the final APK.
+Existing APKs signed with temporary runner keys cannot be upgraded in place with this new certificate. Before a one-time reinstall, synchronize and check any local-only edits, documents, settings and login access. Local WebView data and device notification preferences may be reset.
 
-2.0.3-v16.8-test aligns native system colors with the restored editorial web palette. The app still loads the hosted web UI; this build retains the local reminder and FCM diagnostic bridge. The temporary signing certificate may differ from earlier installations; do not uninstall a working app to install this test build.
+Firebase config remains in FIREBASE_ANDROID_CONFIG. Firebase auto-init and analytics are disabled; the diagnostic bridge and native local reminders are unchanged. End-to-end remote push is not certified by this build.

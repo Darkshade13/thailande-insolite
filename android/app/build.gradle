@@ -1,4 +1,9 @@
 plugins { id 'com.android.application'; id 'com.google.gms.google-services' }
+def signingPath = System.getenv('EVASION_KEYSTORE_PATH')
+def signingPassword = System.getenv('EVASION_KEY_PASSWORD')
+if (!signingPath || !signingPassword || !file(signingPath).isFile()) {
+    throw new GradleException('Évasion permanent signing key required; temporary debug signing is forbidden.')
+}
 android {
     namespace 'fr.evasion.carnet'
     compileSdk 35
@@ -6,14 +11,23 @@ android {
         applicationId 'fr.evasion.carnet'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '2.0.4-v16.8-test'
+        versionCode 7
+        versionName '2.0.5-v16.8'
+    }
+    signingConfigs {
+        evasionPermanent {
+            storeFile file(signingPath)
+            storePassword signingPassword
+            keyAlias 'evasion'
+            keyPassword signingPassword
+            storeType 'PKCS12'
+        }
     }
     buildTypes {
         preview {
             initWith release
             // Firebase Android registration uses the exact application ID fr.evasion.carnet.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.evasionPermanent
             minifyEnabled false
             debuggable false
         }

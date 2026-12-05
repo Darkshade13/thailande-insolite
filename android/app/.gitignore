@@ -1,2 +1,6 @@
 google-services.json
 /build/
+
+*.p12
+*.jks
+*.keystore
