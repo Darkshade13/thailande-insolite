@@ -5,5 +5,7 @@ const start=app.indexOf('function nextHotel('),end=app.indexOf('function renderN
 const c={validISODate:d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)};vm.createContext(c);vm.runInContext(app.slice(start,end),c);
 const h={section:'hotels',day:'2027-01-16',id:'a',status:'Confirmé'};const h2={...h,day:'2027-01-17',id:'b'};
 assert.equal(c.nextHotel([h2,h],'2026-12-05').id,'a');assert.equal(c.nextHotel([h,h2],'2027-01-17').id,'b');assert.equal(c.nextHotel([{...h,status:'Terminé'}],'2026-12-05'),null);
-assert(html.includes('data-release="15.1"'));assert(app.includes("const primary=['home','atlas','planning']"));assert(app.includes("a.href='../index.html?from=evasion&view='+view"));assert(app.includes('renderCuratedActivities(out)'));
+assert(html.includes('data-release="15.2"'));assert(app.includes("const primary=['home','atlas','planning']"));assert(app.includes("a.href='../index.html?from=evasion&view='+view"));assert(app.includes('renderCuratedActivities(out)'));
 assert(app.includes("summary.append(destinationMedia(tripProfile.cover))"));assert(html.includes('evasion-wordmark'));assert(app.includes("feature('map','Carte interactive'"));console.log('V15.1: CSP, navigation, destination and hotel banner checks passed');
+
+assert(app.includes("function ensureQuickTheme()"));assert(html.includes("#evasion-converter-bubble.floating-converter-bubble"));assert(fs.readFileSync('private-carnet/offline.js','utf8').includes('document.body.append(bubble,dialog)'));
