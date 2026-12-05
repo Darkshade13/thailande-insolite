@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private static final String BASE=ORIGIN+"/thailande-insolite/";
     private static final String CARNET=BASE+"private-carnet/";
     private WebView web;
+    private LinearLayout root;
     private ValueCallback<Uri[]> chooser;
     private Runnable pendingPermission;
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -29,17 +30,12 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);NativeReminders.channel(this);
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(21,59,54));
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);applySystemBars();
         root.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(a.left,a.top,a.right,a.bottom);}
             else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
         });
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(14),0,dp(8),0);
-        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.evasion_logo);bar.addView(logo,new LinearLayout.LayoutParams(dp(28),dp(28)));
-        TextView title=new TextView(this);title.setText("Évasion");title.setTextColor(Color.WHITE);title.setTextSize(17);title.setPadding(dp(10),0,0,0);bar.addView(title,new LinearLayout.LayoutParams(0,dp(40),1));title.setGravity(Gravity.CENTER_VERTICAL);
-        ImageButton menu=new ImageButton(this);menu.setImageResource(android.R.drawable.ic_menu_more);menu.setColorFilter(Color.WHITE);menu.setBackgroundColor(Color.TRANSPARENT);menu.setContentDescription("Options Android");bar.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44)));menu.setOnClickListener(v->options(menu));
-        root.addView(bar,new LinearLayout.LayoutParams(-1,dp(44)));
         web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setSafeBrowsingEnabled(true);
@@ -82,6 +78,8 @@ public final class MainActivity extends Activity {
                     if("fcmReset".equals(action)){
                         com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task->reply(reply,id,task.isSuccessful(),task.isSuccessful()?"Enregistrement Firebase réinitialisé.":"Réinitialisation non confirmée.",0));return;
                     }
+                    if("androidSettings".equals(action)){try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));reply(reply,id,true,"",0);}catch(Exception e){reply(reply,id,false,"Réglages Android indisponibles.",0);}return;}
+                    if("exactSettings".equals(action)){try{if(Build.VERSION.SDK_INT>=31&&!NativeReminders.exact(this))startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));reply(reply,id,true,"",0);}catch(Exception e){reply(reply,id,false,"Réglages Android indisponibles.",0);}return;}
                     if("status".equals(action)){reply(reply,id,true,"",NativeReminders.read(this).size());return;}
                     if("clear".equals(action)){NativeReminders.replace(this,new JSONArray());reply(reply,id,true,"Rappels supprimés.",0);return;}
                     if("schedule".equals(action)){
@@ -112,21 +110,19 @@ public final class MainActivity extends Activity {
             pendingPermission=action;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},202);
         }else action.run();
     }
-    private void options(View v){
-        PopupMenu p=new PopupMenu(this,v);String[] entries={"Tester une notification native","Tester carnet fermé (30 s)","Autorisations des notifications","Précision des rappels","Actualiser le carnet"};
-        for(int i=0;i<entries.length;i++)p.getMenu().add(0,i,i,entries[i]);
-        p.setOnMenuItemClickListener(item->{switch(item.getItemId()){
-            case 0:withNotificationPermission(()->{if(NativeReminders.permitted(this))NativeReminders.show(this,"Notification native reçue.",true);else Toast.makeText(this,"Notifications non autorisées.",Toast.LENGTH_LONG).show();});break;
-            case 1:withNotificationPermission(()->{if(NativeReminders.permitted(this)){NativeReminders.delayedTest(this);Toast.makeText(this,"Test programmé dans environ 30 secondes. Ferme le carnet.",Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Notifications non autorisées.",Toast.LENGTH_LONG).show();});break;
-            case 2:startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));break;
-            case 3:if(Build.VERSION.SDK_INT>=31&&!NativeReminders.exact(this)){try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(Exception e){Toast.makeText(this,"Précision limitée par Android.",Toast.LENGTH_LONG).show();}}else Toast.makeText(this,"Alarmes précises autorisées.",Toast.LENGTH_SHORT).show();break;
-            case 4:web.reload();break;
-        }return true;});p.show();
-    }
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] grants){super.onRequestPermissionsResult(code,p,grants);if(code==202){Runnable r=pendingPermission;pendingPermission=null;if(r!=null)r.run();}}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==201&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));chooser=null;}}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+    private void applySystemBars(){
+        final boolean dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        int color=dark?Color.rgb(20,28,43):Color.rgb(255,254,250);
+        if(root!=null)root.setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+        if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(dark?0:mask,mask);}}
+        else{int flags=dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(!dark&&Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;getWindow().getDecorView().setSystemUiVisibility(flags);}
+    }
     private void syncSystemTheme(){
+        applySystemBars();
         if(web==null||!carnet(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
         final boolean dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         web.evaluateJavascript("document.dispatchEvent(new CustomEvent('evasion-native-theme',{detail:'"+(dark?"dark":"light")+"'}));",null);
