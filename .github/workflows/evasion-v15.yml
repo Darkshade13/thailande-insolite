@@ -1,0 +1,17 @@
+name: Évasion V15 verification
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          node --check private-carnet/app.js
+          node --check private-carnet/offline.js
+          node --check private-carnet/sw.js
+          node android/tests/native-reminders.cjs
+          node android/tests/evasion-v15.cjs

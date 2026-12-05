@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.22
+// CARNET_RELEASE:15.0
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -62,7 +62,7 @@ function renderConverter(out,fixedRates=null){
 }
 function mountFloatingConverter(){
  if(offlinePage()||document.getElementById('evasion-converter-bubble'))return;
- const bubble=btn('',()=>{if(dialog.open)return;converter.update();dialog.showModal()});const symbols=node('span');symbols.className='floating-converter-symbols';symbols.setAttribute('aria-hidden','true');const arrow=node('span','⇄');arrow.className='floating-converter-arrow';symbols.append(node('span','€'),arrow,node('span','฿'));bubble.append(symbols);bubble.id='evasion-converter-bubble';bubble.className='floating-converter-bubble';bubble.setAttribute('aria-label','Ouvrir le convertisseur euros et bahts');bubble.setAttribute('aria-haspopup','dialog');bubble.setAttribute('aria-controls','evasion-converter-dialog');bubble.setAttribute('aria-expanded','false');
+ const bubble=btn('',()=>{if(dialog.open)return;converter.update();dialog.showModal()});const symbols=node('span');symbols.className='floating-converter-symbols';symbols.setAttribute('aria-hidden','true');const arrow=node('span','⇄');arrow.className='floating-converter-arrow';symbols.append(node('span','€'),arrow,node('span','฿'));bubble.append(symbols,node('span','Convertir'));bubble.id='evasion-converter-bubble';bubble.className='floating-converter-bubble';bubble.setAttribute('aria-label','Ouvrir le convertisseur euros et bahts');bubble.setAttribute('aria-haspopup','dialog');bubble.setAttribute('aria-controls','evasion-converter-dialog');bubble.setAttribute('aria-expanded','false');
  const dialog=node('dialog');dialog.id='evasion-converter-dialog';dialog.className='floating-converter-dialog';dialog.setAttribute('aria-label','Convertisseur de devises');
  const top=node('div');top.className='floating-converter-top';top.append(node('strong','Conversion rapide'));
  const close=btn('×',()=>dialog.close());close.className='floating-converter-close';close.setAttribute('aria-label','Fermer le convertisseur');close.autofocus=true;top.append(close);dialog.append(top);
@@ -70,7 +70,7 @@ function mountFloatingConverter(){
  dialog.addEventListener('close',()=>{bubble.setAttribute('aria-expanded','false');bubble.focus({preventScroll:true})});
  bubble.addEventListener('click',()=>bubble.setAttribute('aria-expanded',String(dialog.open)));
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
- document.body.append(bubble,dialog);
+ (document.getElementById('evasion-header-tools')||document.body).append(bubble);document.body.append(dialog);
 }
 function renderGuide(out){const wrap=node('section');wrap.className='practical-guide';wrap.append(node('h2','Le guide pratique'),node('small','Sources officielles consultées le 2 décembre 2026 · à revérifier avant le départ.'));const emergency=node('article');emergency.append(node('h3','Urgences en Thaïlande'));for(const [label,num] of [['Police touristique','1155'],['Urgence médicale','1669'],['Police','191']]){const p=node('p');const a=node('a',num);a.href='tel:'+num;p.append(node('strong',label+' : '),a);emergency.append(p)}emergency.append(node('small','Numéros locaux ; disponibilité depuis un téléphone étranger à vérifier.'),link('Source : Tourism Authority of Thailand','https://www.tourismthailand.org/Plan-Your-Trip/Useful-Call'));wrap.append(emergency);for(const [title,body,label,url] of facts){const a=node('article');a.append(node('h3',title),node('p',body));if(url)a.append(link(label,url));wrap.append(a)}out.append(wrap)}
 function localExists(){try{return !!(localStorage.getItem('carnet-offline-auto-v1')||localStorage.getItem(KEY))}catch{return false}}
