@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'fr.evasion.carnet'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'fr.evasion.carnet'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0-preview'
+    }
+    buildTypes {
+        preview {
+            initWith release
+            applicationIdSuffix '.preview'
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            debuggable false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.13.0' }
