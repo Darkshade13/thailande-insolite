@@ -13,6 +13,8 @@ jobs:
           node --check private-carnet/app.js
           node --check private-carnet/offline.js
           node --check private-carnet/sw.js
+          node --check private-carnet/document-preview.mjs
+          (cd private-carnet/vendor/pdfjs && sha256sum -c SHA256SUMS)
           node android/tests/native-reminders.cjs
           node android/tests/evasion-v15.cjs
           node --input-type=module --check < private-carnet/explorer-map.js
@@ -26,3 +28,4 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -x "$CHROME_BIN"
           node android/tests/evasion-v163-browser.cjs
+          node android/tests/evasion-v185-preview.cjs
