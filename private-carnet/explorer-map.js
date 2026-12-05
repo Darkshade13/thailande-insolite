@@ -1,4 +1,4 @@
-// Evasion V16.4 - public atlas only; no private data sent to tile provider.
+// Evasion V16.5 - public atlas only; no private data sent to tile provider.
 const provinces={khao:['Nakhon Ratchasima','Saraburi','Prachin Buri','Nakhon Nayok'],ayutthaya:['Ayutthaya'],mae:['Chiang Mai'],chiang:['Chiang Mai'],lanta:['Krabi','Trang'],bangkok:['Bangkok','Samut Prakan','Nonthaburi']};
 const palette={'Temple / sanctuaire':['#b58645','T'],'Culture / curiosité':['#965d8e','C'],'Nature / paysage':['#397c68','N'],'Cascade / source':['#307da6','E'],'Point de vue':['#c57547','V'],'Grotte':['#70638b','G'],'Île / plage':['#168b9b','M'],'Café insolite':['#9e654f','K'],'Nature / jardin':['#61834d','J']};
 export const validGPS=p=>Array.isArray(p?.gps)&&p.gps.length===2&&p.gps.every(Number.isFinite)&&Math.abs(p.gps[0])<=90&&Math.abs(p.gps[1])<=180;
