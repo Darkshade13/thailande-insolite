@@ -688,3 +688,28 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 .ev1911-missing-cost{color:var(--ev191-gold)!important;font-weight:650;font-size:13px}
 .ev1911-budget-slot{border:1px dashed var(--ev191-line)!important;padding:12px!important;margin:6px 0!important;border-radius:12px!important}
 .ev1911-budget-slot>small{display:block;color:var(--ev191-muted)!important;margin:5px 0}
+
+
+/* V19.12 — compact photographic day, adaptive lettering; no dark panel. */
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo{min-height:clamp(190px,57vw,235px)!important;gap:7px!important;padding:10px 12px!important;justify-content:space-between!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;border-radius:0!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo :is(.ev1910-day-copy>h2,.ev1910-day-copy>h3,.ev1910-day-copy>small,.ev197-day-program>summary,.day-controls>small){color:#fff!important;background:transparent!important;text-shadow:0 1px 2px #172127,0 0 5px #10191e,0 2px 6px #10191e!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo [data-photo-ink=dark]:is(h2,h3,small,summary){color:#172126!important;text-shadow:0 1px 2px #fff,0 0 5px #fff,0 2px 6px #fff!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .day-controls>small{padding:0!important;border-radius:0!important}
+.day-hero.ev1910-day-with-photo h2{font-size:clamp(21px,6.1vw,30px)!important;margin:2px 0!important;line-height:1.13!important}
+.day-hero.ev1910-day-with-photo .ev198-day-location{font-size:clamp(23px,6.8vw,32px)!important;line-height:1.1!important;margin:3px 0!important}
+.day-hero.ev1910-day-with-photo .ev197-day-program{margin:2px 0!important}
+.day-hero.ev1910-day-with-photo .destination-day-label{margin-top:5px!important;font-size:12px!important}
+.day-hero.ev1910-day-with-photo .progress{height:5px!important;margin:5px 0!important;background:#202b3d55!important}
+.day-hero.ev1910-day-with-photo .day-controls button{min-height:34px!important;height:34px!important;width:34px!important;padding:0!important}
+.ev1910-day-photo .ev1910-photo-unavailable{top:48px!important}
+#evasion-account-dialog .destination-credit-row{padding:8px 0!important;border-bottom:1px solid var(--ev191-line)}
+#evasion-account-dialog .destination-credit-row .hotel-links a{font-size:12px!important;min-height:0!important;padding:4px 7px!important;display:inline-flex!important}
+:root[data-theme] body>header .carnet-brand{flex-wrap:wrap!important;gap:2px 6px!important}
+:root[data-theme] body>header #evasion-brand-slot{order:0}
+:root[data-theme] body>header #evasion-header-tools{order:1;margin-left:auto!important}
+:root[data-theme] body>header .connection-top{order:2;flex:0 0 100%!important;width:100%!important;justify-content:flex-end!important;padding:0!important;margin:0!important;min-height:0!important}
+:root[data-theme] body>header .connection-toggle{min-height:26px!important;gap:6px!important}
+:root[data-theme] body>header #internet-switch:checked{background:#9b7444!important;border-color:#89643b!important}
+:root[data-theme=dark] body>header #internet-switch:checked{background:#b18a55!important;border-color:#c5a16f!important}
+:root[data-theme] body:has(#app:not([hidden])):not([data-section="home"])>header .connection-top{display:none!important}
