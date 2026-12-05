@@ -1,4 +1,4 @@
-// CARNET_RELEASE:18.8
+// CARNET_RELEASE:18.9
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -121,7 +121,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=18.8')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=18.9')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les fiches des lieux localisés restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -752,7 +752,9 @@ function budgetAudit(rows){
 }
 
 let budgetOpenGroups=new Set(),budgetOpenRows=new Set(),budgetSort='date',budgetToolsOpen=false,budgetAuditOpen=false,budgetFiltersOpen=false;
+function budgetRecordedTotals(rows){return currencies.map(currency=>({currency,count:rows.filter(x=>x.currency===currency&&validAmount(x.amount)).length,...totalsFor(rows,currency)})).filter(x=>x.count)}
 function renderBudget(out){
+ if(online()&&authorized&&!nativeRowsReady&&!items.length){out.replaceChildren(uiHeading('budget','Budget'),node('p','Budget en cours de chargement. Les montants ne sont pas encore disponibles.'),button('Réessayer la synchronisation',()=>reload(true)));return}
  budgetRates=window.CarnetOffline?.getRates()||budgetRates;
  const allRows=items.filter(x=>costSections.includes(x.section));const rows=budgetCategory?allRows.filter(x=>budgetCategoryFor(x)===budgetCategory):allRows;
  const order=['hotels','transports','activites','budget'];
@@ -762,6 +764,10 @@ function renderBudget(out){
  const head=node('div');head.className='quick-add';head.append(uiHeading('budget','Budget','Toutes les dépenses du voyage, au même endroit.'));
  if(online()&&authorized)head.append(button('+ Dépense',()=>{reset();$('editor').hidden=false;setupActivityEditorTiming();$('title').focus();$('editor').scrollIntoView({behavior:'smooth'})}));
  out.append(head);
+ const saved=budgetRecordedTotals(allRows),savedCount=saved.reduce((n,x)=>n+x.count,0);
+ const sync=node('section');sync.className='ev189-budget-sync';const copy=node('div');copy.append(node('strong',savedCount+' montant(s) enregistré(s) dans le voyage'),node('small',saved.length?saved.map(x=>money(x.total/100,x.currency)).join(' + '):'Aucun montant renseigné dans les données chargées.'));sync.append(copy);
+ const syncActions=node('div');syncActions.className='ev189-budget-actions';const showAll=button('Tout afficher',()=>{if(!$('editor').hidden)return msg('Enregistre ou annule la saisie avant de changer les filtres.');budgetCategory=budgetCurrency=budgetPayment=budgetQuery='';budgetSort='date';budgetAuditMode='total';budgetOpenGroups=new Set(costSections);renderBudget(out)});showAll.className='secondary';syncActions.append(showAll);
+ if(online()&&authorized){const refresh=button('Actualiser',async()=>{if(!$('editor').hidden)return msg('Enregistre ou annule la saisie avant d’actualiser.');refresh.disabled=true;try{await reload(true)}finally{refresh.disabled=false}});refresh.className='secondary';syncActions.append(refresh)}sync.append(syncActions);out.append(sync);
  const categoryBar=node('div');categoryBar.className='budget-category-bar';categoryBar.setAttribute('role','group');categoryBar.setAttribute('aria-label','Filtrer le budget par catégorie');
  function changeCategory(value){if(value===budgetCategory)return;if(editing!==null||!$('editor').hidden){msg('Enregistrez ou annulez la modification avant de changer de rubrique.');return}budgetCategory=value;budgetAuditMode='total';if(value)budgetOpenGroups.add(value);renderBudget(out);out.querySelector('.budget-category-bar [aria-pressed=true]')?.focus({preventScroll:true})}
  for(const key of ['',...order]){const b=button('',()=>changeCategory(key));b.className='budget-category-chip secondary';b.setAttribute('aria-pressed',String(budgetCategory===key));if(key)b.append(uiIcon(sectionVisuals[key][0]));b.append(node('span',key?(key==='budget'?'Autres':names[key]):'Tout'));categoryBar.append(b)}out.append(categoryBar);
@@ -796,6 +802,7 @@ function renderBudget(out){
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const found=rows.filter(x=>(!budgetCategory||budgetCategoryFor(x)===budgetCategory)&&(!budgetCurrency||x.currency===budgetCurrency)&&(!budgetPayment||paymentState(x)===budgetPayment)&&norm(x.title).includes(norm(budgetQuery)));
  const active=!!(budgetCurrency||budgetPayment||budgetQuery);
+ sync.dataset.filtered=String(!!(budgetCategory||active));showAll.textContent=budgetCategory||active?'Effacer les filtres · tout afficher':'Tout afficher';
  filterTitle.textContent='Filtrer et trier'+(active?' · filtres actifs':'');
  count.textContent=found.length+' dépense(s)'+(active?' · sous-total filtré '+money(euroTotals(found).total/100,'EUR'):' · ouvrir une catégorie pour voir les détails');
  list.replaceChildren();
@@ -810,9 +817,9 @@ function renderBudget(out){
  if(group.length){const amounts=node('div');amounts.className='budget-category-metrics';for(const [label,value] of [['Payé',subt.paid],['À régler',subt.due],['À vérifier',subt.unknown]]){const v=node('div');v.append(node('small',label),node('strong',money(value/100,'EUR')));amounts.append(v)}sub.append(amounts)}
  for(const x of group){
  const row=node('details');row.className='budget-row-compact';row.dataset.budgetId=String(x.id);row.dataset.budgetScope='list';row.open=budgetOpenRows.has(String(x.id));
- const rsum=node('summary');const left=node('div');left.append(node('strong',x.title),node('small',x.day?dateLabel(x.day):'Sans date'));const right=node('div');right.className='budget-row-value';const converted=euroRow(x),p=paymentMeta(x);right.append(node('strong',converted?money(converted.total/100,'EUR'):'À renseigner'));const status=node('span',paymentState(x));status.className='payment-state';status.dataset.state=paymentState(x);right.append(status);rsum.append(left,right);row.append(rsum);
+ const rsum=node('summary');const left=node('div');left.append(node('strong',x.title),node('small',x.day?dateLabel(x.day):'Sans date'));const right=node('div');right.className='budget-row-value';const converted=euroRow(x),p=paymentMeta(x);right.append(node('strong',converted?money(converted.total/100,'EUR'):validAmount(x.amount)&&currencies.includes(x.currency)?money(Number(x.amount),x.currency)+' · conversion indisponible':'À renseigner'));const status=node('span',paymentState(x));status.className='payment-state';status.dataset.state=paymentState(x);right.append(status);rsum.append(left,right);row.append(rsum);
  const inner=node('div');inner.className='budget-row-body';const paymentSlot=node('div');paymentSlot.className='budget-payment-slot';
- if(converted&&x.currency!=='EUR')inner.append(node('small','Montant d’origine : '+money(x.amount,x.currency)));
+ if(validAmount(x.amount)&&currencies.includes(x.currency)&&x.currency!=='EUR')inner.append(node('small','Montant d’origine : '+money(Number(x.amount),x.currency)));
  if(p&&converted)inner.append(node('small','Payé : '+money(converted.paid/100,'EUR')+' · Reste : '+money(converted.due/100,'EUR')));
  if(online()&&authorized){inner.append(paymentStatusControl(x,paymentSlot,'list'),paymentSlot);if(x.section==='transports'||isParking(x))inner.append(transportTiming(x));const edit=button('Modifier la dépense',()=>editFromBudget(x,'list'));edit.className='secondary budget-edit-control';inner.append(edit);if(x.section==='budget'){const del=button('Supprimer',async()=>{if(!online()||!authorized||!confirm('Supprimer cette dépense pour les deux membres ? Les justificatifs restent dans Documents.'))return;const {error}=await client.from('trip_items').delete().eq('id',x.id);if(error)fail(error);else reload()});del.className='delete-btn';inner.append(del)}}
  reservationPanel(inner,x);row.append(inner);row.ontoggle=()=>{if(row.isConnected){if(row.open)budgetOpenRows.add(String(x.id));else budgetOpenRows.delete(String(x.id))}};sub.append(row)
@@ -1604,7 +1611,7 @@ async function openTripParticipants(trip,role){
 const PRIVATE_TRIP_DOC_BUCKET='evasion-trip-documents';
 const privateDocUrls=new Set();let previewGeneration=0,activeDocumentPreview=null;
 function closeDocumentPreview(){previewGeneration++;const d=activeDocumentPreview;activeDocumentPreview=null;d?.dispose()}
-async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=18.8');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
+async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=18.9');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
 function clearPrivateDocUrls(){closeDocumentPreview();for(const url of privateDocUrls)URL.revokeObjectURL(url);privateDocUrls.clear();document.querySelectorAll('a.ev171-private-download').forEach(a=>a.remove())}
 function privateDocPath(trip,name){if(trip.storage_mode!=='isolated'||!/^[a-f0-9-]{36}$/i.test(trip.id)||typeof name!=='string'||!name||/[\\/]/.test(name)||name==='.'||name==='..')throw Error('Chemin invalide');return trip.id+'/'+name}
 async function openTripDocuments(trip,role){
