@@ -320,3 +320,19 @@ html body{background:radial-gradient(ellipse at 9% 0%,#F4BFAF88,transparent 58%)
 
 /* V17.1: compact actions inside the existing warm account surfaces. */
 .ev171-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ev171-actions button{width:auto!important;min-height:38px!important;margin:0!important;padding:7px 10px!important;font-size:12px!important}.ev170-private-entry{overflow-wrap:anywhere}.ev171-private-download{display:block;margin:8px 0;padding:9px;color:var(--ev-link)!important}.ev170-form input[type=file]{font-size:12px;max-width:100%}
+
+/* V17.2: dedicated, full-screen private travel workspace, without legacy destination data. */
+.ev169-account.ev172-workspace{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:16px max(14px,calc((100vw - 760px)/2));border:0;border-radius:0;background:var(--ev-canvas);overflow-y:auto;overscroll-behavior:contain}
+.ev172-workspace .ev169-account-head{position:sticky;top:0;z-index:5;padding:7px 0;background:var(--ev-canvas)}
+.ev172-trip-hero{padding:18px!important;border-radius:20px!important;margin:10px 0!important;background:radial-gradient(ellipse at 88% 0%,var(--ev169-lagoon),transparent 74%),linear-gradient(125deg,var(--ev169-peach),var(--ev-surface))!important;border:1px solid var(--ev-border)!important}
+.ev172-trip-hero h2{color:var(--ev-gold-text);font-size:27px;margin:6px 0}
+.ev172-trip-nav{display:flex;gap:6px;overflow-x:auto;padding:6px 0 12px;scrollbar-width:none}
+.ev172-trip-nav button{flex:0 0 auto;min-height:40px!important;padding:7px 12px!important;font-size:12px!important;white-space:nowrap;background:var(--ev-surface)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important}
+.ev172-trip-nav button[aria-pressed=true]{background:var(--ev-action)!important;color:var(--ev-on-action)!important}
+.ev172-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px}
+.ev172-shortcuts button{display:grid;justify-items:start;text-align:left;gap:4px;padding:12px!important;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important;border-radius:16px!important;min-height:88px!important}
+.ev172-shortcuts button:nth-child(3n+1){background:var(--ev169-peach)!important}.ev172-shortcuts button:nth-child(3n+2){background:var(--ev169-lagoon)!important}
+.ev172-shortcuts .hotel-icon{background:transparent!important;color:var(--ev-gold-text)}
+.ev172-shortcuts small{color:var(--ev-muted);font-size:11px}
+.ev172-entry summary{cursor:pointer;display:grid;gap:4px;padding:4px}.ev172-entry summary small{color:var(--ev-muted)}
+.ev172-entry-list{display:grid;gap:6px}.ev172-budget-summary{padding:13px;border-radius:13px;background:var(--ev169-lagoon);display:grid;gap:6px}.ev172-budget-summary strong{font-size:21px;color:var(--ev-gold-text)}
