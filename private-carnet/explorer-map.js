@@ -15,7 +15,7 @@ function library(){if(globalThis.ol?.Map)return Promise.resolve(globalThis.ol);i
  const css=el('link');css.rel='stylesheet';css.href=new URL('./vendor/openlayers/ol.css',import.meta.url).href;document.head.append(css);
  const script=el('script');script.src=new URL('./vendor/openlayers/ol.js',import.meta.url).href;script.async=true;let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(globalThis.ol?.Map)resolve(globalThis.ol);else{script.remove();css.remove();reject(new Error('OpenLayers indisponible'))}};script.onload=finish;script.onerror=finish;const timer=setTimeout(finish,10000);document.head.append(script)
  }).catch(e=>{libraryPromise=null;throw e});return libraryPromise}
-export async function createExplorerMap(target,{places,scope='',openPlace,isCurrent,filters={query:'',category:''}}){
+export async function createExplorerMap(target,{places,scope='',openPlace,isCurrent,renderSuggestions,filters={query:'',category:''}}){
  const ol=await library();if(!isCurrent()||!target.isConnected)return null;
  target.replaceChildren();let disposed=false;
  const controls=el('div');controls.className='ev163-filters';
@@ -26,6 +26,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  const toolbar=el('div');toolbar.className='ev163-map-toolbar';const status=el('span');status.setAttribute('aria-live','polite');const reset=button('Recentrer',()=>fit());reset.className='ev163-map-reset';const mode=button('Noms locaux',()=>switchBasemap());mode.className='ev163-map-mode';mode.setAttribute('aria-pressed','false');toolbar.append(status,mode,reset);target.append(toolbar);
  const viewport=el('div');viewport.className='ev163-map';viewport.tabIndex=0;viewport.style.touchAction='none';viewport.setAttribute('aria-label','Carte interactive de Thaïlande. Glissez avec un doigt et pincez avec deux doigts pour zoomer.');target.append(viewport);
  const tileStatus=el('p');tileStatus.className='ev163-tile-status';tileStatus.hidden=true;target.append(tileStatus);
+ const ideas=el('div');ideas.className='ev199-map-ideas';target.append(ideas);if(renderSuggestions)renderSuggestions(ideas);
  const results=el('div');results.className='ev163-map-results';target.append(results);
  const source=new ol.source.Vector({wrapX:false});const clusters=new ol.source.Cluster({distance:38,minDistance:13,source});
  const styleCache=new Map();const style=feature=>{
@@ -38,7 +39,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  // Shortbread MVT carries multilingual names as attributes, unlike the raster map.
  const vectorSource=new ol.source.VectorTile({format:new ol.format.MVT(),url:'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt',tileGrid:ol.tilegrid.createXYZ({maxZoom:14,tileSize:256}),wrapX:false,attributions:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
  let dark=document.documentElement.dataset.theme==='dark';
- const mapTheme=()=>dark?{water:'#1F415D',green:'#526C59',urban:'#70606A',land:'#655D52',building:'#544652',river:'#517D93',boundary:'#A28C93',edge:'#5D4E57',major:'#B9A170',medium:'#8B7B6D',road:'#665D68',ferry:'#6B9BB1',pier:'#7A7079',pierArea:'#554B53',text:'#EEE4DB',waterText:'#A7D4E8',halo:'#302B36'}:{water:'#bddde7',green:'#dce8d3',urban:'#eae4da',land:'#f3eddf',building:'#d8cfc0',river:'#96c7d7',boundary:'#9a9391',edge:'#c9b9a2',major:'#f9d59b',medium:'#fff0c9',road:'#fffdf7',ferry:'#75a9b9',pier:'#b5a99a',pierArea:'#e6dccb',text:'#3e494a',waterText:'#386e85',halo:'#fffdf4'};
+ const mapTheme=()=>dark?{water:'#173D59',green:'#345C4D',urban:'#655464',land:'#3B343E',building:'#77606B',river:'#69A0BD',boundary:'#B39BA9',edge:'#282630',major:'#E4BF79',medium:'#BCA58D',road:'#90838E',ferry:'#83B8D1',pier:'#A39CA5',pierArea:'#655869',text:'#FFF2E6',waterText:'#B9E6FA',halo:'#262330'}:{water:'#bddde7',green:'#dce8d3',urban:'#eae4da',land:'#f3eddf',building:'#d8cfc0',river:'#96c7d7',boundary:'#9a9391',edge:'#c9b9a2',major:'#f9d59b',medium:'#fff0c9',road:'#fffdf7',ferry:'#75a9b9',pier:'#b5a99a',pierArea:'#e6dccb',text:'#3e494a',waterText:'#386e85',halo:'#fffdf4'};
  const fills={},lines={};
  function area(color,order){const k=color+order;return fills[k]??=new ol.style.Style({fill:new ol.style.Fill({color}),zIndex:order})}
  function line(color,width,order,dash){const k=[color,width,order,dash].join(':');return lines[k]??=new ol.style.Style({stroke:new ol.style.Stroke({color,width,lineDash:dash}),zIndex:order})}
@@ -87,7 +88,7 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  applyBasemap();
  let filtered=[],selectedGroup=null,limit=12,filterTimer;
  function current(){return !disposed&&isCurrent()&&target.isConnected}
- function drawList(rows=filtered){if(!current())return;results.replaceChildren();const heading=el('div');heading.className='ev163-results-head';heading.append(el('strong',selectedGroup?'Lieux de ce groupe':rows.length+' lieux correspondant aux filtres'));if(selectedGroup)heading.append(button('Tous les résultats',()=>{selectedGroup=null;limit=12;drawList()}));results.append(heading);
+ function drawList(rows=filtered){if(!current())return;results.replaceChildren();const heading=el('div');heading.className='ev163-results-head';heading.append(el('strong',selectedGroup?'Lieux de ce groupe':'Tous les lieux · '+rows.length+' résultats'));if(selectedGroup)heading.append(button('Tous les résultats',()=>{selectedGroup=null;limit=12;drawList()}));results.append(heading);
   const list=el('div');list.className='ev163-place-list';for(const p of rows.slice(0,limit)){const b=button('',()=>{if(current())openPlace(p)});b.className='ev163-place-row';const icon=el('span',(palette[p.cat]||['#476f7a','•'])[1]);icon.className='ev163-place-icon';icon.style.backgroundColor=(palette[p.cat]||['#476f7a'])[0];const copy=el('span');copy.append(el('strong',p.name),el('small',[p.province,p.cat,validGPS(p)?'':'GPS à confirmer'].filter(Boolean).join(' · ')));b.append(icon,copy,el('span','›'));list.append(b)}results.append(list);
   if(!rows.length)results.append(el('p','Aucun lieu correspondant. Modifiez la recherche ou la catégorie.'));
   if(rows.length>limit){const more=button('Afficher davantage',()=>{limit+=12;drawList(rows)});more.className='ev163-more';results.append(more)}

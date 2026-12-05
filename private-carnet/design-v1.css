@@ -631,3 +631,19 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 
 .day-hero .ev198-day-location{font-family:var(--ev-font-editorial,Georgia,serif)!important;font-size:clamp(23px,6.6vw,34px)!important;font-weight:600!important;line-height:1.15!important;margin:5px 0 3px!important;color:inherit!important}
 .day-hero .ev197-day-program>summary{font-size:13px!important;font-weight:550!important;opacity:.94}
+
+
+/* V19.9 — readable map, recommendations before catalogue, clickable summary counts, import field. */
+:root[data-theme=dark] body #items .ev163-map[data-map-theme=dark]{background:#3B343E!important;border-color:#A38B94!important}
+:root[data-theme=dark] body #items .ev163-map[data-map-theme=dark] .ev174-local-basemap{filter:invert(.83) hue-rotate(180deg) saturate(.80) brightness(1.09)}
+.ev199-map-ideas{margin:14px 0!important;min-width:0}
+.ev199-map-ideas .v162-ideas{margin:0!important}
+.ev163-map-results{margin-top:12px!important}
+.transport-metrics .ev199-transport-metric{display:flex!important;flex-direction:column;align-items:flex-start!important;justify-content:center;text-align:left!important;gap:4px;padding:12px!important;margin:0!important;border-radius:12px!important;background:var(--ev191-card)!important;color:var(--ev191-ink)!important;border:1px solid var(--ev191-line)!important;box-shadow:none!important;min-height:80px!important}
+.transport-metrics .ev199-transport-metric strong{font-size:clamp(23px,6.6vw,32px)!important;color:var(--ev191-ink)!important}
+.transport-metrics .ev199-transport-metric small{color:var(--ev191-muted)!important;white-space:normal!important}
+.transport-metrics .ev199-transport-metric[aria-pressed=true]{border-color:var(--ev191-gold)!important;box-shadow:inset 0 -3px var(--ev191-gold)!important}
+.ev199-metric-heading{scroll-margin-top:100px!important}
+.ev199-import{display:grid;gap:8px;min-width:0;margin:0 0 12px!important;padding:12px!important;border:1px solid var(--ev191-line)!important;background:var(--ev191-panel)!important;border-radius:13px!important;color:var(--ev191-ink)!important}
+.ev199-import input{width:100%;min-width:0;background:var(--ev191-field)!important;color:var(--ev191-ink)!important;border:1px solid var(--ev191-line)!important}
+.ev199-import small{color:var(--ev191-muted)!important}
