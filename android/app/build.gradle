@@ -6,8 +6,8 @@ android {
         applicationId 'fr.evasion.carnet'
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName '2.0.3-v16.8-test'
+        versionCode 6
+        versionName '2.0.4-v16.8-test'
     }
     buildTypes {
         preview {
