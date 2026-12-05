@@ -1,4 +1,4 @@
-const VERSION='14.17';
+const VERSION='14.18';
 const CACHE='carnet-public-shell-v'+VERSION;
 const scope=self.registration.scope;
 const shell=new URL('index.html',scope).href;
@@ -14,8 +14,7 @@ self.addEventListener('push',event=>event.waitUntil((async()=>{
  let payload={};try{payload=event.data?.json()||{}}catch{}
  const test=payload.kind==='test',at=Date.now();
  const body=test?'Test serveur à '+new Date(at).toLocaleTimeString('fr-FR')+'.':payload.offset==='hour'?'Un événement approche dans une heure. Ouvrez votre carnet.':'Un événement approche. Ouvrez votre carnet.';
- const options={body,icon:new URL('evasion-icon-192.png',scope).href,badge:new URL('evasion-icon-192.png',scope).href,data:{openCarnet:true}};
- if(test){options.tag='evasion-push-test-'+at+'-'+Math.random().toString(36).slice(2,8);options.renotify=true;options.silent=false}
+ const options={body};
  let shown=false;
  try{await self.registration.showNotification(test?'Évasion · test serveur':'Évasion',options);shown=true}
  finally{if(test){const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of windows)if(c.url.startsWith(scope))c.postMessage({type:'EVASION_PUSH_TEST',at,shown})}}
