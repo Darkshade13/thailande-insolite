@@ -1,4 +1,4 @@
-// CARNET_RELEASE:18.10
+// CARNET_RELEASE:19.0
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -79,6 +79,7 @@ function validSnapshot(data){const sections=new Set(['planning','hotels','transp
 
 /* Automatic encrypted copy: separate from old manual backups. No password is persisted. */
 const AUTO_KEY='carnet-offline-auto-v1';
+const AUTO_RECOVERY_PREFIX='carnet-offline-budget-recovery-v1:';
 let autoSession=null,autoGeneration=0,autoStatus='';
 function autoExists(){try{return !!localStorage.getItem(AUTO_KEY)}catch{return false}}
 function setAutoStatus(text){autoStatus=text;const el=document.getElementById('private-offline-status');if(el)el.textContent=text;window.dispatchEvent(new Event('carnet-offline-status'))}
@@ -108,6 +109,7 @@ async function prepareAutoCopy(pass,owner,isCurrent){
   return true;
  }catch{if(current())setAutoStatus('Impossible de préparer la copie locale. Les données en ligne restent disponibles.');return false}
 }
+function budgetLossDetected(before,after){const valid=x=>x&&['hotels','transports','activites','budget'].includes(x.section)&&x.amount!=null&&Number.isFinite(Number(x.amount))&&Number(x.amount)>=0&&['EUR','THB','USD'].includes(x.currency);const next=new Set(after.filter(valid).map(x=>x.id));return before.some(x=>valid(x)&&!next.has(x.id))}
 async function syncAutoCopy(rows,isCurrent){
  const session=autoSession,generation=autoGeneration;
  const current=()=>session===autoSession&&generation===autoGeneration&&isCurrent();
@@ -119,6 +121,8 @@ async function syncAutoCopy(rows,isCurrent){
   if(!current())return false;
   if(verified.owner!==session.owner||JSON.stringify(verified.rows)!==signature)throw Error('Vérification échouée.');
   if(localStorage.getItem(AUTO_KEY)!==session.expected)throw Error('Copie modifiée dans un autre onglet.');
+  const recoveryKey=AUTO_RECOVERY_PREFIX+session.owner;
+  if(session.expected&&session.lastRows&&budgetLossDetected(JSON.parse(session.lastRows),data.rows)&&!localStorage.getItem(recoveryKey)){const previous=await autoDecrypt(session.expected,session.key);if(!current())return false;if(previous.owner!==session.owner||localStorage.getItem(AUTO_KEY)!==session.expected)throw Error('Copie modifiée.');localStorage.setItem(recoveryKey,session.expected)}
   localStorage.setItem(AUTO_KEY,sealed);session.expected=sealed;session.lastRows=signature;
   setAutoStatus('Copie hors connexion à jour · '+new Date(data.date).toLocaleString('fr-FR'));return true;
  }catch{if(current())setAutoStatus('Copie locale non actualisée. La sauvegarde précédente est conservée.');return false}
@@ -129,7 +133,9 @@ function renderAutoInfo(out){
  const changed=()=>{if(card.isConnected)status.textContent=autoStatus;else window.removeEventListener('carnet-offline-status',changed)};window.addEventListener('carnet-offline-status',changed);
  card.append(node('p','La copie automatique est mise à jour après les synchronisations en ligne. Elle reste chiffrée et permet une consultation en lecture seule. Les justificatifs ne sont pas inclus.'),status);
  const exportBtn=btn('Exporter la sauvegarde chiffrée',()=>{try{const raw=localStorage.getItem(AUTO_KEY)||localStorage.getItem(KEY);if(!raw)throw Error('Aucune copie à exporter.');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=node('a');a.href=url;a.download='carnet-copie-chiffree.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){status.textContent=e.message}});exportBtn.className='secondary';
- const remove=btn('Effacer les copies de cet appareil',()=>{if(!confirm('Effacer uniquement les copies chiffrées de cet appareil ? Les données en ligne ne changent pas.'))return;try{clearAutoSession();localStorage.removeItem(AUTO_KEY);localStorage.removeItem(KEY);setAutoStatus('Copies locales effacées. Reconnectez-vous pour réactiver la préparation automatique.')}catch{status.textContent='Impossible d’effacer les copies locales.'}});remove.className='secondary';
+ const recoveryKey=autoSession?AUTO_RECOVERY_PREFIX+autoSession.owner:null;
+ if(recoveryKey&&localStorage.getItem(recoveryKey)){const recover=btn('Exporter la sauvegarde de secours du budget',()=>{try{if(!autoSession||recoveryKey!==AUTO_RECOVERY_PREFIX+autoSession.owner)throw Error('Reconnectez-vous.');const raw=localStorage.getItem(recoveryKey);if(!raw)throw Error('Sauvegarde indisponible.');const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=node('a');a.href=url;a.download='evasion-budget-secours-chiffre.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){status.textContent=e.message}});recover.className='secondary';card.append(node('p','Une copie chiffrée antérieure a été conservée après la disparition d’un montant. Elle ne modifie pas les données en ligne.'),recover)}
+ const remove=btn('Effacer les copies de cet appareil',()=>{if(!confirm('Effacer uniquement les copies chiffrées de cet appareil ? Les données en ligne ne changent pas.'))return;try{clearAutoSession();localStorage.removeItem(AUTO_KEY);localStorage.removeItem(KEY);for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith(AUTO_RECOVERY_PREFIX))localStorage.removeItem(key)}setAutoStatus('Copies locales effacées. Reconnectez-vous pour réactiver la préparation automatique.')}catch{status.textContent='Impossible d’effacer les copies locales.'}});remove.className='secondary';
  card.append(exportBtn,remove);out.append(card);
 }
 
