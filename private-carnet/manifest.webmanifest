@@ -5,8 +5,8 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f5ef",
-  "theme_color": "#153b36",
+  "background_color": "#FAF5EB",
+  "theme_color": "#073D48",
   "icons": [
     {
       "src": "./evasion-icon-192.png",
