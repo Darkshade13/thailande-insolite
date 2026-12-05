@@ -317,3 +317,6 @@ html body{background:radial-gradient(ellipse at 9% 0%,#F4BFAF88,transparent 58%)
 .ev170-form{display:grid;gap:9px}.ev170-form label{display:grid;gap:5px}.ev170-form input,.ev170-form textarea{width:100%;background:var(--ev-surface)!important;color:var(--ev-ink)!important}
 .ev170-private-entry{padding:9px!important;margin:6px 0!important;background:var(--ev-surface)!important;border-radius:10px!important}.ev170-private-entry strong,.ev170-private-entry small{display:block}.ev170-private-entry p{white-space:pre-wrap;overflow-wrap:anywhere}
 .ev170-small-add{min-height:36px!important;width:auto!important;padding:5px 10px!important;margin:6px 0!important}
+
+/* V17.1: compact actions inside the existing warm account surfaces. */
+.ev171-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ev171-actions button{width:auto!important;min-height:38px!important;margin:0!important;padding:7px 10px!important;font-size:12px!important}.ev170-private-entry{overflow-wrap:anywhere}.ev171-private-download{display:block;margin:8px 0;padding:9px;color:var(--ev-link)!important}.ev170-form input[type=file]{font-size:12px;max-width:100%}
