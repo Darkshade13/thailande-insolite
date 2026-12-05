@@ -1,0 +1,6 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const data=JSON.parse(fs.readFileSync('index.html','utf8').match(/<script[^>]*id="dataset"[^>]*>([\s\S]*?)<\/script>/)[1]);
+const code=fs.readFileSync('private-carnet/explorer-map.js','utf8').replace(/export /g,'');const c={};vm.createContext(c);vm.runInContext(code.slice(0,code.indexOf('const el=')),c);
+assert.equal(data.places.length,432);assert.equal(data.places.filter(c.validGPS).length,415);assert.equal(c.validGPS({gps:[100,2]}),false);assert.equal(c.validGPS({gps:[1,181]}),false);assert.equal(c.validGPS({gps:['1',2]}),false);
+assert.equal(c.filterMapPlaces(data.places,{}).length,432);assert(c.filterMapPlaces(data.places,{scope:'lanta'}).length>0);assert(c.filterMapPlaces(data.places,{scope:'lanta'}).every(p=>['Krabi','Trang'].includes(p.province)));assert.equal(c.filterMapPlaces([{name:'Évasion',province:'Bangkok'}],{query:'evasion'}).length,1);assert(c.filterMapPlaces(data.places,{category:'Temple / sanctuaire'}).every(p=>p.cat==='Temple / sanctuaire'));
+for(const f of ['ol.js','ol.css','LICENSE'])assert(fs.statSync('private-carnet/vendor/openlayers/'+f).size>0);console.log('432 source places; 415 GPS; filters and local OpenLayers assets checked');
