@@ -565,3 +565,12 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 :root[data-theme] body .ev167-home .ev174-route .immersion-route-stop>.hotel-icon{background:transparent!important;color:var(--ev191-ink)!important}
 :root[data-theme] body .ev167-home :is(.ev167-pending,.ev167-day-card,.v16-recommendations){background:var(--ev191-panel)!important;border-color:var(--ev191-line)!important;box-shadow:var(--ev191-shadow)!important}
 :root[data-theme] body .ev167-home :is(.home-pending-row,.ev167-day-row,.v16-rec-card){background:var(--ev191-card)!important;border-color:var(--ev191-line)!important}
+
+/* V19.2 — no transient low-contrast navigation colors when switching themes. */
+:root[data-theme=dark] body nav#nav .nav-tab[data-nav-section]:is([aria-pressed=true],[aria-expanded=true],.nav-current),
+:root[data-theme=light] body nav#nav .nav-tab[data-nav-section]:is([aria-pressed=true],[aria-expanded=true],.nav-current){background:var(--ev191-selection)!important;color:var(--ev191-ink)!important;transition:none!important}
+:root[data-theme] body nav#nav .nav-tab[data-nav-section] .hotel-icon{color:inherit!important;background:transparent!important}
+:root[data-theme] body nav#nav .nav-extras .nav-tab[data-nav-section]:not([aria-pressed=true]){background:var(--ev191-card)!important;color:var(--ev191-ink)!important;border-color:var(--ev191-line)!important}
+.ev192-near-list{display:grid;gap:8px;margin:10px 0}
+.ev192-near-card{display:grid;gap:6px;padding:12px!important;background:var(--ev191-card)!important;color:var(--ev191-ink)!important;border:1px solid var(--ev191-line)!important;border-radius:12px!important}
+.ev192-near-card small{color:var(--ev191-muted)!important}.ev192-near-card .secondary{background:var(--ev191-field)!important;color:var(--ev191-ink)!important;border-color:var(--ev191-line)!important}
