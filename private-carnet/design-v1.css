@@ -647,3 +647,19 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 .ev199-import{display:grid;gap:8px;min-width:0;margin:0 0 12px!important;padding:12px!important;border:1px solid var(--ev191-line)!important;background:var(--ev191-panel)!important;border-radius:13px!important;color:var(--ev191-ink)!important}
 .ev199-import input{width:100%;min-width:0;background:var(--ev191-field)!important;color:var(--ev191-ink)!important;border:1px solid var(--ev191-line)!important}
 .ev199-import small{color:var(--ev191-muted)!important}
+
+
+/* V19.10 — planner: real scenery behind the date and place; readable local text panel, no global darkening. */
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo{position:relative!important;isolation:isolate;overflow:hidden!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;gap:46px;min-height:290px!important;padding:12px!important;background:var(--destination-dark,#243d47)!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo::after{content:none!important;display:none!important;background:none!important}
+:root[data-theme] body[data-section=planning] .day-hero>.ev1910-day-photo{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;z-index:-1!important;filter:none!important;opacity:1!important;pointer-events:none}
+.ev1910-day-photo.landscape-ready>.hotel-landscape{opacity:1!important;filter:none!important;object-fit:cover!important;z-index:1!important}
+.ev1910-day-photo .ev1910-photo-unavailable{position:absolute;top:76px;left:12px;z-index:2;padding:4px 7px;background:#17232d;color:#fff!important;border-radius:6px;font-size:10px!important}
+.ev1910-day-photo.landscape-ready>.ev1910-photo-unavailable{display:none!important}
+.day-hero .ev1910-day-copy{position:relative;z-index:1;min-width:0}
+.day-hero.ev1910-day-with-photo .ev1910-day-copy{padding:10px 12px!important;border-radius:12px;background:linear-gradient(115deg,#182731f5,#202e38e8)!important;color:#fff!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy :is(h2,h3,.destination-day-label,.ev197-day-program>summary){color:#fff!important;text-shadow:none!important}
+.day-hero.ev1910-day-with-photo>.day-controls{position:relative;z-index:1;margin:0!important}
+.day-hero.ev1910-day-with-photo>.day-controls>small{padding:6px 10px;border-radius:20px;background:#182731f5;color:#fff!important}
+.day-hero .ev1910-day-credit{display:block;font-size:9px!important;line-height:1.35;margin-top:8px;color:#e3e5e6!important;overflow-wrap:anywhere}
+.day-hero .ev1910-day-credit a{color:#f5dba4!important;text-decoration:underline}
