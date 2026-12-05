@@ -1,9 +1,9 @@
-const VERSION='15.7';
+const VERSION='15.8';
 const CACHE='carnet-public-shell-v'+VERSION;
 const scope=self.registration.scope;
 const shell=new URL('index.html',scope).href;
 const atlas=new URL('../index.html',scope).href;
-const assets=['app.js?v='+VERSION,'offline.js?v='+VERSION,'manifest.webmanifest','evasion-icon-192.png','evasion-icon-512.png'].map(p=>new URL(p,scope).href);
+const assets=['app.js?v='+VERSION,'offline.js?v='+VERSION,'manifest.webmanifest','evasion-icon-192.png','evasion-icon-512.png','evasion-logo-v0.png'].map(p=>new URL(p,scope).href);
 const permitted=new Set([shell,...assets,atlas]);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll([shell,...assets].map(url=>new Request(url,{cache:'reload',credentials:'omit'})));const html=await (await cache.match(shell)).text();const sources=await Promise.all(assets.slice(0,2).map(async url=>(await cache.match(url)).text()));if(!html.includes('data-release="'+VERSION+'"')&&!((html.includes('app.js?v='+VERSION)&&html.includes('offline.js?v='+VERSION)))||sources.some(source=>!source.startsWith('// CARNET_RELEASE:'+VERSION+'\n'))){await caches.delete(CACHE);throw Error('Version incomplète ou incohérente')}try{await cache.add(new Request(atlas,{cache:'reload',credentials:'omit'}))}catch{}await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
