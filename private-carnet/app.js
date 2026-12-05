@@ -1,4 +1,4 @@
-// CARNET_RELEASE:19.3
+// CARNET_RELEASE:19.4
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -118,52 +118,80 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=19.3')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=19.4')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les fiches des lieux localisés restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
 }
 // V16.5: shared atlas place preview and full detail in the same dialog.
 function explorerPhoto(p,full=false){
- const wrap=node('div');wrap.className='ev165-photo';const photo=p.photo?.url?p.photo:p.regionalPhoto;
- const source=()=>{const link=safeLink('Voir de vraies photos du lieu',p.photoGuide||'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(p.name+' '+p.province+' Thailand'));if(link){link.className='ev184-photo-source';wrap.append(link)}};
- const fallback=()=>{wrap.replaceChildren();wrap.classList.add('ev184-photo-empty');wrap.append(uiIcon('pin'),node('small','Découvrir le lieu en images'));source()};
- if(!photo?.url||!online()){fallback();return wrap}
- const link=safeLink('Agrandir la photo',photo.url);if(!link){fallback();return wrap}
- const img=node('img');img.alt=photo.regional?photo.title:p.name;img.loading='lazy';img.referrerPolicy='no-referrer';const urls=landscapeAlternatives(photo);let attempt=0;
- const next=()=>{if(attempt>=urls.length){fallback();return}img.src=urls[attempt++]};img.onerror=next;
- link.className='ev165-photo-link';link.replaceChildren(img);link.setAttribute('aria-label','Agrandir '+(photo.regional?photo.title:p.name));wrap.append(link);
- if(photo.regional){const note=node('small','Vue du secteur : '+photo.title+' · pas la vue exacte du lieu');note.className='ev184-regional-caption';wrap.append(note)}
- if(full||photo.regional){const credit=node('small','Photo : '+(photo.author||'Auteur à vérifier')+' · '+(photo.license||'Licence à vérifier')+' · recadrage');credit.className='ev165-credit';const src=safeLink('Original',photo.file),lic=safeLink('Licence',photo.licenseUrl);if(src)credit.append(document.createTextNode(' · '),src);if(lic)credit.append(document.createTextNode(' · '),lic);wrap.append(credit)}
- if(photo.regional)source();next();return wrap
+ const wrap=node('div');wrap.className='ev165-photo';const photo=p.photo?.url&&!p.photo.regional?p.photo:null;
+ if(!photo?.url||!online())return wrap;
+ const link=safeLink('Agrandir la photo',photo.url);if(!link)return wrap;
+ const img=node('img');img.alt=p.name;img.loading='eager';img.referrerPolicy='no-referrer';const urls=landscapeAlternatives(photo);let attempt=0;
+ const next=()=>{if(attempt>=urls.length){wrap.replaceChildren();wrap.hidden=true;return}img.src=urls[attempt++]};img.onerror=next;
+ link.className='ev165-photo-link';link.replaceChildren(img);link.setAttribute('aria-label','Agrandir '+p.name);wrap.append(link);
+ const credit=node('small','Photo : '+(photo.author||'Auteur à vérifier')+' · '+(photo.license||'Licence à vérifier')+' · recadrage');credit.className='ev165-credit';const src=safeLink('Original',photo.file),lic=safeLink('Licence',photo.licenseUrl);if(src)credit.append(document.createTextNode(' · '),src);if(lic)credit.append(document.createTextNode(' · '),lic);wrap.append(credit);
+ next();return wrap
 }
 function explorerCommonsURL(p){const aliases={'377':'Black Rock Viewpoint Phuket Pa Hin Dum','155':'Bua Thong Waterfalls','172':'Wat Ton Kwen','43':'Prasat Nakhon Luang','270':'Wat Ban Rai','354':'Khao Ngon Nak','365':'Bamboo Bay Koh Lanta','349':'Khao Mai Kaew Cave','157':'Muang On Cave','44':'Wat Phra Ngam','350':'Ko Rok','352':'Tung Yee Peng'};return aliases[p.id]||String(p.name).replace(/\s*\([^)]*\)/g,'').trim()}
-async function lookupExplorerPhotos(p,box,btn,valid){
- if(!valid()||!online())return;
- btn.disabled=true;box.replaceChildren(node('p','Recherche de photos sur Wikimedia Commons…'));box.setAttribute('aria-busy','true');
+function explorerPhotoNorm(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function explorerPhotoMatches(p,entry){
+ const name=explorerPhotoNorm(explorerCommonsURL(p)),province=explorerPhotoNorm(p.province);
+ const title=explorerPhotoNorm(entry.title),description=explorerPhotoNorm(entry.description),categories=explorerPhotoNorm(entry.categories);
+ const includes=(text,part)=>(' '+text+' ').includes(' '+part+' ');
+ // Require an explicit place name, never a generic province or a nearby landscape.
+ const words=name.split(' ').filter(Boolean);
+ if(name.length<5||words.length<2&&!province)return false;
+ const named=includes(title,name)||includes(description,name)||includes(categories,name);
+ if(!named)return false;
+ if(entry.gps&&hasGPS({gps:entry.gps})&&hasGPS(p))return distanceKm(entry.gps,p.gps)<=3;
+ // Geographic corroboration in metadata or a distinctive full name with a matching file title.
+ return !!(province&&includes([title,description,categories].join(' '),province))||
+  (words.length>=3&&name.length>=14&&includes(title,name)&&includes(categories,name));
+}
+const explorerPhotoCache=new Map();
+async function lookupExplorerPhotos(p){
+ if(!online())return [];
+ const key=String(p.id)+':'+explorerCommonsURL(p);
+ if(explorerPhotoCache.has(key))return explorerPhotoCache.get(key);
  const api=new URL('https://commons.wikimedia.org/w/api.php');const name=explorerCommonsURL(p).replace(/"/g,'');
- api.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:'"'+name+'" '+p.province,gsrnamespace:'6',gsrlimit:'12',prop:'imageinfo',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*'}).toString();
+ api.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:'"'+name+'" '+p.province,gsrnamespace:'6',gsrlimit:'18',prop:'imageinfo|coordinates|categories',cllimit:'30',iiprop:'url|extmetadata|mime',iiurlwidth:'640',format:'json',origin:'*'}).toString();
  const plain=s=>new DOMParser().parseFromString(String(s||''),'text/html').body.textContent.trim();
- try{
-  let res=await guardedFetch(api,{credentials:'omit',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('photo request');let data=await res.json();
+ const request=(async()=>{
+  let res=await guardedFetch(api,{credentials:'omit',signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error('photo request');let data=await res.json();
+  if(!Object.keys(data.query?.pages||{}).length&&online()){api.searchParams.set('gsrsearch','"'+name+'"');res=await guardedFetch(api,{credentials:'omit',signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error('photo request');data=await res.json()}
+  const found=[];const seen=new Set();
+  for(const x of Object.values(data.query?.pages||{})){const i=x.imageinfo?.[0],m=i?.extmetadata;if(!i||!/^image\/(jpeg|png|webp)$/.test(i.mime)||!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(i.thumburl||'')||!/^https:\/\/commons\.wikimedia\.org\//.test(i.descriptionurl||'')||!(/^(CC BY(?:-SA)? [1-4]\.[05]|CC0)$/i.test(plain(m?.LicenseShortName?.value))&&plain(m?.Artist?.value)&&/^https:\/\/creativecommons\.org\//.test(m?.LicenseUrl?.value||'')))continue;
+   const c=x.coordinates?.[0],gps=c?[c.lat,c.lon]:null;
+   const entry={title:String(x.title||''),description:plain(m?.ImageDescription?.value),categories:(x.categories||[]).map(c=>c.title).join(' '),gps};
+   if(!explorerPhotoMatches(p,entry)||seen.has(i.descriptionurl)||i.descriptionurl===p.photo?.file)continue;
+   seen.add(i.descriptionurl);found.push({title:entry.title,url:i.thumburl,file:i.descriptionurl,author:plain(m.Artist.value),license:plain(m.LicenseShortName.value),licenseUrl:m.LicenseUrl.value});if(found.length>=8)break
+  }return found
+ })();
+ explorerPhotoCache.set(key,request);if(explorerPhotoCache.size>100)explorerPhotoCache.delete(explorerPhotoCache.keys().next().value);
+ try{const found=await request;if(!found.length&&explorerPhotoCache.get(key)===request)explorerPhotoCache.delete(key);return found}catch(e){if(explorerPhotoCache.get(key)===request)explorerPhotoCache.delete(key);throw e}
+}
+function displayExplorerGallery(p,box,valid,{preview=false}={}){
+ if(!valid()||!box.isConnected)return;
+ if(!online()){box.replaceChildren(node('small','Photos supplémentaires disponibles avec Internet.'));return}
+ box.setAttribute('aria-busy','true');box.replaceChildren(node('small','Chargement des photos du lieu…'));
+ void lookupExplorerPhotos(p).then(images=>{
   if(!valid()||!box.isConnected)return;
-  if(!Object.keys(data.query?.pages||{}).length){api.searchParams.set('gsrsearch','"'+name+'"');res=await guardedFetch(api,{credentials:'omit',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('photo request');data=await res.json()}
-  if(!valid()||!box.isConnected)return;
-  const images=Object.values(data.query?.pages||{}).map(x=>({title:x.title,info:x.imageinfo?.[0]})).filter(x=>x.info&&/^image\/(jpeg|png|webp)$/.test(x.info.mime)&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.info.thumburl||'')&&/^(CC BY(?:-SA)? [1-4]\.[05]|CC0)$/i.test(plain(x.info.extmetadata?.LicenseShortName?.value))&&plain(x.info.extmetadata?.Artist?.value)&&/^https:\/\/creativecommons\.org\//.test(x.info.extmetadata?.LicenseUrl?.value||''));
-  box.replaceChildren(node('small','Résultats automatiques non vérifiés : un lieu voisin ou homonyme peut apparaître.'));
-  const grid=node('div');grid.className='ev165-photo-grid';
-  for(const x of images){const i=x.info,m=i.extmetadata;const fig=node('figure');const src=safeLink('Voir la photo',i.descriptionurl);if(!src)continue;
-   const img=node('img');img.src=i.thumburl;img.alt=x.title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>fig.remove();src.replaceChildren(img);const caption=node('figcaption',String(x.title).replace(/^File:/,''));caption.append(node('small',plain(m.Artist.value)+' · '));const lic=safeLink(plain(m.LicenseShortName.value),m.LicenseUrl.value);if(lic)caption.append(lic);fig.append(src,caption);grid.append(fig)
-  }if(grid.childElementCount)box.append(grid);else box.append(node('p','Aucune photo libre trouvée avec cette recherche. Utilisez le lien Commons pour poursuivre.'));
- }catch{if(valid()&&box.isConnected)box.replaceChildren(node('p','Recherche indisponible. Réessayez ou ouvrez Wikimedia Commons.'))}
- finally{if(box.isConnected){box.removeAttribute('aria-busy');btn.disabled=false}}
+  box.replaceChildren();const grid=node('div');grid.className='ev165-photo-grid';if(preview)grid.classList.add('ev194-preview-gallery');
+  const empty=()=>{if(valid()&&box.isConnected&&!grid.childElementCount)box.replaceChildren(node('small',p.photo?.url?'Aucune photo supplémentaire identifiée pour ce lieu.':'Aucune photo de ce lieu identifiée pour le moment.'))};
+  for(const item of images.slice(0,preview?2:8)){const fig=node('figure'),src=safeLink('Agrandir la photo',item.file);if(!src)continue;
+   const img=node('img');img.src=item.url;img.alt=p.name;img.loading=preview?'eager':'lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{fig.remove();empty()};src.replaceChildren(img);src.setAttribute('aria-label','Agrandir '+p.name);
+   const caption=node('figcaption',item.author+' · ');const lic=safeLink(item.license,item.licenseUrl);if(lic)caption.append(lic);fig.append(src,caption);grid.append(fig)
+  }if(grid.childElementCount){box.append(grid,node('small','Photos identifiées par leur nom et leurs métadonnées Wikimedia Commons.'))}else empty()
+ }).catch(()=>{if(valid()&&box.isConnected){box.replaceChildren(node('small','Les photos n’ont pas pu être chargées.'));const retry=button('Réessayer',()=>displayExplorerGallery(p,box,valid,{preview}));retry.className='secondary';box.append(retry)}}).finally(()=>{if(box.isConnected)box.removeAttribute('aria-busy')})
 }
 function openExplorerPlace(p,current){
  if(!current()||!p||!/^\d{1,8}$/.test(String(p.id)))return;
  closeExplorerPlace();
  const request=explorerRequest,d=node('dialog');d.id='evasion-place-dialog';d.className='v16-place-dialog ev163-place-dialog ev165-preview';d.setAttribute('aria-labelledby','ev165-place-title');
  const valid=()=>current()&&request===explorerRequest&&d.isConnected&&d.open;
- let page=0,photoLoaded=false;
+ let page=0;
  const top=node('div');top.className='v16-place-head ev165-place-head';const back=button('←',()=>renderPage(false));back.className='secondary ev165-back';back.setAttribute('aria-label','Revenir à l’aperçu');back.hidden=true;
  const title=node('h3',p.name);title.id='ev165-place-title';const close=button('×',()=>d.close());close.className='secondary';close.setAttribute('aria-label','Fermer la fiche');top.append(back,title,close);d.append(top);
  const content=node('div');content.className='ev165-content';d.append(content);
@@ -172,13 +200,13 @@ function openExplorerPlace(p,current){
  function mapLinks(full=false){const links=node('div');links.className='hotel-links ev165-links';const map=safeLink('Localiser sur Google Maps',p.maps||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(hasGPS(p)?p.gps.join(','):p.loc||p.name+' Thailand'));if(map)links.append(map);if(full&&hasGPS(p)){const route=safeLink('Itinéraire GPS','https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.gps.join(',')));if(route)links.append(route)}return links}
  function renderPage(full){
   page=full?1:0;d.classList.toggle('ev165-full',full);d.classList.toggle('ev165-preview',!full);back.hidden=!full;content.replaceChildren();actions.replaceChildren();content.scrollTop=0;
-  const meta=node('small',[p.region,p.province,p.cat].filter(Boolean).join(' · '));meta.className='ev165-meta';content.append(meta,explorerPhoto(p,full));
-  if(!full){const desc=node('p',p.desc||'Description à compléter.');desc.className='ev165-preview-desc';content.append(desc);const cta=button('Voir la fiche détaillée →',()=>renderPage(true));cta.className='ev165-detail-cta';actions.append(cta,makeFav());return}
+  const meta=node('small',[p.region,p.province,p.cat].filter(Boolean).join(' · '));meta.className='ev165-meta';const cover=explorerPhoto(p,full);content.append(meta,cover);
+  if(!full){if(!cover.childElementCount){const previewPhotos=node('div');previewPhotos.className='ev165-photo-results';content.append(previewPhotos);queueMicrotask(()=>displayExplorerGallery(p,previewPhotos,()=>valid()&&page===0,{preview:true}))}const desc=node('p',p.desc||'Description à compléter.');desc.className='ev165-preview-desc';content.append(desc);const cta=button('Voir la fiche détaillée →',()=>renderPage(true));cta.className='ev165-detail-cta';actions.append(cta,makeFav());return}
   const description=node('section');description.className='ev165-detail-section';description.dataset.tone='discovery';description.append(node('h4','Découvrir le lieu'),node('p',p.desc||'Description à compléter.'));
   if(p.loc)description.append(node('small',p.loc));content.append(description);
   const photos=node('section');photos.className='ev165-detail-section';photos.dataset.tone='photos';photos.append(node('h4','Photos du lieu'));
-  const search=safeLink('Voir les photos sur Wikimedia Commons','https://commons.wikimedia.org/w/index.php?search='+encodeURIComponent(explorerCommonsURL(p)+' '+p.province)+'&title=Special:MediaSearch&type=image');
-  const results=node('div');results.className='ev165-photo-results';const lookup=button('Rechercher des photos',()=>{photoLoaded=true;void lookupExplorerPhotos(p,results,lookup,()=>valid()&&page===1)});lookup.className='secondary';photos.append(lookup);if(search)photos.append(search);photos.append(results);content.append(photos);
+  const results=node('div');results.className='ev165-photo-results';photos.append(results);content.append(photos);
+  queueMicrotask(()=>displayExplorerGallery(p,results,()=>valid()&&page===1));
   const practical=node('section');practical.className='ev165-detail-section';practical.dataset.tone='visit';practical.append(node('h4','Préparer la visite'),node('p','Horaires, tarifs, accès et conditions de visite restent à vérifier auprès des sources.'));
   if(p.verify)practical.append(node('small',p.verify));
   const precision={site:'Position publiée du site',zone:'Repère de zone, non exact',indicatif:'Position indicative',acces:'Point de départ ou accès',lien_documente:'Lien cartographique documenté'};
@@ -188,8 +216,6 @@ function openExplorerPlace(p,current){
   if(p.status)sources.append(node('p',p.status));if(p.audit)sources.append(node('small',p.audit));
   const links=node('div');links.className='hotel-links';for(const [label,url] of [['Source du lieu',p.source],['Source complémentaire',p.extra],['Source GPS',p.gpsSource]]){const link=safeLink(label,url);if(link)links.append(link)}sources.append(links);content.append(sources);
   const plan=atlasSchedule(p);content.append(plan);const schedule=button('＋ Ajouter au planning',()=>{plan.open=true;plan.scrollIntoView({block:'nearest',behavior:'smooth'})});schedule.className='ev165-detail-cta';actions.append(schedule,makeFav());
-  // Search only after an explicit request; avoid unexpected network calls.
-  if(photoLoaded)results.append(node('small','Vous pouvez relancer la recherche de photos.'));
  }
  d.addEventListener('close',()=>{d.remove()},{once:true});document.body.append(d);renderPage(false);d.showModal()
 }
@@ -1635,7 +1661,7 @@ async function openTripParticipants(trip,role){
 const PRIVATE_TRIP_DOC_BUCKET='evasion-trip-documents';
 const privateDocUrls=new Set();let previewGeneration=0,activeDocumentPreview=null;
 function closeDocumentPreview(){previewGeneration++;const d=activeDocumentPreview;activeDocumentPreview=null;d?.dispose()}
-async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.3');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
+async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.4');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
 function clearPrivateDocUrls(){closeDocumentPreview();for(const url of privateDocUrls)URL.revokeObjectURL(url);privateDocUrls.clear();document.querySelectorAll('a.ev171-private-download').forEach(a=>a.remove())}
 function privateDocPath(trip,name){if(trip.storage_mode!=='isolated'||!/^[a-f0-9-]{36}$/i.test(trip.id)||typeof name!=='string'||!name||/[\\/]/.test(name)||name==='.'||name==='..')throw Error('Chemin invalide');return trip.id+'/'+name}
 async function openTripDocuments(trip,role){
