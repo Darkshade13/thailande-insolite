@@ -21,7 +21,7 @@ async function reload(force=true){
  reloadPending=(async()=>{try{
  const {data,error}=await active.from('trip_items').select('*').order('day',{ascending:true,nullsFirst:false}).order('title');
  if(!current())return;if(error)throw error;if(!Array.isArray(data))throw Error('Réponse invalide');
- const next=data;await window.CarnetOffline.syncAutoCopy(next,current);if(!current())return;nativeRowsReady=true;if(!force&&JSON.stringify(items)===JSON.stringify(next))return;items=next;if(nativeBridge())void syncNativeReminders();
+ const next=data;await window.CarnetOffline.syncAutoCopy(next,current);if(!current())return;nativeRowsReady=true;if(!force&&JSON.stringify(items)===JSON.stringify(next)){if(nativeBridge()&&!reminderPrefs.synced)void syncNativeReminders();return}items=next;if(nativeBridge())void syncNativeReminders();
  if(!$('editor').hidden)return;render();
  }catch(e){if(current()&&force){msg('Impossible d’actualiser le carnet. Les données déjà affichées sont conservées. Réessayez.');if(!$('items').childElementCount&&$('editor').hidden){const again=button('Réessayer le chargement',()=>reload(true));again.className='secondary';$('items').append(node('p','Le carnet n’a pas pu être chargé.'),again)}}}})();
  try{await reloadPending}finally{reloadPending=null;const queued=reloadQueued;reloadQueued=false;if(queued&&online()&&authorized)await reload(true)}
@@ -875,10 +875,10 @@ async function saveNativePreferences(){
   if(want){
    if(!nativeRowsReady)throw Error('Actualise le carnet avant de programmer les rappels.');
    const permission=await nativeCall('permission');
-   if(lock!==lockGeneration||!authorized)throw Error('Connexion interrompue.');
+   if(lock!==lockGeneration||!authorized||!online())throw Error('Connexion interrompue.');
    if(!permission.allowed)throw Error('Notifications Android non autorisées.');
    const r=await nativeCall('schedule',{times:nativeReminderTimes(draft)});
-   if(lock!==lockGeneration||!authorized)throw Error('Connexion interrompue.');
+   if(lock!==lockGeneration||!authorized||!online())throw Error('Connexion interrompue.');
    reminderFeedback=r.count+' rappels locaux enregistrés.'+(r.exact?' Alarmes précises autorisées.':' Les alarmes peuvent être retardées par Android. Autorise leur précision depuis le menu Android.');
   }else{await nativeCall('clear');reminderFeedback='Rappels Android désactivés.'}
   if(lock!==lockGeneration||!authorized)return false;
@@ -1041,12 +1041,12 @@ function renderReminderCenter(){
  for(const [offset,label] of [[1440,'J-1 · 24 heures avant'],[60,'H-1 · 1 heure avant']])options.append(toggle(label,draft.offsets.includes(offset),v=>{draft.offsets=v?[...new Set([...draft.offsets,offset])]:draft.offsets.filter(x=>x!==offset)}));
  options.append(toggle('Notifications sur ce téléphone (même carnet fermé)',draft.native,v=>{draft.native=v;if(v)draft.enabled=true;reminderPanelOpen=true;renderReminderCenter()}));
  if(!nativeBridge())options.append(toggle('Mode compatibilité Samsung (service indépendant)',draft.independent,v=>{draft.independent=v;reminderPanelOpen=true;renderReminderCenter()}));
- if(!nativeBridge())options.append(node('small','Active ce mode puis teste l’affichage Android avant d’enregistrer. Si la notification apparaît, enregistre tes préférences pour basculer les rappels.'));else options.append(node('small','Les rappels Android sont programmés localement lors de la synchronisation du carnet. Les changements effectués sur un autre téléphone nécessitent une nouvelle synchronisation. Les rappels fonctionnent carnet fermé, sous réserve des réglages Android.'));
+ if(!nativeBridge())options.append(node('small','Active ce mode puis teste l’affichage Android avant d’enregistrer. Si la notification apparaît, enregistre tes préférences pour basculer les rappels.'));else options.append(node('small','Les rappels Android sont programmés localement lors de la synchronisation du carnet. Les changements effectués sur un autre téléphone nécessitent une nouvelle synchronisation. Les rappels simultanés sont regroupés. Les rappels fonctionnent carnet fermé, sous réserve des réglages Android.'));
  options.append(node('small','Pour les événements sans horaire, J-1 est envoyé la veille à 18 h. H-1 nécessite une heure précise. Les éléments sans date restent visibles dans le carnet, sans notification programmée. Les messages du téléphone n’affichent aucun détail privé.'));
  if(!online()||!authorized)options.append(node('small','Lecture seule : reconnecte-toi pour modifier les réglages sur le serveur.'));
  const save=button('Enregistrer mes préférences',savePushPreferences);save.disabled=!editable;options.append(save);
  const test=button(nativeBridge()?'Tester carnet fermé (30 s)':'Envoyer une notification de test',testPush);test.className='secondary';test.disabled=!editable;options.append(test);const localTest=button(nativeBridge()?'Tester une notification native':'Tester uniquement l’affichage Android',localNotificationTest);localTest.className='secondary';localTest.disabled=!editable;options.append(localTest);
- const status=node('p',reminderFeedback||(reminderPrefs.enabled&&reminderPrefs.native?(reminderPrefs.synced?'Abonnement push confirmé.':'Choix enregistrés · abonnement push à confirmer.'):'Notifications du téléphone non activées.'));status.className='reminder-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');options.prepend(status);settings.append(options);d.append(settings);
+ const status=node('p',reminderFeedback||(reminderPrefs.enabled&&reminderPrefs.native?(nativeBridge()?(reminderPrefs.synced?'Rappels Android enregistrés.':'Synchronisation des rappels Android à confirmer.'):(reminderPrefs.synced?'Abonnement push confirmé.':'Choix enregistrés · abonnement push à confirmer.')):'Notifications du téléphone non activées.'));status.className='reminder-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');options.prepend(status);settings.append(options);d.append(settings);
  const rows=reminderRows();const list=node('div');list.className='reminder-list';list.append(node('h4','Échéances à venir'),node('small','Aujourd’hui, demain et éléments à préparer. Les notifications suivent les délais choisis.'));
  if(!reminderPrefs.enabled)list.append(node('p','Active les rappels et choisis les catégories qui t’intéressent.'));else if(!rows.length)list.append(node('p','Aucun élément correspondant à tes préférences pour le moment.'));
  for(const r of rows){const a=button('',()=>{d.close();if(r.x.section==='hotels')openHotel(r.x.id);else if(r.x.section==='budget')navigate('budget');else openPendingItem(r.x)});a.className='reminder-row';a.append(node('small',r.label+(r.day?' · '+dateLabel(r.day):' · sans date, non programmé')),node('strong',r.x.title));list.append(a)}d.append(list)
