@@ -1,10 +1,10 @@
-// CARNET_RELEASE:18.3
+// CARNET_RELEASE:18.4
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
 // Public destination presentation, independent of private trip rows.
 const tripProfile=Object.freeze({key:'thailand',destination:'Thaïlande',mood:'Nature • Romance • Évasion',cover:'lanta',palette:'warm-sunset-lagoon',description:'Des jungles de Khao Yai aux temples d’Ayutthaya, des villages de montagne aux plages de Koh Lanta : seize nuits entre nature, découvertes, villas intimistes et douceur de vivre, avant les lumières de Bangkok.',currency:'THB',locale:'fr-FR',zone:'Asia/Bangkok'});
-let viewerKey='device',accountEmail='',personalProfile=null,profilePrompted=false,travelProfile=null,travelProfileEpoch=0;
+let viewerKey='device',accountEmail='',personalProfile=null,profilePrompted=false,travelProfile=null,travelProfileEpoch=0,personalProfileEpoch=0;
 function preferenceGet(key,fallback=''){try{return localStorage.getItem('evasion:'+tripProfile.key+':'+viewerKey+':'+key)??fallback}catch{return fallback}}
 function preferenceSet(key,value){try{localStorage.setItem('evasion:'+tripProfile.key+':'+viewerKey+':'+key,value)}catch{}}
 function nextHotel(rows,today){return rows.filter(x=>x.section==='hotels'&&validISODate(x.day)&&x.status!=='Terminé'&&x.day>=today).sort((a,b)=>a.day.localeCompare(b.day)||String(a.id).localeCompare(String(b.id)))[0]||null}
@@ -121,24 +121,26 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=18.3')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=18.4')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les 432 fiches restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
 }
 // V16.5: shared atlas place preview and full detail in the same dialog.
 function explorerPhoto(p,full=false){
- const wrap=node('div');wrap.className='ev165-photo';
- if(!p.photo?.url){wrap.classList.add('ev165-no-photo');wrap.append(uiIcon('pin'),node('small','Photo du lieu non référencée'));return wrap}
- const link=safeLink('Agrandir la photo',p.photo.url);
- if(!link){wrap.append(node('small','Photo disponible avec Internet'));return wrap}
- const img=node('img');img.src=link.href;img.alt=p.name;img.loading='lazy';img.referrerPolicy='no-referrer';
- img.onerror=()=>{img.remove();wrap.classList.add('ev165-no-photo');wrap.prepend(node('small','Photo momentanément indisponible'))};
- link.className='ev165-photo-link';link.replaceChildren(img);link.setAttribute('aria-label','Agrandir la photo de '+p.name);wrap.append(link);
- if(full){const credit=node('small','Photo : '+(p.photo.author||'Auteur à vérifier')+' · '+(p.photo.license||'Licence à vérifier'));credit.className='ev165-credit';const src=safeLink('Original',p.photo.file),lic=safeLink('Licence',p.photo.licenseUrl);if(src)credit.append(document.createTextNode(' · '),src);if(lic)credit.append(document.createTextNode(' · '),lic);wrap.append(credit)}
- return wrap
+ const wrap=node('div');wrap.className='ev165-photo';const photo=p.photo?.url?p.photo:p.regionalPhoto;
+ const source=()=>{const link=safeLink('Voir de vraies photos du lieu',p.photoGuide||'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(p.name+' '+p.province+' Thailand'));if(link){link.className='ev184-photo-source';wrap.append(link)}};
+ const fallback=()=>{wrap.replaceChildren();wrap.classList.add('ev184-photo-empty');wrap.append(uiIcon('pin'),node('small','Découvrir le lieu en images'));source()};
+ if(!photo?.url||!online()){fallback();return wrap}
+ const link=safeLink('Agrandir la photo',photo.url);if(!link){fallback();return wrap}
+ const img=node('img');img.alt=photo.regional?photo.title:p.name;img.loading='lazy';img.referrerPolicy='no-referrer';const urls=landscapeAlternatives(photo);let attempt=0;
+ const next=()=>{if(attempt>=urls.length){fallback();return}img.src=urls[attempt++]};img.onerror=next;
+ link.className='ev165-photo-link';link.replaceChildren(img);link.setAttribute('aria-label','Agrandir '+(photo.regional?photo.title:p.name));wrap.append(link);
+ if(photo.regional){const note=node('small','Vue du secteur : '+photo.title+' · pas la vue exacte du lieu');note.className='ev184-regional-caption';wrap.append(note)}
+ if(full||photo.regional){const credit=node('small','Photo : '+(photo.author||'Auteur à vérifier')+' · '+(photo.license||'Licence à vérifier')+' · recadrage');credit.className='ev165-credit';const src=safeLink('Original',photo.file),lic=safeLink('Licence',photo.licenseUrl);if(src)credit.append(document.createTextNode(' · '),src);if(lic)credit.append(document.createTextNode(' · '),lic);wrap.append(credit)}
+ if(photo.regional)source();next();return wrap
 }
-function explorerCommonsURL(p){const aliases={'155':'Bua Thong Waterfalls','172':'Wat Ton Kwen','43':'Prasat Nakhon Luang','270':'Wat Ban Rai','354':'Khao Ngon Nak','365':'Bamboo Bay Koh Lanta','349':'Khao Mai Kaew Cave','157':'Muang On Cave','44':'Wat Phra Ngam','350':'Ko Rok','352':'Tung Yee Peng'};return aliases[p.id]||String(p.name).replace(/\s*\([^)]*\)/g,'').trim()}
+function explorerCommonsURL(p){const aliases={'377':'Black Rock Viewpoint Phuket Pa Hin Dum','155':'Bua Thong Waterfalls','172':'Wat Ton Kwen','43':'Prasat Nakhon Luang','270':'Wat Ban Rai','354':'Khao Ngon Nak','365':'Bamboo Bay Koh Lanta','349':'Khao Mai Kaew Cave','157':'Muang On Cave','44':'Wat Phra Ngam','350':'Ko Rok','352':'Tung Yee Peng'};return aliases[p.id]||String(p.name).replace(/\s*\([^)]*\)/g,'').trim()}
 async function lookupExplorerPhotos(p,box,btn,valid){
  if(!valid()||!online())return;
  btn.disabled=true;box.replaceChildren(node('p','Recherche de photos sur Wikimedia Commons…'));box.setAttribute('aria-busy','true');
@@ -255,10 +257,10 @@ function node(tag,text){const n=document.createElement(tag);if(text!=null)n.text
 function button(label,fn){const b=node('button',label);b.type='button';b.onclick=fn;return b}
 let editingRevision=null,formGeneration=0,savePending=false,budgetEditReturn=null;let checklistDoneOpen=false;
 function reset(){formGeneration++;editingRevision=null;editing=null;budgetEditReturn=null;$('itemForm').reset();$('editor').hidden=true}
-function lock(){travelProfile=null;travelProfileEpoch++;personalProfile=null;profilePrompted=false;selectedHomeStop=null;hotelReturnStop=null;closeAccount();accountEmail='';viewerKey='device';closeExplorerPlace();disposeExplorerMap();nativeRowsReady=false;nativeSyncGeneration++;closeReminderCenter();window.CarnetOffline?.clearAutoSession();checklistDoneOpen=false;lockGeneration++;unlockSequence++;$('local-pass').value='';$('password').value='';authorized=false;localSession=false;for(const c of requests)c.abort();requests.clear();nearHotelId='';budgetCategory=budgetCurrency=budgetPayment=budgetQuery='';budgetAuditMode='total';budgetOpenGroups.clear();budgetOpenRows.clear();budgetSort='date';budgetToolsOpen=budgetAuditOpen=budgetFiltersOpen=false;clearDocUrls();selectedDay=null;openDayEvents.clear();selectedHotelId=null;epoch++;$('file').value='';items=[];reset();$('items').replaceChildren();$('files').replaceChildren();$('totals').replaceChildren();$('app').hidden=true;$('login').hidden=false}
+function lock(){personalProfileEpoch++;travelProfile=null;travelProfileEpoch++;personalProfile=null;profilePrompted=false;selectedHomeStop=null;hotelReturnStop=null;closeAccount();accountEmail='';viewerKey='device';closeExplorerPlace();disposeExplorerMap();nativeRowsReady=false;nativeSyncGeneration++;closeReminderCenter();window.CarnetOffline?.clearAutoSession();checklistDoneOpen=false;lockGeneration++;unlockSequence++;$('local-pass').value='';$('password').value='';authorized=false;localSession=false;for(const c of requests)c.abort();requests.clear();nearHotelId='';budgetCategory=budgetCurrency=budgetPayment=budgetQuery='';budgetAuditMode='total';budgetOpenGroups.clear();budgetOpenRows.clear();budgetSort='date';budgetToolsOpen=budgetAuditOpen=budgetFiltersOpen=false;clearDocUrls();selectedDay=null;openDayEvents.clear();selectedHotelId=null;epoch++;$('file').value='';items=[];reset();$('items').replaceChildren();$('files').replaceChildren();$('totals').replaceChildren();$('app').hidden=true;$('login').hidden=false}
 function fail(error){msg(error?.message||'Une erreur est survenue.')}
 async function recheckMembership(){if(!online()||!authorized||!client||memberCheckPending)return;const active=client,g=networkGeneration,l=lockGeneration;memberCheckPending=true;try{const result=await active.rpc('is_trip_member');if(active!==client||g!==networkGeneration||l!==lockGeneration||!authorized||!online())return;if(result.error)return;if(result.data!==true){if(nativeBridge())void nativeCall('clear').catch(()=>{});lock();updateLogin();try{await active.auth.signOut({scope:'local'})}catch{}msg('Accès au carnet retiré. Reconnectez-vous avec un compte autorisé.')}}catch{}finally{memberCheckPending=false}}
-async function sessionCheck(credentials=null){if(!online()||!client)return;authorized=false;const token=++epoch;const {data,error}=await client.auth.getSession();if(token!==epoch)return;if(error){lock();fail(error);return}if(!data.session){lock();return}const result=await client.rpc('is_trip_member');if(token!==epoch)return;if(result.error){if(online()){lock();updateLogin();msg('Impossible de vérifier les droits du compte. Reconnectez-vous.')}return}if(result.data!==true){if(nativeBridge())void nativeCall('clear').catch(()=>{});lock();await client.auth.signOut();msg('Ce compte n’est pas autorisé.');return}if(viewerKey!==data.session.user.id){travelProfile=null;travelProfileEpoch++;personalProfile=null;profilePrompted=false}viewerKey=data.session.user.id;accountEmail=data.session.user.email||'';authorized=true;localSession=false;$('login').hidden=true;$('app').hidden=false;if(credentials){const owner=data.session.user.id,l=lockGeneration,g=networkGeneration;await window.CarnetOffline.prepareAutoCopy(credentials.password,owner,()=>l===lockGeneration&&g===networkGeneration&&online()&&authorized);if(l!==lockGeneration||g!==networkGeneration||!authorized||!online())return}await reload();if(online()&&authorized){void loadTravelProfile();await loadPersonalGreeting()}}
+async function sessionCheck(credentials=null){if(!online()||!client)return;authorized=false;const token=++epoch;const {data,error}=await client.auth.getSession();if(token!==epoch)return;if(error){lock();fail(error);return}if(!data.session){lock();return}const result=await client.rpc('is_trip_member');if(token!==epoch)return;if(result.error){if(online()){lock();updateLogin();msg('Impossible de vérifier les droits du compte. Reconnectez-vous.')}return}if(result.data!==true){if(nativeBridge())void nativeCall('clear').catch(()=>{});lock();await client.auth.signOut();msg('Ce compte n’est pas autorisé.');return}if(viewerKey!==data.session.user.id){personalProfileEpoch++;travelProfile=null;travelProfileEpoch++;personalProfile=null;profilePrompted=false}viewerKey=data.session.user.id;accountEmail=data.session.user.email||'';authorized=true;localSession=false;$('login').hidden=true;$('app').hidden=false;if(credentials){const owner=data.session.user.id,l=lockGeneration,g=networkGeneration;await window.CarnetOffline.prepareAutoCopy(credentials.password,owner,()=>l===lockGeneration&&g===networkGeneration&&online()&&authorized);if(l!==lockGeneration||g!==networkGeneration||!authorized||!online())return}await reload();if(online()&&authorized){void loadTravelProfile();await loadPersonalGreeting()}}
 let reloadPending=null, reloadQueued=false;
 async function reload(force=true){
  if(!online()||!authorized||!client)return;
@@ -1448,12 +1450,12 @@ async function openTravelProfile(){
 }
 function accountField(form,label,type,value='',max=160,required=false){const wrap=node('label',label),input=node('input');input.type=type;input.value=value;input.maxLength=max;input.required=required;wrap.append(input);form.append(wrap);return input}
 
-function personalGreeting(profile){const name=String(profile?.display_name||profile?.first_name||'').trim().slice(0,80);return name?'Bonjour '+name+' 👋':'Bonjour 👋'}
-function refreshPersonalGreeting(){for(const el of document.querySelectorAll('.ev176-greeting'))el.textContent=personalGreeting(personalProfile)}
+function personalGreeting(profile){const name=(String(profile?.display_name||'').trim()||String(profile?.first_name||'').trim()).slice(0,80);return name?'Bonjour '+name+' 👋':'Bonjour 👋'}
+function refreshPersonalGreeting(){for(const el of document.querySelectorAll('.ev176-greeting'))el.textContent=personalGreeting(personalProfile);for(const el of document.querySelectorAll('.ev169-account-profile strong'))el.textContent=personalProfile?.display_name?.trim()||personalProfile?.first_name?.trim()||accountEmail||'Carnet déverrouillé'}
 async function loadPersonalGreeting(){
- const active=client,uid=viewerKey,l=lockGeneration,g=networkGeneration;
+ const active=client,uid=viewerKey,l=lockGeneration,g=networkGeneration,v=++personalProfileEpoch;
  try{const {data,error}=await active.from('evasion_profiles').select('first_name,last_name,display_name').eq('user_id',uid).maybeSingle();
- if(error||active!==client||uid!==viewerKey||l!==lockGeneration||g!==networkGeneration||!accountOnline())return;
+ if(error||v!==personalProfileEpoch||active!==client||uid!==viewerKey||l!==lockGeneration||g!==networkGeneration||!accountOnline())return;
  personalProfile=data||null;refreshPersonalGreeting();
  if(!profilePrompted&&!data&&preferenceGet('identity-intro-dismissed','0')!=='1'&&!$('evasion-account-dialog')?.open&&!$('reminder-center')?.open&&$('editor').hidden){profilePrompted=true;openPersonalInfo(true)}
  }catch{}
@@ -1471,7 +1473,7 @@ async function openPersonalInfo(firstVisit=false){
  if(firstVisit){const later=button('Plus tard',()=>{preferenceSet('identity-intro-dismissed','1');d.close()});later.className='secondary ev182-later';d.append(later)}
  form.onsubmit=async e=>{e.preventDefault();if(!accountRequestCurrent(p,active,uid)||save.disabled)return;save.disabled=true;let saved=false;
  const values={first_name:first.value.trim(),last_name:last.value.trim(),display_name:nick.value.trim()};
- try{const {error}=await active.from('evasion_profiles').upsert({user_id:uid,...values},{onConflict:'user_id'});if(error)throw error;if(!accountRequestCurrent(p,active,uid))return;personalProfile=values;preferenceSet('identity-intro-dismissed','1');refreshPersonalGreeting();saved=true;
+ try{personalProfileEpoch++;const {data,error}=await active.from('evasion_profiles').upsert({user_id:uid,...values},{onConflict:'user_id'}).select('first_name,last_name,display_name').single();if(error||!data)throw Error('Profil non confirmé');if(!accountRequestCurrent(p,active,uid))return;personalProfileEpoch++;personalProfile=data;preferenceSet('identity-intro-dismissed','1');refreshPersonalGreeting();saved=true;
  form.replaceChildren();const confirmation=node('div');confirmation.className='ev182-confirmation';confirmation.setAttribute('role','status');confirmation.setAttribute('aria-live','polite');confirmation.append(uiIcon('check'),node('strong','Informations enregistrées !'),node('p','Tu pourras les modifier à tout moment depuis ton profil.'));form.append(confirmation);d.querySelector('.ev182-later')?.remove();setTimeout(()=>{if(accountRequestCurrent(p,active,uid))d.close()},2500);
  }catch{if(p.current())status.textContent='Enregistrement impossible.'}finally{if(!saved)save.disabled=false}}
  }catch{if(p.current())wait.textContent='Impossible de charger tes informations.'}
