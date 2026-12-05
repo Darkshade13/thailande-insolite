@@ -1,4 +1,4 @@
-// CARNET_RELEASE:14.16
+// CARNET_RELEASE:14.17
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -299,7 +299,7 @@ function hotelPanel(a,x){
 
 let atlasData=null,atlasPromise=null;
 let atlasFilter={query:'',province:'',cat:'',gps:false,photo:false,fav:false,limit:30};
-function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.16').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
+function getAtlas(){if(atlasData)return Promise.resolve(atlasData);if(!atlasPromise)atlasPromise=(online()?guardedFetch('../index.html',{cache:'no-cache'}):caches.open('carnet-public-shell-v14.17').then(c=>c.match(new URL('../index.html',location.href)))).then(r=>{if(!r?.ok)throw Error('Atlas indisponible hors connexion');return r.text()}).then(html=>{const el=new DOMParser().parseFromString(html,'text/html').getElementById('dataset');if(!el)throw Error('Base atlas introuvable');const data=JSON.parse(el.textContent);if(!Array.isArray(data.places))throw Error('Base atlas invalide');atlasData=data.places;atlasGeo=data.geo||{};atlasCoords=data.coords||{};return atlasData}).catch(e=>{atlasPromise=null;throw e});return atlasPromise}
 function atlasFavId(x){return 'atlas-favori:'+String(x.id)}
 function isAtlasFav(x){return x.section==='infos'&&String(x.notes||'').startsWith('atlas-favori:')}
 function favRow(p){return items.find(x=>isAtlasFav(x)&&x.notes===atlasFavId(p))}
@@ -862,6 +862,13 @@ async function savePushPreferences(runTest=false){
  }catch(e){if(created)try{await pushDeadline(created.unsubscribe(),'Nettoyage de l’abonnement',4000)}catch{}if(current())reminderFeedback='Choix conservés sur ce téléphone, mais synchronisation push non confirmée. '+stage+' : '+(e?.message||'erreur inconnue')+'.';return false}
  finally{reminderBusy=false;if(current()&&dialog?.open)renderReminderCenter()}
 }
+let pushTestStarted=0,pushTestReceipt=null;
+function pushReceiptText(receipt){return receipt.shown?'Test push reçu par le téléphone et transmis à Android. Vérifie le panneau des notifications.':'Test push reçu, mais Android n’a pas confirmé son affichage.'}
+if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{
+ const d=event.data;if(d?.type!=='EVASION_PUSH_TEST'||typeof d.at!=='number'||typeof d.shown!=='boolean'||!event.source?.scriptURL||new URL(event.source.scriptURL).pathname!==new URL('./sw.js',location.href).pathname)return;
+ if(!pushTestStarted||d.at<pushTestStarted-1000||Date.now()-d.at>120000||$('app').hidden)return;
+ pushTestReceipt=d;if(!reminderBusy&&$('reminder-center')?.open){reminderFeedback=pushReceiptText(d);renderReminderCenter()}
+});
 async function testPush(){
  if(reminderBusy||!online()||!authorized)return;
  if(!reminderPrefs.synced||JSON.stringify(reminderDraft)!==JSON.stringify(reminderPrefs)){
@@ -870,8 +877,8 @@ async function testPush(){
  }
  if(!reminderPrefs.native||!reminderPrefs.enabled){reminderFeedback='Active les notifications du téléphone pour envoyer un vrai test push.';renderReminderCenter();return}
  const active=client,g=networkGeneration,l=lockGeneration,current=()=>reminderCurrent(active,g,l);
- reminderBusy=true;reminderFeedback='Envoi du test…';renderReminderCenter();
- try{if(!pushReady()||Notification.permission!=='granted')throw Error('Notifications non autorisées.');const sub=await pushDeadline((await pushRegistration()).pushManager.getSubscription(),'Recherche de l’abonnement');if(!sub)throw Error('Abonnement absent : enregistre à nouveau tes préférences.');const r=await pushCall({action:'test',endpoint:sub.endpoint},current,active);if(r.ok!==true)throw Error('Le serveur n’a pas confirmé l’envoi.');reminderFeedback='Notification de test acceptée par le service push. Vérifie sa réception.'}
+ pushTestStarted=Date.now();pushTestReceipt=null;reminderBusy=true;reminderFeedback='Envoi du test…';renderReminderCenter();
+ try{if(!pushReady()||Notification.permission!=='granted')throw Error('Notifications non autorisées.');const sub=await pushDeadline((await pushRegistration()).pushManager.getSubscription(),'Recherche de l’abonnement');if(!sub)throw Error('Abonnement absent : enregistre à nouveau tes préférences.');const r=await pushCall({action:'test',endpoint:sub.endpoint},current,active);if(r.ok!==true)throw Error('Le serveur n’a pas confirmé l’envoi.');reminderFeedback=pushTestReceipt?pushReceiptText(pushTestReceipt):'Envoi accepté par le service push. Réception sur le téléphone pas encore confirmée.'}
  catch(e){if(current())reminderFeedback=e?.message||'Test non confirmé. Réessaie dans une minute.'}
  finally{reminderBusy=false;if(current()&&$('reminder-center')?.open)renderReminderCenter()}
 }
@@ -885,8 +892,10 @@ async function localNotificationTest(){
   const permission=permissionPromise?await pushDeadline(permissionPromise,'Autorisation Android',15000):Notification.permission;
   if(permission!=='granted')throw Error('Autorise les notifications dans Android ou dans le navigateur.');
   const reg=await pushRegistration();
-  await pushDeadline(reg.showNotification('Évasion',{body:'Test local du téléphone (sans serveur).',icon:'./evasion-icon-192.png',tag:'evasion-local-test'}),'Affichage local');
-  reminderFeedback='Test local affiché par le navigateur. Ce test ne valide pas les envois du serveur.';
+  const tag='evasion-local-test-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  await pushDeadline(reg.showNotification('Évasion · test local',{body:'Test Android à '+new Date().toLocaleTimeString('fr-FR')+' (sans serveur).',icon:'./evasion-icon-192.png',tag,renotify:true,silent:false}),'Affichage local');
+  let visible=null;try{visible=(await pushDeadline(reg.getNotifications({tag}),'Contrôle du panneau',3000)).length>0}catch{}
+  reminderFeedback=visible===true?'Test local confié à Android et présent dans les notifications du navigateur. Vérifie le volet Android.':visible===false?'Test local accepté, mais notification absente du volet géré par le navigateur. Vérifie les catégories de notifications Android.':'Test local accepté par Android. Affichage réel non vérifié.';
  }catch(e){reminderFeedback='Test local : '+(e?.message||'échec')}
  finally{reminderBusy=false;if($('reminder-center')?.open&&!$('app').hidden)renderReminderCenter()}
 }
