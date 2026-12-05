@@ -1,4 +1,4 @@
-// CARNET_RELEASE:16.3
+// CARNET_RELEASE:16.4
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -74,12 +74,12 @@ function renderExplorerHub(out){
   if(explorerView!=='atlas')out.append(launch);const panel=node('div');out.append(panel);void renderAtlas(panel);renderExplorerIdeas(out);return
  }
  const card=node('div');card.className='v16-map-shell v162-map-shell ev163-shell';
- const bar=node('div');bar.className='v16-map-head';const label=node('span');label.append(node('strong',explorerScope?explorerScopes[explorerScope]:'Toute la Thaïlande'),node('small','Pincez, déplacez et touchez les repères'));bar.append(label);
+ const bar=node('div');bar.className='v16-map-head';const label=node('span');label.append(node('strong',explorerScope?explorerScopes[explorerScope]:'Toute la Thaïlande'),node('small','Glissez à un doigt · pincez à deux doigts'));bar.append(label);
  const expand=button('⛶',()=>{card.classList.toggle('v16-map-expanded');const expanded=card.classList.contains('v16-map-expanded');expand.textContent=expanded?'×':'⛶';expand.setAttribute('aria-pressed',String(expanded));expand.setAttribute('aria-label',expanded?'Réduire la carte':'Agrandir la carte');requestAnimationFrame(()=>explorerMap?.resize())});expand.className='secondary';expand.setAttribute('aria-label','Agrandir la carte');bar.append(expand);card.append(bar);
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=16.3')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=16.4')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les 432 fiches restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
