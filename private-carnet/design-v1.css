@@ -201,3 +201,70 @@ nav#nav .nav-tab[aria-pressed=true],nav#nav .nav-current {box-shadow:inset 0 -3p
 :root[data-theme=dark] .ev167-home .ev167-tools button:nth-child(2) .hotel-icon {background:#67433F!important;color:#FFD9C9!important}
 :root[data-theme=dark] .ev167-home .ev167-tools button:nth-child(3) .hotel-icon {background:#344F55!important;color:#C5EEEE!important}
 :root[data-theme=dark] .ev167-home .ev167-tools button:nth-child(4) .hotel-icon {background:#59483A!important;color:#FBE2B8!important}
+
+/* V16.9 – contemporary tropical editorial, warm peach / lagoon. Artwork is original vector decoration. */
+:root{--ev-ink:#382f36;--ev-muted:#68545b;--ev-surface:#F5E0D9;--ev-soft:#E9DBD3;--ev-canvas:#F2D5C9;--ev-border:#D8B9B0;--ev-link:#78463E;--ev-action:#985747;--ev-on-action:#fff;--ev-selected:#E9BEB1;--ev-gold-text:#805529;--ev-surface-raised:#F3D1C0;--ev-focus:#78463E;--ev-shadow:0 6px 20px #734c4721;
+--ev169-peach:#F1C6B4;--ev169-lagoon:#B8DAD0;--ev169-coral:#E9B1A9;--ev169-lilac:#DCCCDC;--ev169-sun:#F2D5B3;--ev169-art:url("./evasion-tropical.svg")}
+:root[data-theme=dark]{--ev-ink:#FBE8DE;--ev-muted:#DCC6BC;--ev-surface:#353439;--ev-soft:#483C40;--ev-canvas:#242B30;--ev-border:#695356;--ev-link:#FFD0BD;--ev-action:#E8AD98;--ev-on-action:#332320;--ev-selected:#64484B;--ev-gold-text:#F1C88D;--ev-surface-raised:#49383D;--ev-focus:#F7C1AB;--ev-shadow:0 6px 20px #0005;
+--ev169-peach:#593F3D;--ev169-lagoon:#345653;--ev169-coral:#68444A;--ev169-lilac:#514355;--ev169-sun:#584536;--ev169-art:url("./evasion-tropical-night.svg")}
+html body{background:var(--ev169-art) right top/460px auto no-repeat,radial-gradient(ellipse at 2% 12%,#F2C2B2 0%,transparent 55%),linear-gradient(145deg,#F7DCD1,#F0CFC3 52%,#D3E5D9)!important;background-attachment:fixed!important}
+:root[data-theme=dark] body{background:var(--ev169-art) right top/460px auto no-repeat,radial-gradient(ellipse at 0% 5%,#553C42,transparent 58%),linear-gradient(150deg,#282C31,#242B30 55%,#263F3D)!important;background-attachment:fixed!important}
+body>header,:root[data-theme=dark] body>header{background:linear-gradient(115deg,var(--ev-surface),var(--ev169-peach))!important}
+body>header .carnet-brand{flex-wrap:nowrap!important;gap:4px!important;min-height:44px}
+body>header #evasion-brand-slot{flex:1 1 125px!important;min-width:76px!important;max-width:180px!important}
+body>header #evasion-header-tools{display:flex;align-items:center;gap:3px!important;margin-left:0!important}
+body>header .connection-top{flex-shrink:0;margin-left:auto!important}
+body>header #evasion-header-tools :is(#evasion-theme-quick,.reminder-bubble,#evasion-account-button){width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;margin:0!important;border-radius:12px!important;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border:1px solid var(--ev-border)!important;box-shadow:none!important;display:grid;place-items:center}
+#evasion-account-button .hotel-icon{background:transparent!important;color:inherit!important;width:26px;height:26px;min-width:0}
+#evasion-account-button .hotel-icon svg{width:23px;height:23px}
+#evasion-account-button[hidden]{display:none!important}
+nav#nav,:root[data-theme=dark] nav#nav{background:linear-gradient(110deg,var(--ev-surface),var(--ev169-peach))!important}
+.ev169-shortcuts{padding:13px!important;border-radius:19px!important;background:linear-gradient(135deg,var(--ev169-peach),var(--ev-surface))!important}
+.ev169-shortcuts h2{font-size:23px;margin:0 0 10px}
+.ev169-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.ev169-shortcut-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:68px!important;padding:6px 2px!important;margin:0!important;border:1px solid var(--ev-border)!important;border-radius:13px!important;color:var(--ev-ink)!important;background:var(--ev169-sun)!important;box-shadow:none!important;white-space:normal!important;text-align:center;font-size:10px!important;line-height:1.2}
+.ev169-shortcut-grid button:nth-child(4n+2){background:var(--ev169-lagoon)!important}
+.ev169-shortcut-grid button:nth-child(4n+3){background:var(--ev169-coral)!important}
+.ev169-shortcut-grid button:nth-child(4n){background:var(--ev169-lilac)!important}
+.ev169-shortcut-grid .hotel-icon{width:31px;height:31px;flex:0 0 31px;background:transparent!important;color:inherit!important}
+.ev169-shortcut-grid .hotel-icon svg{width:23px;height:23px}
+.ev167-home .evasion-immersion{background:var(--ev169-lagoon)!important}
+.ev167-home .evasion-immersion>.immersion-cover{min-height:clamp(200px,57vw,320px)}
+.ev167-home .evasion-immersion>.immersion-cover:after{background:linear-gradient(0deg,#292727e8,#3d2c344d 46%,transparent 85%)!important}
+.ev167-home .evasion-destination-copy{background:var(--ev169-art) right top/280px auto no-repeat,linear-gradient(140deg,var(--ev169-peach),var(--ev169-lagoon))!important;padding:13px!important}
+.ev169-destination-lead{max-width:100%;padding:1px 0 5px}
+.ev169-destination-lead>small{font-size:10px;font-weight:750;letter-spacing:.11em;color:var(--ev-ink)}
+.ev169-destination-lead h2{font-size:23px;margin:3px 0 7px}
+.ev169-destination-lead p{margin:0 0 8px!important;line-height:1.45!important}
+.ev167-home .immersion-route{gap:9px;padding-bottom:5px}
+.ev167-home .immersion-route .immersion-route-stop{flex:0 0 112px!important;border-radius:12px!important;overflow:hidden;background:var(--ev-surface)!important;border:1px solid var(--ev-border)!important;min-height:110px!important;gap:0}
+.ev167-home .immersion-route-stop>.v12-destination-media{width:100%;height:68px;border-radius:0}
+.ev169-stop-copy{display:grid;gap:2px;padding:5px 7px;line-height:1.2}
+.ev169-stop-copy strong{font-size:11px;overflow-wrap:anywhere}
+.ev169-stop-copy small{font-size:10px;color:var(--ev-muted)}
+.ev167-day-card,.ev167-pending{background:linear-gradient(125deg,var(--ev169-peach),var(--ev-surface))!important}
+.ev167-home .v16-recommendations,.v162-ideas{background:linear-gradient(130deg,var(--ev169-lagoon),var(--ev-surface))!important;border-radius:20px!important;padding:12px!important}
+.ev167-home .v16-rec-card{background:var(--ev-surface)!important}
+#items .day-overview{padding:10px!important;background:var(--ev169-lilac)!important}
+#items .day-overview h3{font-size:14px;margin:0 0 6px}
+#items .day-overview-metrics>div{padding:7px!important;background:var(--ev-surface)!important}
+#items .day-overview-metrics strong{font-size:20px}
+#items .day-overview-metrics small{font-size:10px}
+#items .day-event-details{background:var(--ev-surface)!important;border-color:var(--ev-border)!important}
+#items .day-timeline-row[data-kind=transports] .day-event-details{background:var(--ev169-lagoon)!important}
+#items .day-timeline-row[data-kind=activites] .day-event-details{background:var(--ev169-coral)!important}
+#items .quick-add>button{min-height:38px!important;height:auto!important;max-height:42px!important;align-self:center;padding:5px 10px!important;line-height:1.2!important;width:auto!important;white-space:nowrap!important;font-size:12px!important}
+#items .day-quick-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;margin:7px 0!important}
+#items .day-quick-actions button{min-height:38px!important;padding:5px 10px!important;font-size:12px!important;width:auto!important}
+.ev169-account{width:min(420px,94vw);max-height:86dvh;overflow:auto;background:var(--ev-surface);color:var(--ev-ink);border:1px solid var(--ev-border);border-radius:20px;padding:14px}
+.ev169-account::backdrop{background:#211c2866}
+.ev169-account-head{display:flex;align-items:center;gap:10px}
+.ev169-account-head h2{flex:1;margin:0}
+.ev169-account-head button{width:38px;min-height:38px;padding:0;background:var(--ev-soft);color:var(--ev-ink);border-color:var(--ev-border)}
+.ev169-account-profile{background:var(--ev169-art) right center/230px auto no-repeat,var(--ev169-lagoon);padding:16px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}
+.ev169-account-profile strong,.ev169-account-profile small{display:block;color:var(--ev-ink)}
+.ev169-account-row{display:flex;align-items:center;gap:8px;width:100%;margin:4px 0;min-height:44px;padding:8px;background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important;text-align:left;box-shadow:none!important}
+.ev169-account-row>span:nth-child(2){flex:1}
+.ev169-account-theme{padding:8px 0;color:var(--ev-ink)}
+.ev169-account-theme select{background:var(--ev-soft)!important;color:var(--ev-ink)!important;border-color:var(--ev-border)!important}
+@media(max-width:350px){body>header #evasion-header-tools :is(#evasion-theme-quick,.reminder-bubble,#evasion-account-button){width:34px!important;min-width:34px!important;height:36px!important;min-height:36px!important}body>header #evasion-brand-slot{min-width:65px!important}.ev169-shortcut-grid{gap:4px}.ev169-shortcut-grid button{font-size:9px!important}}
