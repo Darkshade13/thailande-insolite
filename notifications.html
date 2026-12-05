@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Évasion — autorisation des notifications</title>
+<style>html{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:530px;margin:0 auto;padding:24px}h1{font-size:26px}button,a{display:block;box-sizing:border-box;width:100%;margin:16px 0;padding:14px;border:1px solid #ad9470;border-radius:12px;font:inherit;text-align:center}button{background:#21594d;color:white}a{color:inherit}#status{padding:14px;border:1px solid #888;border-radius:12px;overflow-wrap:anywhere}button:disabled{opacity:.5}</style></head>
+<body><h1>Notifications Évasion</h1><p>Cette page demande uniquement l’autorisation des notifications pour ce site. Aucun accès au carnet, aucune donnée envoyée.</p><p id="status" role="status" aria-live="polite"></p><button id="ask" type="button">Autoriser les notifications</button><button id="check" type="button">Vérifier l’autorisation</button><a href="./private-carnet/">Retour au carnet</a><script>
+const status=document.getElementById('status'),ask=document.getElementById('ask'),check=document.getElementById('check');
+const supported=()=>window.isSecureContext&&typeof Notification!=='undefined';
+const label=p=>p==='granted'?'Autorisation accordée. Retourne dans le carnet et lance le test.':p==='denied'?'Autorisation refusée par le navigateur.':p==='default'?'Autorisation pas encore accordée.':'État inconnu.';
+function refresh(){if(!supported()){status.textContent='Ce navigateur ne permet pas de demander les notifications dans ce contexte.';ask.disabled=true;return}status.textContent=label(Notification.permission);ask.disabled=Notification.permission==='granted'}
+check.onclick=refresh;
+ask.onclick=()=>{if(!supported())return;ask.disabled=true;status.textContent='Demande en cours. Accepte la fenêtre du navigateur si elle apparaît.';let done=false;let timer;let poll;function finish(p){if(done)return;done=true;clearTimeout(timer);clearInterval(poll);status.textContent=label(p);ask.disabled=p==='granted'}
+timer=setTimeout(()=>{if(done)return;finish(Notification.permission);if(Notification.permission==='default')status.textContent='Le navigateur n’a pas répondu à la demande. Aucune autorisation accordée. Essaie dans Chrome sans supprimer tes données.'},20000);
+poll=setInterval(()=>{if(Notification.permission!=='default')finish(Notification.permission)},400);
+try{const result=Notification.requestPermission(finish);if(result&&typeof result.then==='function')result.then(finish,()=>finish(Notification.permission))}catch(e){try{const result=Notification.requestPermission();if(result&&typeof result.then==='function')result.then(finish,()=>finish(Notification.permission))}catch(e){finish(Notification.permission)}}};
+refresh();
+</script></body></html>
