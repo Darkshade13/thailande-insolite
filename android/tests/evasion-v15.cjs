@@ -12,7 +12,7 @@ assert(app.includes("function ensureQuickTheme()"));assert(html.includes("#evasi
 
 assert(app.includes("const tripSections=['planning','transports','checklist','documents','budget']"));assert(app.includes("for(const id of ['budget','infos','transports','checklist','documents'])extras.append(tab(id))"));assert(html.includes('nav#nav .nav-rail{grid-template-columns:repeat(5,minmax(0,1fr))!important}'));
 
-assert(app.includes("palette:'warm-sunset-lagoon'"));assert(html.includes('left:auto!important;right:max(12px,env(safe-area-inset-right))!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;width:52px!important'));assert(fs.readFileSync('private-carnet/offline.js','utf8').includes('bubble.append(symbols,node('span','Convertir'));bubble.id='));
+assert(app.includes("palette:'warm-sunset-lagoon'"));assert(html.includes('left:auto!important;right:max(12px,env(safe-area-inset-right))!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;width:52px!important'));assert(fs.readFileSync('private-carnet/offline.js','utf8').includes("bubble.append(symbols,node('span','Convertir'));bubble.id="));
 
 assert(html.includes('id="evasion-brand-slot"'));assert(app.includes("route.className='immersion-route'"));assert(html.includes('V15.7 — targeted finishing'));console.log('V15.7: floating currency, compact travel strip and brand slot checked');
 
