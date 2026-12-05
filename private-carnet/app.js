@@ -8,10 +8,10 @@ function node(tag,text){const n=document.createElement(tag);if(text!=null)n.text
 function button(label,fn){const b=node('button',label);b.type='button';b.onclick=fn;return b}
 let editingRevision=null,formGeneration=0,savePending=false,budgetEditReturn=null;let checklistDoneOpen=false;
 function reset(){formGeneration++;editingRevision=null;editing=null;budgetEditReturn=null;$('itemForm').reset();$('editor').hidden=true}
-function lock(){closeReminderCenter();window.CarnetOffline?.clearAutoSession();checklistDoneOpen=false;lockGeneration++;unlockSequence++;$('local-pass').value='';$('password').value='';authorized=false;localSession=false;for(const c of requests)c.abort();requests.clear();nearHotelId='';budgetCategory=budgetCurrency=budgetPayment=budgetQuery='';budgetAuditMode='total';budgetOpenGroups.clear();budgetOpenRows.clear();budgetSort='date';budgetToolsOpen=budgetAuditOpen=budgetFiltersOpen=false;clearDocUrls();selectedDay=null;openDayEvents.clear();selectedHotelId=null;epoch++;$('file').value='';items=[];reset();$('items').replaceChildren();$('files').replaceChildren();$('totals').replaceChildren();$('app').hidden=true;$('login').hidden=false}
+function lock(){nativeRowsReady=false;nativeSyncGeneration++;closeReminderCenter();window.CarnetOffline?.clearAutoSession();checklistDoneOpen=false;lockGeneration++;unlockSequence++;$('local-pass').value='';$('password').value='';authorized=false;localSession=false;for(const c of requests)c.abort();requests.clear();nearHotelId='';budgetCategory=budgetCurrency=budgetPayment=budgetQuery='';budgetAuditMode='total';budgetOpenGroups.clear();budgetOpenRows.clear();budgetSort='date';budgetToolsOpen=budgetAuditOpen=budgetFiltersOpen=false;clearDocUrls();selectedDay=null;openDayEvents.clear();selectedHotelId=null;epoch++;$('file').value='';items=[];reset();$('items').replaceChildren();$('files').replaceChildren();$('totals').replaceChildren();$('app').hidden=true;$('login').hidden=false}
 function fail(error){msg(error?.message||'Une erreur est survenue.')}
-async function recheckMembership(){if(!online()||!authorized||!client||memberCheckPending)return;const active=client,g=networkGeneration,l=lockGeneration;memberCheckPending=true;try{const result=await active.rpc('is_trip_member');if(active!==client||g!==networkGeneration||l!==lockGeneration||!authorized||!online())return;if(result.error)return;if(result.data!==true){lock();updateLogin();try{await active.auth.signOut({scope:'local'})}catch{}msg('Accès au carnet retiré. Reconnectez-vous avec un compte autorisé.')}}catch{}finally{memberCheckPending=false}}
-async function sessionCheck(credentials=null){if(!online()||!client)return;authorized=false;const token=++epoch;const {data,error}=await client.auth.getSession();if(token!==epoch)return;if(error){lock();fail(error);return}if(!data.session){lock();return}const result=await client.rpc('is_trip_member');if(token!==epoch)return;if(result.error){if(online()){lock();updateLogin();msg('Impossible de vérifier les droits du compte. Reconnectez-vous.')}return}if(result.data!==true){lock();await client.auth.signOut();msg('Ce compte n’est pas autorisé.');return}authorized=true;localSession=false;$('login').hidden=true;$('app').hidden=false;if(credentials){const owner=data.session.user.id,l=lockGeneration,g=networkGeneration;await window.CarnetOffline.prepareAutoCopy(credentials.password,owner,()=>l===lockGeneration&&g===networkGeneration&&online()&&authorized);if(l!==lockGeneration||g!==networkGeneration||!authorized||!online())return}await reload()}
+async function recheckMembership(){if(!online()||!authorized||!client||memberCheckPending)return;const active=client,g=networkGeneration,l=lockGeneration;memberCheckPending=true;try{const result=await active.rpc('is_trip_member');if(active!==client||g!==networkGeneration||l!==lockGeneration||!authorized||!online())return;if(result.error)return;if(result.data!==true){if(nativeBridge())void nativeCall('clear').catch(()=>{});lock();updateLogin();try{await active.auth.signOut({scope:'local'})}catch{}msg('Accès au carnet retiré. Reconnectez-vous avec un compte autorisé.')}}catch{}finally{memberCheckPending=false}}
+async function sessionCheck(credentials=null){if(!online()||!client)return;authorized=false;const token=++epoch;const {data,error}=await client.auth.getSession();if(token!==epoch)return;if(error){lock();fail(error);return}if(!data.session){lock();return}const result=await client.rpc('is_trip_member');if(token!==epoch)return;if(result.error){if(online()){lock();updateLogin();msg('Impossible de vérifier les droits du compte. Reconnectez-vous.')}return}if(result.data!==true){if(nativeBridge())void nativeCall('clear').catch(()=>{});lock();await client.auth.signOut();msg('Ce compte n’est pas autorisé.');return}authorized=true;localSession=false;$('login').hidden=true;$('app').hidden=false;if(credentials){const owner=data.session.user.id,l=lockGeneration,g=networkGeneration;await window.CarnetOffline.prepareAutoCopy(credentials.password,owner,()=>l===lockGeneration&&g===networkGeneration&&online()&&authorized);if(l!==lockGeneration||g!==networkGeneration||!authorized||!online())return}await reload()}
 let reloadPending=null, reloadQueued=false;
 async function reload(force=true){
  if(!online()||!authorized||!client)return;
@@ -21,7 +21,7 @@ async function reload(force=true){
  reloadPending=(async()=>{try{
  const {data,error}=await active.from('trip_items').select('*').order('day',{ascending:true,nullsFirst:false}).order('title');
  if(!current())return;if(error)throw error;if(!Array.isArray(data))throw Error('Réponse invalide');
- const next=data;await window.CarnetOffline.syncAutoCopy(next,current);if(!current())return;if(!force&&JSON.stringify(items)===JSON.stringify(next))return;items=next;
+ const next=data;await window.CarnetOffline.syncAutoCopy(next,current);if(!current())return;nativeRowsReady=true;if(!force&&JSON.stringify(items)===JSON.stringify(next))return;items=next;if(nativeBridge())void syncNativeReminders();
  if(!$('editor').hidden)return;render();
  }catch(e){if(current()&&force){msg('Impossible d’actualiser le carnet. Les données déjà affichées sont conservées. Réessayez.');if(!$('items').childElementCount&&$('editor').hidden){const again=button('Réessayer le chargement',()=>reload(true));again.className='secondary';$('items').append(node('p','Le carnet n’a pas pu être chargé.'),again)}}}})();
  try{await reloadPending}finally{reloadPending=null;const queued=reloadQueued;reloadQueued=false;if(queued&&online()&&authorized)await reload(true)}
@@ -797,6 +797,103 @@ function ensureReminderCenter(){
 }
 function refreshReminderBadge(){ensureReminderCenter();const b=$('reminder-bubble');b.hidden=$('app').hidden;const n=reminderRows().length,c=$('reminder-count');c.textContent=String(Math.min(n,99))+(n>99?'+':'');c.hidden=!n;b.setAttribute('aria-label',n?'Notifications : '+n+' rappels':'Notifications')}
 
+
+let nativeRowsReady=false,nativeSyncGeneration=0;
+const nativeBridge=()=>typeof window.EvasionAndroid?.postMessage==='function';
+const nativePending=new Map();
+let nativeListening=false;
+function nativeCall(action,extra={}){
+ if(!nativeBridge())return Promise.reject(Error('Service Android absent.'));
+ if(!nativeListening){
+  window.EvasionAndroid.onmessage=event=>{let d;try{d=JSON.parse(event.data)}catch{return}const p=nativePending.get(d.id);if(!p)return;nativePending.delete(d.id);clearTimeout(p.timer);if(d.ok===true)p.resolve(d);else p.reject(Error(d.message||'Action Android refusée.'))};
+  nativeListening=true;
+ }
+ return new Promise((resolve,reject)=>{
+  const id='n'+Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('');
+  const timer=setTimeout(()=>{nativePending.delete(id);reject(Error('Réponse Android non confirmée.'))},20000);
+  nativePending.set(id,{timer,resolve,reject});
+  try{window.EvasionAndroid.postMessage(JSON.stringify({id,action,...extra}))}catch(e){clearTimeout(timer);nativePending.delete(id);reject(e)}
+ });
+}
+function nativeEventZone(x){
+ const explicit=String(x.notes||'').match(/^Fuseau\s*:\s*([^\r\n]+)$/m);
+ if(explicit)try{const zone=explicit[1].trim();new Intl.DateTimeFormat('fr-FR',{timeZone:zone}).format();return zone}catch{}
+ const title=String(x.title||'').toLowerCase();
+ if(x.day<'2027-01-16'||x.day>'2027-02-01')return 'Europe/Paris';
+ if(x.day==='2027-02-01'&&/barcelone vers|narbonne|toulouse/.test(title)&&!/vol international/.test(title))return 'Europe/Paris';
+ return 'Asia/Bangkok';
+}
+function nativeEventHour(x){
+ const explicit=scheduleMeta(x).start;if(explicit)return explicit;
+ if(x.section==='transports'){const f=String(x.notes||'').match(/\bDépart\s+(?:souhaité\s+)?(?:(?:Bangkok\s+BKK)\s+)?(?:à\s+)?([01]?\d|2[0-3])\s*[h:]\s*([0-5]\d)\b/i);if(f)return f[1].padStart(2,'0')+':'+f[2]}
+ return '';
+}
+function nativeZonedMs(day,clock,zone){
+ const target=Date.parse(day+'T'+clock+':00Z');if(!Number.isFinite(target))return NaN;
+ const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ let guess=target;for(let i=0;i<3;i++){const a=Object.fromEntries(formatter.formatToParts(new Date(guess)).map(x=>[x.type,x.value]));const actual=Date.parse(a.year+'-'+a.month+'-'+a.day+'T'+a.hour+':'+a.minute+':00Z');guess+=target-actual}
+ return guess;
+}
+function nativeReminderTimes(p,now=Date.now()){
+ if(!p.enabled||!p.native)return [];
+ const times=new Set();
+ const add=(day,clock,zone)=>{
+  if(!validISODate(day))return;
+  for(const offset of p.offsets){
+   if(offset!==1440&&offset!==60||offset===60&&!clock)continue;
+   const previous=new Date(Date.parse(day+'T12:00:00Z')-86400000).toISOString().slice(0,10);
+   const due=clock?nativeZonedMs(day,clock,zone)-offset*60000:nativeZonedMs(previous,'18:00',zone);
+   if(Number.isFinite(due)&&due>now+1000&&due<now+400*86400000)times.add(due);
+  }
+ };
+ for(const x of items){
+  if(x.status==='Terminé'||!validISODate(x.day)||isAtlasFav(x))continue;
+  const unpaid=validAmount(x.amount)&&Number(x.amount)>0&&['EUR','THB','USD'].includes(x.currency)&&paymentState(x)!=='Payé';
+  const primary=p.categories[x.section]&&['transports','hotels','activites','checklist','budget'].includes(x.section)&&(x.section!=='budget'||unpaid);
+  const reservation=p.categories.reservations&&['hotels','transports','activites'].includes(x.section)&&['À organiser','En attente'].includes(x.status);
+  const budget=p.categories.budget&&['hotels','transports','activites','budget'].includes(x.section)&&unpaid;
+  const zone=nativeEventZone(x);if(primary||reservation||budget)add(x.day,nativeEventHour(x),zone);
+  if(p.categories.hotels&&x.section==='hotels')add(hotelEnd(x),'',zone);
+ }
+ const result=[...times].sort((a,b)=>a-b);if(result.length>400)throw Error('Plus de 400 échéances distinctes : réduis les catégories.');
+ return result;
+}
+async function syncNativeReminders(){
+ if(!nativeBridge()||!nativeRowsReady||!authorized||!online()||$('app').hidden||reminderBusy||!reminderPrefs.enabled||!reminderPrefs.native)return;
+ const gen=++nativeSyncGeneration,lock=lockGeneration;
+ try{
+  const result=await nativeCall('schedule',{times:nativeReminderTimes(reminderPrefs)});
+  if(gen!==nativeSyncGeneration||lock!==lockGeneration||!authorized)return;
+  reminderPrefs.synced=result.allowed===true;saveReminderPrefs();
+ }catch{if(gen===nativeSyncGeneration&&lock===lockGeneration&&authorized){reminderPrefs.synced=false;saveReminderPrefs()}}
+}
+async function saveNativePreferences(){
+ const draft=JSON.parse(JSON.stringify(reminderDraft));if(draft.enabled&&(!Object.values(draft.categories).some(Boolean)||!draft.offsets.length)){reminderFeedback='Sélectionne au moins une catégorie et un délai.';renderReminderCenter();return false}
+ const want=draft.enabled&&draft.native,lock=lockGeneration;
+ reminderBusy=true;nativeSyncGeneration++;reminderFeedback='Configuration des rappels Android…';renderReminderCenter();
+ try{
+  if(want){
+   if(!nativeRowsReady)throw Error('Actualise le carnet avant de programmer les rappels.');
+   const permission=await nativeCall('permission');
+   if(lock!==lockGeneration||!authorized)throw Error('Connexion interrompue.');
+   if(!permission.allowed)throw Error('Notifications Android non autorisées.');
+   const r=await nativeCall('schedule',{times:nativeReminderTimes(draft)});
+   if(lock!==lockGeneration||!authorized)throw Error('Connexion interrompue.');
+   reminderFeedback=r.count+' rappels locaux enregistrés.'+(r.exact?' Alarmes précises autorisées.':' Les alarmes peuvent être retardées par Android. Autorise leur précision depuis le menu Android.');
+  }else{await nativeCall('clear');reminderFeedback='Rappels Android désactivés.'}
+  if(lock!==lockGeneration||!authorized)return false;
+  reminderPrefs={...draft,native:want,independent:false,synced:true};saveReminderPrefs();reminderDraft=JSON.parse(JSON.stringify(reminderPrefs));refreshReminderBadge();return true;
+ }catch(e){if(lock===lockGeneration&&authorized)reminderFeedback='Rappels non confirmés : '+(e.message||'erreur Android');return false}
+ finally{reminderBusy=false;if(lock===lockGeneration&&$('reminder-center')?.open)renderReminderCenter()}
+}
+async function testNativeNotification(delayed){
+ if(reminderBusy||!authorized||$('app').hidden)return;
+ const lock=lockGeneration;reminderBusy=true;reminderFeedback='Vérification Android…';renderReminderCenter();
+ try{const r=await nativeCall(delayed?'delayed':'test');if(lock===lockGeneration)reminderFeedback=delayed?'Test programmé dans environ 30 secondes. Ferme le carnet.':'Notification native envoyée. Vérifie le panneau Android.'}
+ catch(e){if(lock===lockGeneration)reminderFeedback=e.message||'Test non confirmé.'}
+ finally{reminderBusy=false;if(lock===lockGeneration&&$('reminder-center')?.open)renderReminderCenter()}
+}
+
 function pushReady(){return 'Notification'in window&&'serviceWorker'in navigator}
 function reminderCurrent(active,g,l){return online()&&authorized&&client===active&&g===networkGeneration&&l===lockGeneration&&!$('app').hidden}
 function pushDeadline(promise,label,ms=12000){
@@ -845,6 +942,7 @@ async function removePushRegistration(independent,current,active){
 }
 async function savePushPreferences(runTest=false){
  if(reminderBusy||!reminderDraft||!online()||!authorized)return false;
+ if(nativeBridge())return saveNativePreferences();
  const draft=JSON.parse(JSON.stringify(reminderDraft)),active=client,g=networkGeneration,l=lockGeneration;
  const current=()=>reminderCurrent(active,g,l),dialog=$('reminder-center');
  const selected=Object.keys(reminderCategories).filter(k=>draft.categories[k]);
@@ -898,6 +996,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message
  pushTestReceipt=d;if(!reminderBusy&&$('reminder-center')?.open){reminderFeedback=pushReceiptText(d);renderReminderCenter()}
 });
 async function testPush(){
+ if(nativeBridge())return testNativeNotification(true);
  if(reminderBusy||!online()||!authorized)return;
  if(!reminderPrefs.synced||JSON.stringify(reminderDraft)!==JSON.stringify(reminderPrefs)){
   if(!reminderDraft?.native||!reminderDraft?.enabled){reminderFeedback='Active les notifications du téléphone et sélectionne tes catégories, puis enregistre.';renderReminderCenter();return}
@@ -911,6 +1010,7 @@ async function testPush(){
  finally{reminderBusy=false;if(current()&&$('reminder-center')?.open)renderReminderCenter()}
 }
 async function localNotificationTest(){
+ if(nativeBridge())return testNativeNotification(false);
  if(reminderBusy||!online()||!authorized)return;
  let permissionPromise=null;
  if(pushReady()&&Notification.permission==='default'){try{permissionPromise=Notification.requestPermission()}catch{}}
@@ -940,12 +1040,12 @@ function renderReminderCenter(){
  options.append(node('strong','Quand me prévenir ?'));
  for(const [offset,label] of [[1440,'J-1 · 24 heures avant'],[60,'H-1 · 1 heure avant']])options.append(toggle(label,draft.offsets.includes(offset),v=>{draft.offsets=v?[...new Set([...draft.offsets,offset])]:draft.offsets.filter(x=>x!==offset)}));
  options.append(toggle('Notifications sur ce téléphone (même carnet fermé)',draft.native,v=>{draft.native=v;if(v)draft.enabled=true;reminderPanelOpen=true;renderReminderCenter()}));
- options.append(toggle('Mode compatibilité Samsung (service indépendant)',draft.independent,v=>{draft.independent=v;reminderPanelOpen=true;renderReminderCenter()}));
- options.append(node('small','Active ce mode puis teste l’affichage Android avant d’enregistrer. Si la notification apparaît, enregistre tes préférences pour basculer les rappels.'));
+ if(!nativeBridge())options.append(toggle('Mode compatibilité Samsung (service indépendant)',draft.independent,v=>{draft.independent=v;reminderPanelOpen=true;renderReminderCenter()}));
+ if(!nativeBridge())options.append(node('small','Active ce mode puis teste l’affichage Android avant d’enregistrer. Si la notification apparaît, enregistre tes préférences pour basculer les rappels.'));else options.append(node('small','Les rappels Android sont programmés localement lors de la synchronisation du carnet. Les changements effectués sur un autre téléphone nécessitent une nouvelle synchronisation. Les rappels fonctionnent carnet fermé, sous réserve des réglages Android.'));
  options.append(node('small','Pour les événements sans horaire, J-1 est envoyé la veille à 18 h. H-1 nécessite une heure précise. Les éléments sans date restent visibles dans le carnet, sans notification programmée. Les messages du téléphone n’affichent aucun détail privé.'));
  if(!online()||!authorized)options.append(node('small','Lecture seule : reconnecte-toi pour modifier les réglages sur le serveur.'));
  const save=button('Enregistrer mes préférences',savePushPreferences);save.disabled=!editable;options.append(save);
- const test=button('Envoyer une notification de test',testPush);test.className='secondary';test.disabled=!editable;options.append(test);const localTest=button('Tester uniquement l’affichage Android',localNotificationTest);localTest.className='secondary';localTest.disabled=!editable;options.append(localTest);
+ const test=button(nativeBridge()?'Tester carnet fermé (30 s)':'Envoyer une notification de test',testPush);test.className='secondary';test.disabled=!editable;options.append(test);const localTest=button(nativeBridge()?'Tester une notification native':'Tester uniquement l’affichage Android',localNotificationTest);localTest.className='secondary';localTest.disabled=!editable;options.append(localTest);
  const status=node('p',reminderFeedback||(reminderPrefs.enabled&&reminderPrefs.native?(reminderPrefs.synced?'Abonnement push confirmé.':'Choix enregistrés · abonnement push à confirmer.'):'Notifications du téléphone non activées.'));status.className='reminder-feedback';status.setAttribute('role','status');status.setAttribute('aria-live','polite');options.prepend(status);settings.append(options);d.append(settings);
  const rows=reminderRows();const list=node('div');list.className='reminder-list';list.append(node('h4','Échéances à venir'),node('small','Aujourd’hui, demain et éléments à préparer. Les notifications suivent les délais choisis.'));
  if(!reminderPrefs.enabled)list.append(node('p','Active les rappels et choisis les catégories qui t’intéressent.'));else if(!rows.length)list.append(node('p','Aucun élément correspondant à tes préférences pour le moment.'));
@@ -958,7 +1058,7 @@ function render(){refreshReminderBadge();document.body.dataset.network=online()?
 const tools=node('div');tools.className='search-tools';const search=node('input');search.type='search';search.placeholder='Rechercher…';search.setAttribute('aria-label','Rechercher');search.value=filters.query;const select=node('select');select.setAttribute('aria-label','Filtrer par statut');for(const status of ['','À organiser','En attente','Confirmé','Terminé']){const o=node('option',status||'Tous les statuts');o.value=status;select.append(o)}select.value=filters.status;tools.append(search,select);if(!hotelPage)out.append(tools);const list=node('div');if(section==='hotels')list.className=hotelPage?'hotel-page':'hotel-bubble-grid';else list.className='ui-item-list';out.append(list);const rows=items.filter(x=>x.section===section&&!isAtlasFav(x)&&(section!=='transports'||!isParking(x)));if(['hotels','transports','activites'].includes(section))rows.sort((a,b)=>(a.day||'9999-12-31').localeCompare(b.day||'9999-12-31')||(scheduleMeta(a).start||'99:99').localeCompare(scheduleMeta(b).start||'99:99')||a.title.localeCompare(b.title,'fr'));if(section==='transports'){list.before(transportOverview(rows));if(items.some(isParking)){const parkingLink=button('Stationnement → Autres dépenses',()=>{budgetCategory='budget';budgetOpenGroups.add('budget');navigate('budget')});parkingLink.className='secondary';list.before(parkingLink)}}if(section==='checklist'){const completed=x=>x.status==='Terminé';rows.sort((a,b)=>Number(completed(a))-Number(completed(b)));const n=rows.filter(completed).length;const progress=node('article');progress.className='check-overview';const overview=node('div');overview.className='check-overview-head';overview.append(uiIcon('check'),node('h3',n+' / '+rows.length+' préparatifs terminés'));progress.append(overview,uiProgress(n,rows.length));list.before(progress)}
 function draw(){list.replaceChildren();let last=null;const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const found=hotelPage?rows.filter(x=>x.id===selectedHotelId):rows.filter(x=>(!filters.status||x.status===filters.status)&&norm(x.title+' '+x.notes).includes(norm(filters.query)));if(!found.length)list.append(node('p','Aucun élément correspondant.'));if(section==='hotels'&&!hotelPage){found.forEach((x,i)=>list.append(hotelBubble(x,i)));return}const doneGroup=section==='checklist'?node('details'):null;let doneCount=0;if(doneGroup){doneGroup.className='checklist-completed';doneGroup.open=checklistDoneOpen||filters.status==='Terminé'||!!filters.query;doneGroup.addEventListener('toggle',()=>{if(doneGroup.isConnected&&!filters.query&&filters.status!=='Terminé')checklistDoneOpen=doneGroup.open});}for(const x of found){if(['planning','transports','activites'].includes(section)&&last!==x.day){const date=node('div');date.className='day-label';date.append(uiIcon('calendar'),node('span',dateLabel(x.day)));list.append(date);last=x.day}const a=node('article');a.dataset.tripItem=String(x.id);if(!hotelPage){a.className='ui-item-card';a.dataset.kind=x.section;const h=node('div');h.className='ui-item-title';h.append(uiIcon(sectionVisuals[section]?.[0]||'note'),node('h3',x.title));a.append(h)}const meta=node('div');meta.className='meta';const badge=node('span',x.status);badge.className='status '+(['Confirmé','Terminé'].includes(x.status)?'ready':x.status==='En attente'?'waiting':'');meta.append(badge);if(x.day&&section!=='planning'&&!hotelPage)meta.append(node('small',dateLabel(x.day)));if(x.amount!=null&&section==='budget'){const amount=node('span',money(x.amount,x.currency||'EUR'));amount.className='amount';meta.append(amount)}a.append(meta);if(section==='hotels')hotelPanel(a,x);else{if(section==='transports')a.append(transportTiming(x));uiNotes(a,x);if(section==='transports'){const jump=transportDayLink(x);if(jump)a.append(jump)}}const actions=node('div');actions.className='card-tools';const edit=button('Modifier',()=>{editing=x.id;editingRevision=x.updated_at??null;for(const k of ['title','day','status','amount','currency','notes'])$(k).value=x[k]??(k==='currency'?'EUR':'');$('editor').hidden=false;$('editor').scrollIntoView({behavior:'smooth'})});edit.className='edit-btn';actions.append(edit);if(section==='checklist'){const check=button(x.status==='Terminé'?'Rouvrir':'✓ Terminer',async()=>{const {data,error}=await client.from('trip_items').update({status:x.status==='Terminé'?'À organiser':'Terminé',updated_at:new Date().toISOString()}).eq('id',x.id).eq('updated_at',x.updated_at).select('id');if(error)fail(error);else if(!data?.length)msg('Élément modifié entre-temps. Actualisez.');else reload()});check.className='check-toggle';a.append(check)}const del=button('Supprimer',async()=>{if(!confirm('Supprimer cet élément pour les deux membres ?'))return;const {data,error}=await client.from('trip_items').delete().eq('id',x.id).eq('updated_at',x.updated_at).select('id');if(error)fail(error);else if(!data?.length)msg('Élément modifié entre-temps. Actualisez avant de supprimer.');else await reload()});del.className='delete-btn';actions.append(del);if(x.amount!=null&&section!=='budget'){const amount=node('small','Montant : '+money(x.amount,x.currency||'EUR'));amount.className='detail-amount';a.append(amount)}if(section==='transports'||section==='activites')reservationPanel(a,x);if(hotelPage)a.append(actions);else uiActionMenu(a,actions);if(doneGroup&&x.status==='Terminé'){doneGroup.append(a);doneCount++}else list.append(a)}if(doneGroup&&doneCount){const summary=node('summary');summary.append(node('span','✓ Tâches terminées'),node('strong',String(doneCount)));doneGroup.prepend(summary);list.append(doneGroup)}}search.oninput=()=>{filters.query=search.value;draw()};select.onchange=()=>{filters.status=select.value;draw()};draw();if(section==='budget'){const t=$('totals');t.replaceChildren();costSummary(t)}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(!online()||!client)return;const g=networkGeneration,active=client,submit=$('loginForm').querySelector('button');const credentials={email:$('email').value,password:$('password').value};$('password').value='';submit.disabled=true;try{const {error}=await active.auth.signInWithPassword(credentials);if(g!==networkGeneration||active!==client||!online())return;if(error)fail(error);else{msg('');await sessionCheck(credentials)}}catch(e){if(online()&&g===networkGeneration)fail(e)}finally{credentials.password='';if(g===networkGeneration&&online())submit.disabled=false}};
-$('logout').onclick=async()=>{const wasLocal=localSession;lock();if(!online()||wasLocal){client?.auth.stopAutoRefresh();client=null;msg('Carnet verrouillé.');updateLogin();return}if(client){const {error}=await client.auth.signOut({scope:'local'});if(error)fail(error);else msg('Déconnecté.')}updateLogin()};
+$('logout').onclick=async()=>{const wasLocal=localSession;if(nativeBridge()){nativeSyncGeneration++;try{await nativeCall('clear')}catch{msg('Suppression des rappels Android non confirmée.')}}lock();if(!online()||wasLocal){client?.auth.stopAutoRefresh();client=null;msg('Carnet verrouillé.');updateLogin();return}if(client){const {error}=await client.auth.signOut({scope:'local'});if(error)fail(error);else msg('Déconnecté.')}updateLogin()};
 $('cancel').onclick=()=>{const context=budgetEditReturn;reset();render();restoreBudgetEdit(context)};
 $('itemForm').onsubmit=async e=>{
  e.preventDefault();if(!online()||!authorized)return msg('Connexion privée nécessaire pour enregistrer.');if(savePending)return;
