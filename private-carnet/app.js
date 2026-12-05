@@ -57,7 +57,7 @@ function renderExplorerIdeas(out){
 }
 function renderExplorerHub(out){
  const active=out.querySelector('#evasion-openlayers-map');
- if(active&&explorerView==='map'&&online()&&authorized&&out.dataset.explorerView==='map'&&out.dataset.explorerScope===explorerScope){
+ if(active&&active.dataset.mapEpoch===String(explorerMapEpoch)&&explorerView==='map'&&online()&&authorized&&out.dataset.explorerView==='map'&&out.dataset.explorerScope===explorerScope){
   const old=out.querySelector('.v162-ideas');if(old){const fresh=node('div');renderExplorerIdeas(fresh);old.replaceWith(fresh.firstChild)}return
  }
  const oldScroll=out.querySelector('.v162-scope-rail')?.scrollLeft||0;
@@ -76,7 +76,7 @@ function renderExplorerHub(out){
  const card=node('div');card.className='v16-map-shell v162-map-shell ev163-shell';
  const bar=node('div');bar.className='v16-map-head';const label=node('span');label.append(node('strong',explorerScope?explorerScopes[explorerScope]:'Toute la Thaïlande'),node('small','Pincez, déplacez et touchez les repères'));bar.append(label);
  const expand=button('⛶',()=>{card.classList.toggle('v16-map-expanded');const expanded=card.classList.contains('v16-map-expanded');expand.textContent=expanded?'×':'⛶';expand.setAttribute('aria-pressed',String(expanded));expand.setAttribute('aria-label',expanded?'Réduire la carte':'Agrandir la carte');requestAnimationFrame(()=>explorerMap?.resize())});expand.className='secondary';expand.setAttribute('aria-label','Agrandir la carte');bar.append(expand);card.append(bar);
- const target=node('div');target.id='evasion-openlayers-map';target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
+ const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);renderExplorerIdeas(out);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
  Promise.all([getAtlas(),import('./explorer-map.js?v=16.3')]).then(async([places,engine])=>{

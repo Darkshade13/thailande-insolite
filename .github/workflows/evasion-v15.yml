@@ -15,3 +15,6 @@ jobs:
           node --check private-carnet/sw.js
           node android/tests/native-reminders.cjs
           node android/tests/evasion-v15.cjs
+          node --input-type=module --check < private-carnet/explorer-map.js
+          node android/tests/evasion-v163-map.cjs
+          (cd private-carnet/vendor/openlayers && sha256sum -c SHA256SUMS)
