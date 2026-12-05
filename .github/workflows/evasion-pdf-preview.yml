@@ -1,0 +1,41 @@
+name: Évasion local PDF reader
+on:
+  push:
+    branches: [evasion-document-preview]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned Mozilla PDF.js distribution
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pdfjs" private-carnet/vendor/pdfjs
+          cd "$RUNNER_TEMP/pdfjs"
+          npm pack pdfjs-dist@6.5.438 --ignore-scripts --registry=https://registry.npmjs.org
+          tar -xzf pdfjs-dist-6.5.438.tgz
+          node -e "if(require('./package/package.json').version!=='6.5.438')process.exit(1)"
+          cd "$GITHUB_WORKSPACE"
+          cp "$RUNNER_TEMP/pdfjs/package/legacy/build/pdf.mjs" "$RUNNER_TEMP/pdfjs/package/legacy/build/pdf.worker.mjs" private-carnet/vendor/pdfjs/
+          cp "$RUNNER_TEMP/pdfjs/package/LICENSE" private-carnet/vendor/pdfjs/
+          cp -r "$RUNNER_TEMP/pdfjs/package/cmaps" "$RUNNER_TEMP/pdfjs/package/standard_fonts" private-carnet/vendor/pdfjs/
+          (cd private-carnet/vendor/pdfjs && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - name: Verify application and preview
+        run: |
+          set -euo pipefail
+          node --check private-carnet/app.js
+          node --check private-carnet/document-preview.mjs
+          node android/tests/evasion-v15.cjs
+          npm install --prefix "$RUNNER_TEMP/ev163-browser" --ignore-scripts --no-save playwright-core@1.55.0
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node android/tests/evasion-v185-preview.cjs
+      - name: Commit only public reader assets after tests
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add private-carnet/vendor/pdfjs
+          git commit -m "Vendor verified Mozilla PDF.js 6.5.438 public reader"
+          git push origin HEAD:refs/heads/evasion-document-preview
