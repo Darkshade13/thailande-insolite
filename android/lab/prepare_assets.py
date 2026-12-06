@@ -7,12 +7,11 @@ assets=root/'android/app/src/main/assets/lab'
 assets.mkdir(parents=True,exist_ok=True)
 original=Image.open(root/'private-carnet/evasion-icon-512.png').convert('RGBA')
 assert original.size==(512,512)
-# Letter body centre measured on original artwork, not whole square.
+# Keep the original approved icon, bring its gold frame closer to the launcher mask.
+# The Samsung mask is approximately 72 dp visible (288 px in this 432 px layer).
+# Preserve the lettering's optical centre; only adapt the original canvas.
 cx,cy=256,225
-# Fit all nontransparent art safely inside the adaptive mask's inner circle.
-radius=max(math.hypot(x-cx,y-cy) for y in range(512) for x in range(512) if original.getpixel((x,y))[3]>32)
-scale=min(240/512,140/radius)
-size=round(512*scale)
+size=244
 canvas=Image.new('RGBA',(432,432),(0,0,0,0))
 canvas.alpha_composite(original.resize((size,size),Image.Resampling.LANCZOS),(round(216-cx*size/512),round(216-cy*size/512)))
 (res/'drawable').mkdir(exist_ok=True)
