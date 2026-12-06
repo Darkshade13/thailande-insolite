@@ -1,0 +1,2 @@
+# Lab V20.6 — entrée séparée
+L'ouverture affiche la page de connexion. Le carnet de démonstration est masqué par défaut ; accès volontaire, données conservées localement. Un compte Development autorisé ouvre un espace serveur distinct en lecture seule. Déconnexion et expiration reviennent à l'entrée ; les données serveur affichées sont effacées de la vue. Pas de persistance de session, biométrie ou synchronisation à ce stade. L'icône V1 et sa signature permanente sont inchangées.
