@@ -75,5 +75,10 @@ function filterReservations(t,events,destinations,filters={}){
   return tokens.every(token=>hay.includes(token));
  }).sort((a,b)=>(a.day||"9999-12-31").localeCompare(b.day||"9999-12-31")||(a.local_time||"99:99").localeCompare(b.local_time||"99:99")||a.title.localeCompare(b.title,"fr")||String(a.id).localeCompare(String(b.id)));
 }
-const api={filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+function expenseCandidates(expenses,event,query=""){
+ const terms=searchText(query).split(/\s+/).filter(Boolean);
+ const same=x=>x.destination_id===event.destination_id&&x.category===event.kind;
+ return expenses.filter(x=>x.event_id===null&&x.source_id===null&&(same(x)||x.generation_key===null)&&terms.every(q=>searchText([x.title,x.amount,x.currency,x.destination_name,x.category_name].join(" ")).includes(q))).sort((a,b)=>Number(same(b))-Number(same(a))||Number(b.amount!==null)-Number(a.amount!==null)||a.title.localeCompare(b.title,"fr"));
+}
+const api={expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
