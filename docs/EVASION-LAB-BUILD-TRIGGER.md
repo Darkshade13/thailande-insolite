@@ -1,0 +1,1 @@
+Manual workflow_dispatch remains available through GitHub. Since the connector cannot dispatch or create a separate branch, an explicit commit modifying only android/lab/BUILD_REQUEST.txt triggers the signed APK workflow on evasion-lab-v20. Ordinary development commits do not modify this file and do not compile. V20.33 requested by user after visual polish.

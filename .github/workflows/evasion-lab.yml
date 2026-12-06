@@ -2,7 +2,9 @@ name: Évasion Lab APK
 on:
   workflow_dispatch:
   push:
-    branches: [evasion-lab-build-v20]
+    branches: [evasion-lab-v20]
+    paths:
+      - 'android/lab/BUILD_REQUEST.txt'
 permissions:
   contents: read
 jobs:
