@@ -8,7 +8,7 @@ function createClient(request,base,key,now=()=>Date.now()){
   const headers={apikey:key,Accept:"application/json"};
   if(body!==undefined)headers["Content-Type"]="application/json";
   if(access)headers.Authorization="Bearer "+access;
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path==="/functions/v1/evasion-documents-v21"?70000:["/functions/v1/evasion-seasonal-context","/functions/v1/evasion-destination-brief"].includes(path)?35000:15000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path==="/functions/v1/evasion-documents-v21"?70000:path==="/functions/v1/evasion-destination-brief"?60000:path==="/functions/v1/evasion-seasonal-context"?35000:15000);
   try{
    const r=await request(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
    if(!r.ok){const e=Error(r.status===429?"Trop de tentatives. Réessaie plus tard.":r.status===400||r.status===401?"Connexion refusée ou session expirée.":r.status===403?"Accès refusé.":"Service indisponible.");e.status=r.status;throw e}

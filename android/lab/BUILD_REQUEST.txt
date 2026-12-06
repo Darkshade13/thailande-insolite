@@ -1,2 +1,2 @@
-V20.89
-Audit des derniers correctifs : favoris de départ, budget, saison, sélection et données géographiques. Signature permanente et contrôle du ZIP conservés.
+V20.90
+Photo retries, verified image source fallback, cache and timeouts. Preserve signing and archive verification.

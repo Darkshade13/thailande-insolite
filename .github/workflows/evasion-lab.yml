@@ -75,12 +75,12 @@ jobs:
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
-          cp "$APK" dist/Evasion-Lab-V20.89.apk
-          sha256sum dist/Evasion-Lab-V20.89.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V20.90.apk
+          sha256sum dist/Evasion-Lab-V20.90.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V20.89
+          name: Evasion-Lab-V20.90
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -96,7 +96,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V20.89.apk | cmp - dist/Evasion-Lab-V20.89.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V20.90.apk | cmp - dist/Evasion-Lab-V20.90.apk; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
