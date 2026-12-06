@@ -21,7 +21,7 @@
   ++version;screen("online");onlinePanel.replaceChildren();onlinePanel.append(make("h1","Mes voyages en ligne"));status(onlinePanel,message||"Connecté à Development · voyages de test.");
   const list=make("div"),refresh=button("Actualiser",load),create=button("+ Créer un voyage",()=>showCreate()),out=button("Se déconnecter",()=>logout());create.className="primary";onlinePanel.append(create,list,refresh,out);
   let loading=false;
-  async function load(){if(loading)return;loading=true;refresh.disabled=true;const turn=version;list.textContent="Chargement…";try{const rows=await auth.trips();if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucun voyage en ligne."));for(const row of rows){const item=make("section");item.className="panel";item.append(make("h3",String(row.title)),make("p",String(row.destination)+" · "+periodText(row)),button("Voir le budget",()=>showBudget(row)),button("+ Destination",()=>showAddDestination(row)));list.append(item)}}catch(e){if(turn===version)list.textContent=e.message||"Connexion indisponible."}finally{loading=false;refresh.disabled=false}}
+  async function load(){if(loading)return;loading=true;refresh.disabled=true;const turn=version;list.textContent="Chargement…";try{const rows=await auth.trips();if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucun voyage en ligne."));for(const row of rows){const item=make("section");item.className="panel";item.append(make("h3",String(row.title)),make("p",String(row.destination)+" · "+periodText(row)),button("Voir le budget",()=>showBudget(row)),button("Planning",()=>showPlanning(row)),button("+ Destination",()=>showAddDestination(row)),button("+ Réservation",()=>showReservation(row)));list.append(item)}}catch(e){if(turn===version)list.textContent=e.message||"Connexion indisponible."}finally{loading=false;refresh.disabled=false}}
   stopTimer();expiryTimer=setInterval(()=>{if(!auth.connected()&&!busy)logout("Session expirée. Reconnecte-toi.")},1000);load();
  }
  function showCreate(){
@@ -62,6 +62,34 @@
  function showEdit(row,e){
   const f=writeForm(e.title,()=>showBudget(row)),a=input(f.fields,"Montant total (vide = à renseigner)","number",e.amount===null?"":String(e.amount),{min:"0",step:"0.01"}),c=input(f.fields,"Devise","text",e.currency||row.currency,{maxLength:3}),p=input(f.fields,"Déjà payé","number",e.paid_amount===null?"":String(e.paid_amount),{min:"0",step:"0.01"});
   f.run(async()=>{const v={};M.setExpense(v,a.value,c.value.trim().toUpperCase(),p.value);await auth.editExpense({p_trip:row.id,p_id:e.id,p_old_amount:e.amount,p_old_currency:e.currency,p_old_paid:e.paid_amount,p_amount:v.amount,p_currency:v.currency,p_paid:v.paid});showBudget(row,"Dépense enregistrée.")});
+ }
+
+ const reservationKinds={hotel:"Hébergement",transport:"Transport",activity:"Activité",other:"Autre"};
+ function selectField(parent,label,options){const l=make("label",label),s=make("select");for(const [v,t] of options){const o=make("option",t);o.value=v;s.append(o)}l.append(s);parent.append(l);return s}
+ async function showReservation(row){
+  const turn=++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1","Ajouter une réservation"),button("Retour au planning",()=>showPlanning(row)));const msg=status(onlinePanel,"Chargement…");
+  try{
+   const [dest,expenses]=await Promise.all([auth.destinations(row.id),auth.tripBudget(row.id)]);if(turn!==version||!auth.connected())return;if(!dest.length){msg.textContent="Ajoute une destination avant de créer une réservation.";return}
+   const f=writeForm("Ajouter une réservation",()=>showPlanning(row)),title=input(f.fields,"Nom","text","",{required:true,maxLength:160}),d=selectField(f.fields,"Destination",dest.map(x=>[x.id,x.name])),kind=selectField(f.fields,"Type",Object.entries(reservationKinds)),day=input(f.fields,"Date de début (facultative)","date",""),end=input(f.fields,"Date de fin (facultative)","date",""),time=input(f.fields,"Heure locale (facultative)","time",""),confirmed=selectField(f.fields,"Statut",[["no","À confirmer"],["yes","Confirmée"]]),url=input(f.fields,"Lien public HTTPS (facultatif)","url","",{maxLength:2048}),notes=input(f.fields,"Notes (facultatives)","text","",{maxLength:2000}),expense=selectField(f.fields,"Dépense associée",[]);
+   function choices(){expense.replaceChildren();const candidates=expenses.filter(e=>e.destination_id===d.value&&e.category===kind.value&&e.event_id===null&&e.source_id===null);const placeholder=make("option","Choisir une dépense ou en créer une");placeholder.value="";expense.append(placeholder);for(const e of candidates){const o=make("option",e.title+" · "+(e.amount===null?"à renseigner":e.amount+" "+e.currency));o.value=e.id;expense.append(o)}const fresh=make("option","Nouvelle dépense distincte");fresh.value="new";expense.append(fresh);const empty=candidates.find(e=>e.amount===null&&e.paid_amount===null&&!e.manual_override);expense.value=empty?empty.id:candidates.length?"":"new"}
+   d.onchange=kind.onchange=choices;choices();
+   f.fields.append(make("p","Les prix et acomptes déjà saisis sont conservés si tu relies la réservation à une dépense existante. Le lien est enregistré, sans extraction automatique pour l'instant."));
+   const id=crypto.randomUUID();let pending=null;
+   f.run(async()=>{if(!title.value.trim())throw Error("Renseigne le nom.");if((end.value&&(!day.value||end.value<day.value))||(time.value&&!day.value))throw Error("Vérifie les dates et l'heure.");if(!expense.value)throw Error("Choisis comment rattacher la réservation au budget.");let link=url.value.trim();if(link){let parsed;try{parsed=new URL(link)}catch{throw Error("Lien HTTPS invalide.")}if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw Error("Utilise un lien HTTPS public, sans identifiants.")}
+    const v={p_id:id,p_trip:row.id,p_destination:d.value,p_kind:kind.value,p_title:title.value.trim(),p_day:day.value||null,p_end_day:end.value||null,p_time:time.value||null,p_confirmed:confirmed.value==="yes",p_url:link||null,p_notes:notes.value,p_expense:expense.value==="new"?null:expense.value};if(pending&&JSON.stringify(pending)!==JSON.stringify(v))throw Error("Une tentative a déjà été envoyée. Vérifie le planning avant de modifier les données.");pending=v;await auth.addReservation(v);showPlanning(row,day.value||null,"Réservation enregistrée et budget lié.")});
+  }catch(e){if(turn===version)msg.textContent=e.message||"Chargement impossible."}
+ }
+ async function showPlanning(row,chosen,message){
+  const turn=++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1","Planning · "+String(row.title)),button("Retour aux voyages",()=>showOnline()),button("+ Réservation",()=>showReservation(row)),button("Budget",()=>showBudget(row)));if(message)status(onlinePanel,message);
+  const localToday=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+  const day=input(onlinePanel,"Journée","date",chosen||row.start_date||row.window_start||localToday()),list=make("div");onlinePanel.append(list);list.textContent="Chargement…";
+  try{const [data,dests]=await Promise.all([auth.reservationData(row.id),auth.destinations(row.id)]);if(turn!==version||!auth.connected())return;
+   function draw(){list.replaceChildren();const selected=day.value;if(!selected){list.append(make("p","Choisis une date."));return}const scheduled=data.events.filter(e=>e.day&&e.day<=selected&&(e.end_day||e.day)>=selected);const unknown=data.events.filter(e=>!e.day);
+    function group(name,rows){const g=make("section");g.className="panel";g.append(make("h3",name));if(!rows.length)g.append(make("p","Aucun événement."));for(const e of rows){const detail=make("details"),sum=make("summary",String(e.title));detail.append(sum,make("p",(reservationKinds[e.kind]||e.kind)+" · "+(dests.find(d=>d.id===e.destination_id)?.name||"")+" · "+(e.confidence==="confirmed"?"Confirmée":"À confirmer")),make("p",e.day?(e.day+(e.end_day&&e.end_day!==e.day?" → "+e.end_day:"")+(e.local_time?" · "+e.local_time.slice(0,5)+" (heure locale)":" · heure à confirmer")):"Date à confirmer"));if(e.notes)detail.append(make("p",e.notes));const src=data.sources.find(s=>s.id===e.source_id);if(src?.url)detail.append(make("p","Lien enregistré : "+src.url));g.append(detail)}list.append(g)}
+    group("Programme du jour",scheduled);group("À planifier",unknown)
+   }
+   day.onchange=draw;draw();
+  }catch(e){if(turn===version)list.textContent=e.message||"Planning indisponible."}
  }
  demo.onclick=()=>{if(busy||auth.connected())return;screen("local")};
  document.getElementById("leaveDemo").onclick=()=>login();
