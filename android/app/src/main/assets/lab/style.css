@@ -94,3 +94,33 @@ button.primary{min-height:48px}
 .expense,.amount{font-variant-numeric:tabular-nums}
 @media(max-width:350px){main{padding:12px}.journey-card{gap:8px}.journey-cover{flex-basis:56px}.journey-card-copy strong{font-size:20px}.wizard-stage{padding:12px}.journey-menu button{padding:10px}.editorial-heading h1{font-size:28px}.lab{font-size:8px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* V20.33 — compact tactile choice surfaces and itinerary presentation. */
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;border:0!important}
+.field-pair,.money-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.money-fields{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.choice-field{margin:18px 0 12px;border:0;padding:0}
+.choice-field legend,.interest-field legend{font-weight:650;font-size:14px;color:var(--ink);padding:0 0 8px}
+.choice-chips{display:flex;flex-wrap:wrap;gap:8px}
+#onlinePanel .choice-chips button{margin:0;flex:1 1 98px;font-size:13px;border-radius:12px;padding:10px 8px}
+.choice-chips button.selected{box-shadow:inset 0 0 0 1px #D4AF7070}
+.interest-field{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;padding:0;margin:20px 0 12px}
+.interest-field legend{width:100%}
+label.interest-chip:has(>input[type=checkbox]){background:var(--field);border:1px solid var(--line);border-radius:12px;min-height:48px;margin:0;padding:8px;font-size:12px}
+label.interest-chip:has(>input:checked){background:var(--range);border-color:var(--gold);font-weight:650}
+.interest-chip input[type=checkbox]{width:17px;height:17px;margin-right:2px}
+#onlinePanel .wizard-next{display:block;width:100%;margin:16px 0 0}
+#onlinePanel .location-suggestions{display:flex;gap:5px;flex-wrap:wrap}
+#onlinePanel .location-suggestions button{font-size:12px;margin:5px 0 0;padding:8px 10px}
+#onlinePanel .destination-choice{width:100%;margin:10px 0 0}
+#onlinePanel .budget-advice{border-left:3px solid var(--gold);box-shadow:none;background:var(--field)}
+.route-options{display:flex;gap:8px;flex-wrap:wrap}
+#onlinePanel .route-options button{flex:1;min-width:110px;margin:0}
+.route-stages>.panel{border-left:3px solid var(--gold)}
+.route-timeline{display:grid;gap:0;margin:12px 0}
+.route-node{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:8px;padding:10px 0 14px}
+.route-node:not(:last-child):before{content:"";position:absolute;left:14px;top:36px;bottom:-10px;border-left:1px solid var(--gold);opacity:.6}
+.route-number{display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--gold);border-radius:50%;font-weight:650;color:var(--gold);background:var(--inner)}
+.route-node p{font-size:12px;color:var(--muted);margin:3px 0 0}
+.night-count{font-size:12px;color:var(--gold);font-weight:650;white-space:nowrap;border-radius:9px;padding:5px 6px;background:var(--field)}
+@media(max-width:350px){.money-fields{grid-template-columns:minmax(0,1fr)}.interest-field{gap:5px}.route-node{gap:5px;grid-template-columns:28px minmax(0,1fr) auto}.night-count{font-size:11px}}
