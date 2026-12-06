@@ -38,3 +38,5 @@ Version de référence : 19.14, 6 décembre 2026. Ce document fixe les exigences
 
 ## Clarification de la direction artistique (6 décembre 2026)
 Le marron prune et les tons chauds de l'écran de connexion servent de référence à toute l'interface. Le bleu doit rester minoritaire : accents, repères, carte et deux blocs de devises du convertisseur. Ne pas convertir les surfaces principales, fonds de navigation ou grandes cartes en bleu. Conserver les couleurs naturelles des destinations. Préserver la connexion existante. Les nouveaux voyages héritent de cette hiérarchie. Vérifier les grandes surfaces en mode sombre et clair.
+
+Exception explicite à la règle des accents bleus : l'interrupteur Internet est doré lorsqu'il est actif, comme dans la version de référence, et neutre lorsqu'il est désactivé (prune grisé en mode sombre). Cette règle s'applique à la connexion et à l'accueil de tous les voyages.
