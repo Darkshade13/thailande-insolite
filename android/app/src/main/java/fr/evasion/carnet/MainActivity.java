@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
   }); root.requestApplyInsets();
   applyTheme((getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
   WebView.setWebContentsDebuggingEnabled(false);
-  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_DEFAULT);s.setUserAgentString(s.getUserAgentString()+" EvasionLab/20.57 (+https://github.com/Darkshade13/thailande-insolite)");
   WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
   web.setWebViewClient(new WebViewClient(){
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r){Uri u=r.getUrl();
@@ -45,11 +45,12 @@ public class MainActivity extends Activity {
       if(!r.isForMainFrame()&&"https".equals(u.getScheme())&&u.getPort()==-1&&u.getUserInfo()==null&&"GET".equals(r.getMethod())){
         if("api.open-meteo.com".equals(u.getHost())&&"/v1/forecast".equals(u.getEncodedPath())&&u.getFragment()==null&&u.getQueryParameterNames().equals(new java.util.HashSet<>(java.util.Arrays.asList("latitude","longitude","timezone","forecast_days","daily")))&&"16".equals(u.getQueryParameter("forecast_days"))&&"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code".equals(u.getQueryParameter("daily")))return null;
         if(isApprovedPhoto(u))return null;
+        if("tile.openstreetmap.org".equals(u.getHost())&&u.getQuery()==null&&u.getFragment()==null&&u.getEncodedPath().matches("/[0-9]{1,2}/[0-9]{1,6}/[0-9]{1,6}\\.png"))return null;
       }
       return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));}
     @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();
       if(HOME.equals(u.toString()))return false;
-      if(r.isForMainFrame()&&r.hasGesture()&&"GET".equals(r.getMethod())&&HOME.equals(v.getUrl())&&(isExcursionSearch(u)||isCommercialSearch(u))){
+      if(r.isForMainFrame()&&r.hasGesture()&&"GET".equals(r.getMethod())&&HOME.equals(v.getUrl())&&(isExcursionSearch(u)||isCommercialSearch(u)||isMapSource(u))){
         try{android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_VIEW,u);intent.addCategory(android.content.Intent.CATEGORY_BROWSABLE);startActivity(intent);}catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(MainActivity.this,"Aucun navigateur disponible.",android.widget.Toast.LENGTH_SHORT).show();}
       }
       return true;
@@ -60,6 +61,7 @@ public class MainActivity extends Activity {
   web.loadUrl(HOME);
  }
  private static boolean isApprovedPhoto(Uri u){return "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg/960px-Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(u.toString())||"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg/960px-%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(u.toString())||"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Wat_Lok_Moli.jpg/960px-Wat_Lok_Moli.jpg".equals(u.toString())||"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Mu_Ko_Lanta_National_Park.jpg/960px-Mu_Ko_Lanta_National_Park.jpg".equals(u.toString())||"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Wat_Yan_Nawa.jpg/960px-Wat_Yan_Nawa.jpg".equals(u.toString());}
+ private static boolean isMapSource(Uri u){if(!"https".equals(u.getScheme())||u.getPort()!=-1||u.getUserInfo()!=null||u.getFragment()!=null)return false;if("www.openstreetmap.org".equals(u.getHost())&&u.getQuery()==null)return "/copyright".equals(u.getEncodedPath())||u.getEncodedPath().matches("/(node|way|relation)/[0-9]+");return ("fr.wikipedia.org".equals(u.getHost())||"en.wikipedia.org".equals(u.getHost()))&&"/".equals(u.getEncodedPath())&&u.getQueryParameterNames().size()==1&&u.getQueryParameters("curid").size()==1&&u.getQueryParameter("curid").matches("[0-9]+");}
  private static boolean isCommercialSearch(Uri u){
   if(!"https".equals(u.getScheme())||u.getPort()!=-1||u.getUserInfo()!=null||u.getFragment()!=null||u.toString().length()>2000)return false;
   if("www.google.com".equals(u.getHost())&&"/search".equals(u.getEncodedPath()))return u.getQueryParameterNames().size()==1&&u.getQueryParameters("q").size()==1&&u.getQueryParameter("q").length()<=400;
