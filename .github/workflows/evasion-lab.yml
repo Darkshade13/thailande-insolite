@@ -30,14 +30,29 @@ jobs:
           python android/lab/prepare_assets.py
           if grep -R -E 'mexqzljaoinkgfmbjodf|darkshade13.github.io' android/app/src/main/assets/lab android/app/src/main/java/fr/evasion/carnet/MainActivity.java; then exit 1; fi
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Compile independent Lab APK
-        run: gradle -p android :app:assemblePreview :app:lintPreview --no-daemon
+      - name: Compile Lab with persistent signing identity
+        env:
+          LAB_SIGNING_BUNDLE: ${{ secrets.EVASION_LAB_SIGNING }}
+        run: |
+          set -euo pipefail
+          if [ -z "$LAB_SIGNING_BUNDLE" ]; then
+            echo "::error::Set the repository Actions secret EVASION_LAB_SIGNING before building."
+            exit 1
+          fi
+          export EVASION_LAB_KEYSTORE="$RUNNER_TEMP/evasion-lab.p12"
+          export EVASION_LAB_KEY_PASSWORD="${LAB_SIGNING_BUNDLE%%:*}"
+          trap 'rm -f "$EVASION_LAB_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "${LAB_SIGNING_BUNDLE#*:}" | base64 --decode > "$EVASION_LAB_KEYSTORE"
+          unset LAB_SIGNING_BUNDLE
+          gradle -p android :app:assemblePreview :app:lintPreview --no-daemon
       - name: Verify signature, package and isolation
         run: |
           set -euo pipefail
           APK="$(find android/app/build/outputs/apk/preview -name '*.apk' -print -quit)"
           test -n "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
+          grep -qi 'certificate SHA-256 digest: 23234e9142e220b15310f12a3b88b94e2b77973d080831365cb567ddb356e06f' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
           grep -q "package: name='com.evasion.lab'" /tmp/lab-badging.txt
           if grep -E "application-debuggable|android.permission.INTERNET" /tmp/lab-badging.txt; then exit 1; fi

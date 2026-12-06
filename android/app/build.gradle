@@ -9,8 +9,20 @@ android {
    versionCode 20002
    versionName '20.1-lab'
  }
+ signingConfigs {
+   lab {
+     def location = System.getenv('EVASION_LAB_KEYSTORE')
+     if (location != null) {
+       storeFile file(location)
+       storePassword System.getenv('EVASION_LAB_KEY_PASSWORD')
+       keyAlias 'evasion-lab'
+       keyPassword System.getenv('EVASION_LAB_KEY_PASSWORD')
+       storeType 'PKCS12'
+     }
+   }
+ }
  buildTypes {
-   preview { initWith release; signingConfig signingConfigs.debug; minifyEnabled false; debuggable false }
+   preview { initWith release; signingConfig signingConfigs.lab; minifyEnabled false; debuggable false }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
