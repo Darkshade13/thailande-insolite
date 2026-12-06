@@ -22,7 +22,7 @@ Deno.serve(async req=>{
  if(!uuid(p.id))return reply({error:"Identifiant invalide"},400);
  const itemFilter=filter+"&id=eq."+p.id,obj=p.trip+"/"+p.id;
  async function find(){const r=await call(table+itemFilter+"&select="+fields);return r.ok?(await r.json())[0]:null}
- async function cleanup(){const removed=await call("/storage/v1/object/"+bucket,"DELETE",{prefixes:[obj]});if(!removed.ok)return false;const row=await call(table+itemFilter,"DELETE",undefined,{"Prefer":"return=representation"});return row.ok}
+ async function cleanup(){const removed=await call("/storage/v1/object/"+bucket,"DELETE",{prefixes:[obj]});if(!removed.ok)return false;const row=await call(table+itemFilter,"DELETE",undefined,{"Prefer":"return=representation"});return row.ok&&Array.isArray(await row.clone().json().catch(()=>null))&&(await row.json()).some((x:any)=>x.id===p.id)}
  if(p.action==="upload"){
   const name=typeof p.name==="string"?p.name.trim():"",mime=p.mime,category=p.category;
   if(!name||name.length>200||/[\u0000-\u001f\/\\]/.test(name)||!mimes.includes(mime)||!categories.includes(category)||typeof p.data!=="string"||p.data.length>6666672||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.data))return reply({error:"Fichier invalide"},400);

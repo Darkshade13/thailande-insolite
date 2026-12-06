@@ -65,3 +65,5 @@ body>header{grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:84px;pad
 
 /* V20.86 — private document cabinet, not an offline-vault password prompt. */
 .document-upload{display:grid;gap:8px}.document-upload>button{margin:0!important;width:100%}.document-upload input[type=file]{font-size:12px;max-width:100%;border:1px solid var(--line);border-radius:12px;padding:8px}.document-group details{border-top:1px solid var(--line);padding:8px 0}.document-group summary{overflow-wrap:anywhere;font-weight:650}.document-group button{font-size:12px}.document-page{width:100%;height:auto;object-fit:contain;background:#fff;border-radius:10px;display:block;margin:8px auto}.document-page-controls{display:flex;justify-content:center;align-items:center;gap:10px}.document-page-controls button{min-width:44px}
+
+.biometric-login{width:100%;border:1px solid var(--gold);background:var(--inner)}.account-security{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.account-security button{width:100%}.vault-panel>p{font-size:13px}
