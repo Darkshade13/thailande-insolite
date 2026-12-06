@@ -130,3 +130,5 @@ const now=Date.parse("2027-01-15T00:00:00Z");assert.equal(M.reminderInstant("202
 {
 const p=M.destinationPhoto("Thaïlande"),c=M.photoCandidates(p);assert.equal(c[0],"photos/thailande.jpg");assert(c.length>=3);assert(c.slice(1).every(u=>/^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(u)));assert.equal(M.photoCandidates(null).length,0);assert.equal(M.photoCandidates({local:"../secret.jpg",alternatives:[]}).length,0);assert.equal(M.destinationPhoto("lieu inconnu"),null);console.log("PASS: public photo local-first and exact source alternatives");
 }
+
+{assert.equal(M.hotelPhotoReference("Anda Lanta Resort").name,"Anda Lanta Resort");assert.equal(M.hotelPhotoReference("Hyatt Regency Paris"),null);assert.equal(M.hotelPhotoReference("Un hôtel inconnu"),null);assert.equal(M.compactHotelDates("2027-01-23","2027-01-25"),"23–25 janv.");assert.equal(M.dayRail("2027-01-16","2027-02-01","2027-01-19").filter(d=>d.active).length,1);console.log("PASS: known hotel identity only, compact dates and daily rail");}

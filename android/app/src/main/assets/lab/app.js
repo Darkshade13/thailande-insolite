@@ -75,6 +75,7 @@ function reservationDateControls(parent,trip,start,end,time,initial,editing){
  toggle.onchange=()=>{ack.checked=false;draw()};draw();
  return ()=>{if(M.reservationDateStatus(trip,start.value,end.value)==="outside"&&(!toggle.checked||!ack.checked))throw Error("Confirme la réservation hors de la période du voyage.");};
 }
-try{const th=localStorage.getItem(key+"-theme");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch{}
-function syncTheme(){const r=document.documentElement;const th=r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");const button=document.getElementById("theme");button.textContent=r.dataset.theme==="light"?"☀":r.dataset.theme==="dark"?"☾":"◐";button.setAttribute("aria-label","Thème : "+(r.dataset.theme||"automatique"));if(globalThis.LabTheme?.postMessage)globalThis.LabTheme.postMessage(th)}
-document.getElementById("theme").onclick=()=>{const r=document.documentElement;const next=({auto:"light",light:"dark",dark:"auto"})[r.dataset.theme||"auto"];if(next==="auto"){delete r.dataset.theme;localStorage.removeItem(key+"-theme")}else{r.dataset.theme=next;localStorage.setItem(key+"-theme",next)}syncTheme()};matchMedia("(prefers-color-scheme:dark)").addEventListener("change",syncTheme);syncTheme();
+function syncTheme(){const r=document.documentElement;const th=r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");if(globalThis.LabTheme?.postMessage)globalThis.LabTheme.postMessage(th)}
+function setAppearance(value){if(!["auto","light","dark"].includes(value))return;const r=document.documentElement;try{if(value==="auto")localStorage.removeItem(key+"-theme-v2");else localStorage.setItem(key+"-theme-v2",value)}catch{}if(value==="auto")delete r.dataset.theme;else r.dataset.theme=value;syncTheme()}
+try{const th=localStorage.getItem(key+"-theme-v2");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch{}
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",syncTheme);syncTheme();
