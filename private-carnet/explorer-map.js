@@ -1,7 +1,7 @@
 // Evasion V16.5 - public atlas only; no private data sent to tile provider.
 const provinces={khao:['Nakhon Ratchasima','Saraburi','Prachin Buri','Nakhon Nayok'],ayutthaya:['Ayutthaya'],mae:['Chiang Mai'],chiang:['Chiang Mai'],lanta:['Krabi','Trang'],bangkok:['Bangkok','Samut Prakan','Nonthaburi']};
 const palette={'Temple / sanctuaire':['#b58645','T'],'Culture / curiosité':['#965d8e','C'],'Nature / paysage':['#397c68','N'],'Cascade / source':['#307da6','E'],'Point de vue':['#c57547','V'],'Grotte':['#70638b','G'],'Île / plage':['#168b9b','M'],'Café insolite':['#9e654f','K'],'Nature / jardin':['#61834d','J']};
-export function explorerMapPalette(dark){return dark?{water:'#123E55',green:'#345E50',urban:'#504554',land:'#403D49',building:'#6D5E70',river:'#63A5BE',boundary:'#82758B',edge:'#2D2935',major:'#E5BC78',medium:'#BCA28A',road:'#817687',ferry:'#8BCAD9',pier:'#A29AA9',pierArea:'#64576A',text:'#FFF4E7',waterText:'#B7E4F0',halo:'#292532'}:{water:'#A7D6E4',green:'#BFD8B6',urban:'#E9DCD1',land:'#F5EBDD',building:'#D5C4B8',river:'#75B6CA',boundary:'#A79893',edge:'#C8B6A1',major:'#EEC68E',medium:'#FFF0D0',road:'#FFFEF8',ferry:'#5496AF',pier:'#B5A99A',pierArea:'#E6DCCB',text:'#3B424B',waterText:'#285F78',halo:'#FFFDF5'}}
+export function explorerMapPalette(dark){return dark?{water:'#193854',green:'#395C51',urban:'#465064',land:'#344358',building:'#6D5E70',river:'#63A5BE',boundary:'#667388',edge:'#2D2935',major:'#D6B888',medium:'#BCA28A',road:'#817687',ferry:'#8BCAD9',pier:'#A29AA9',pierArea:'#64576A',text:'#EEE7DF',waterText:'#B7E4F0',halo:'#253448'}:{water:'#B6D3E5',green:'#BFD8B6',urban:'#E9DCD1',land:'#F5EBDD',building:'#D5C4B8',river:'#75B6CA',boundary:'#B7AFAB',edge:'#C8B6A1',major:'#EEC68E',medium:'#FFF0D0',road:'#FFFEF8',ferry:'#5496AF',pier:'#B5A99A',pierArea:'#E6DCCB',text:'#3B424B',waterText:'#285F78',halo:'#FFFDF5'}}
 export const validGPS=p=>Array.isArray(p?.gps)&&p.gps.length===2&&p.gps.every(Number.isFinite)&&Math.abs(p.gps[0])<=90&&Math.abs(p.gps[1])<=180;
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function filterMapPlaces(places,{scope='',query='',category=''}={}){return places.filter(p=>(!scope||!provinces[scope]||provinces[scope].includes(p.province))&&(!category||p.cat===category)&&norm([p.name,p.loc,p.province,p.cat,p.desc].join(' ')).includes(norm(query)))}
@@ -31,8 +31,8 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
  const results=el('div');results.className='ev163-map-results';target.append(results);
  const source=new ol.source.Vector({wrapX:false});const clusters=new ol.source.Cluster({distance:38,minDistance:13,source});
  const styleCache=new Map();const style=feature=>{
-  const group=feature.get('features')||[];const count=group.length;const p=group[0]?.get('place');const entry=palette[p?.cat]||['#476f7a','•'];const label=count>1?String(count):entry[1],color=count>1?(dark?'#D8B47A':'#245F65'):entry[0],ink=count>1&&dark?'#302331':'#FFFFFF';const key=color+':'+label+':'+dark;
-  if(!styleCache.has(key))styleCache.set(key,new ol.style.Style({image:new ol.style.Circle({radius:count>1?16:12,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:dark?'#F3DEBB':'#FFFDF6',width:2})}),text:new ol.style.Text({text:label,font:'bold 12px system-ui',fill:new ol.style.Fill({color:ink}),stroke:new ol.style.Stroke({color:count>1&&dark?'#D8B47A':'#26333D',width:.6})})}));return styleCache.get(key)
+  const group=feature.get('features')||[];const count=group.length;const p=group[0]?.get('place');const entry=palette[p?.cat]||['#476f7a','•'];const label=count>1?String(count):entry[1],color=count>1?'#233956':entry[0],ink='#FFFFFF';const key=color+':'+label+':'+dark;
+  if(!styleCache.has(key))styleCache.set(key,new ol.style.Style({image:new ol.style.Circle({radius:count>1?13:10,fill:new ol.style.Fill({color}),stroke:new ol.style.Stroke({color:count>1?'#D4AF70':(dark?'#F3DEBB':'#FFFDF6'),width:1.5})}),text:new ol.style.Text({text:label,font:'bold 12px system-ui',fill:new ol.style.Fill({color:ink}),stroke:new ol.style.Stroke({color:'#26333D',width:.45})})}));return styleCache.get(key)
  };
  const pins=new ol.layer.Vector({source:clusters,style,zIndex:10});
  const tiles=new ol.source.OSM({wrapX:false,maxZoom:19});
@@ -51,12 +51,12 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
   if(layer==='land'||layer==='sites'){if(/forest|wood|park|grass|meadow|nature_reserve|scrub|orchard|garden/.test(kind))return area(p.green,1);if(/residential|commercial|industrial|retail|hospital|school/.test(kind))return area(p.urban,1);return area(p.land,1)}
   if(layer==='buildings'&&zoom>=14)return area(p.building,3);
   if(layer==='water_lines')return line(p.river,zoom>=12?1.8:1,3);
-  if(layer==='boundaries')return line(p.boundary,f.get('admin_level')===2?1.5:.7,4,[5,3]);
+  if(layer==='boundaries')return line(p.boundary,f.get('admin_level')===2?1:.45,4,[4,4]);
   if(layer==='streets'){
    const major=/motorway|trunk|primary/.test(kind),medium=/secondary|tertiary/.test(kind);
    if(zoom<9&&!major)return;
    if(zoom<11&&!major&&!medium)return;
-   const width=major?(zoom>=13?4:2.1):medium?(zoom>=13?3:1.6):(zoom>=15?2:1);
+   const width=major?(zoom>=13?3.5:1.5):medium?(zoom>=13?2.5:1.2):(zoom>=15?2:1);
    return [line(p.edge,width+1,5),line(major?p.major:medium?p.medium:p.road,width,6)]
   }
   if(layer==='street_polygons')return area(p.road,4);
@@ -69,11 +69,11 @@ export async function createExplorerMap(target,{places,scope='',openPlace,isCurr
   if(city&&layer==='place_labels'&&zoom<8&&!/capital|city|town/.test(kind))return;
   if(city&&layer==='boundary_labels'&&zoom>10)return;
   const name=readableName(f.getProperties());if(!name)return;
-  const size=city?(kind==='capital'||kind==='city'?14:12):11;
+  const size=city?(kind==='capital'||kind==='city'?12:10):11;
   const placement=street&&/LineString/.test(f.getGeometry()?.getType()||'')?'line':'point';
   const key=[dark,name,size,placement,water,city].join('|');
   if(vectorLabels.size>2500)vectorLabels.clear();
-  if(!vectorLabels.has(key))vectorLabels.set(key,new ol.style.Style({text:new ol.style.Text({text:name,placement,font:(city?'600 ':'500 ')+size+'px system-ui,sans-serif',overflow:false,fill:new ol.style.Fill({color:water?p.waterText:p.text}),stroke:new ol.style.Stroke({color:p.halo,width:3})}),zIndex:city?9:8}));
+  if(!vectorLabels.has(key))vectorLabels.set(key,new ol.style.Style({text:new ol.style.Text({text:name,placement,font:(city?'500 ':'400 ')+size+'px system-ui,sans-serif',overflow:false,fill:new ol.style.Fill({color:water?p.waterText:p.text}),stroke:new ol.style.Stroke({color:p.halo,width:2})}),zIndex:city?9:8}));
   return vectorLabels.get(key)
  }
  const vectorLayer=new ol.layer.VectorTile({source:vectorSource,style:baseStyle,declutter:true,renderMode:'hybrid',zIndex:1});
