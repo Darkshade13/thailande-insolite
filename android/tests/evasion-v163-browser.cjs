@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.waitForFunction(()=>window.mapReady===true);
  assert.equal(await page.locator('.ol-viewport').count(),1);
- assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 repères · 17 sans GPS précis/);
+ assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 lieux sur la carte/);
  await page.waitForFunction(()=>document.querySelector('.ev163-map canvas')?.width>0);
  await page.waitForTimeout(500);
  const cdp=await page.context().newCDPSession(page);const box=await page.locator('.ev163-map').boundingBox();const before=await page.evaluate(()=>window.viewState());const x=Math.round(box.x+box.width*.50),y=Math.round(box.y+box.height*.50);
@@ -27,20 +27,20 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await page.waitForFunction(old=>{const now=window.viewState();return Math.hypot(now.center[0]-old.center[0],now.center[1]-old.center[1])>1000},before);
  assert(requests.some(url=>url.includes('vector.openstreetmap.org')),'Expected vector basemap requests');
- await page.waitForTimeout(500);const themeBefore=await page.evaluate(()=>window.viewState());await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.waitForFunction(()=>document.querySelector('.ev163-map').dataset.mapTheme==='dark');assert.equal(await page.locator('.ol-viewport').count(),1);assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 repères/);const themeAfter=await page.evaluate(()=>window.viewState());assert.equal(themeAfter.zoom,themeBefore.zoom);await page.evaluate(()=>document.documentElement.dataset.theme='light');await page.waitForFunction(()=>document.querySelector('.ev163-map').dataset.mapTheme==='light');assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 repères/);
+ await page.waitForTimeout(500);const themeBefore=await page.evaluate(()=>window.viewState());await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.waitForFunction(()=>document.querySelector('.ev163-map').dataset.mapTheme==='dark');assert.equal(await page.locator('.ol-viewport').count(),1);assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 lieux sur la carte/);const themeAfter=await page.evaluate(()=>window.viewState());assert.equal(themeAfter.zoom,themeBefore.zoom);await page.evaluate(()=>document.documentElement.dataset.theme='light');await page.waitForFunction(()=>document.querySelector('.ev163-map').dataset.mapTheme==='light');assert.match(await page.locator('.ev163-map-toolbar').innerText(),/415 lieux sur la carte/);
 
  await page.getByRole('button',{name:'Noms locaux',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.ev163-map-mode').textContent==='Noms lisibles');
  await page.getByRole('button',{name:'Noms lisibles',exact:true}).click();
  const input=page.getByRole('searchbox');await input.fill('Wat Paknam Phasi Charoen');
- await page.waitForFunction(()=>document.querySelector('.ev163-map-toolbar').textContent.includes('1 repères'));
+ await page.waitForFunction(()=>document.querySelector('.ev163-map-toolbar').textContent.includes('1 lieux sur la carte'));
  await page.locator('.ev163-place-row').first().click();assert.equal(await page.evaluate(()=>window.opened.at(-1)),'2');
  await page.locator('.ol-zoom-in').click();
  await page.evaluate(()=>window.recreate('lanta'));
  const expected=dataset.places.filter(p=>['Krabi','Trang'].includes(p.province)).filter(p=>Array.isArray(p.gps)).length;
- assert.match(await page.locator('.ev163-map-toolbar').innerText(),new RegExp('^'+expected+' repères'));
+ assert.match(await page.locator('.ev163-map-toolbar').innerText(),new RegExp('^'+expected+' lieux sur la carte'));
  assert.equal(await page.locator('.ol-viewport').count(),1);
- await page.getByRole('searchbox').fill('xxxxxxxxxxxxxxxxx');await page.waitForFunction(()=>document.querySelector('.ev163-map-toolbar').textContent.includes('0 repères'));
+ await page.getByRole('searchbox').fill('xxxxxxxxxxxxxxxxx');await page.waitForFunction(()=>document.querySelector('.ev163-map-toolbar').textContent.includes('0 lieux sur la carte'));
  assert.match(await page.locator('.ev163-map-results').innerText(),/Aucun lieu/);
  await page.evaluate(()=>window.disposeMap());assert.equal(await page.locator('.ol-viewport').count(),0);
  assert(requests.length>0,'Expected public OSM tile requests');assert.deepEqual(errors,[]);
