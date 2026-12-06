@@ -32,23 +32,27 @@ function buildTripFields(f,lookup){const t=input(f,"Nom du voyage (facultatif)",
  }drawDates();
  return ()=>{const p=M.period(mode,start,end,monthFrom,monthTo,nights),title=t.value.trim(),requestedDestinations=destinationMode==="known"?[known.trim()].filter(Boolean):destinationMode==="compare"?[...new Set(compare.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean))]:[];if(destinationMode==="known"&&requestedDestinations.length!==1||destinationMode==="compare"&&(requestedDestinations.length<2||requestedDestinations.length>8)||requestedDestinations.some(q=>q.length>160))throw Error("Renseigne les destinations à étudier.");return {title,destination:requestedDestinations.length===1?requestedDestinations[0]:"",destinationMode,requestedDestinations,knownLocation:destinationMode==="known"?knownLocation:null,period:p}}}
 function buildPreferenceFields(f,readTrip){
- const title=el("h3","Personnaliser le voyage");f.append(title,el("p","Ces choix serviront à comparer les propositions. Tu peux laisser les envies facultatives vides.","muted"));
+ const title=el("h3","Personnaliser le voyage");f.append(title,el("p","Évasion préparera un séjour selon tes choix. Tu peux laisser les envies facultatives vides.","muted"));
  const origin=input(f,"Ville ou aéroport de départ (facultatif)","text","",{maxLength:160,placeholder:"Ex. Toulouse, Barcelone"}),adults=input(f,"Adultes","number","2",{min:"1",max:"20",step:"1",required:true}),children=input(f,"Enfants","number","0",{min:"0",max:"20",step:"1",required:true}),budget=input(f,"Budget total pour tous les voyageurs (facultatif)","number","",{min:"0",max:"1000000000",step:"0.01",placeholder:"Montant global, transport compris"}),currency=input(f,"Devise du budget","text","EUR",{maxLength:3,required:true});
  function choose(label,entries,value){const l=el("label",label),s=el("select");for(const [v,t] of Object.entries(entries)){const o=el("option",t);o.value=v;s.append(o)}s.value=value;l.append(s);f.append(l);return s}
  const pace=choose("Rythme",M.paceLabels,"any"),comfort=choose("Niveau de confort",M.comfortLabels,"any"),priority=choose("Priorité",M.priorityLabels,"balanced");
  const interests=el("fieldset");interests.append(el("legend","Qu'est-ce qui te donne envie ? (facultatif)"));const checked=[];for(const [id,label] of Object.entries(M.interestLabels)){const l=el("label"),c=el("input");c.type="checkbox";c.value=id;l.append(c,document.createTextNode(" "+label));interests.append(l);checked.push(c)}f.append(interests);
  const l=el("label","Envies, événements incontournables ou contraintes (facultatif)"),notes=el("textarea");notes.maxLength=2000;notes.rows=3;notes.placeholder="Ex. un concert, une piscine privée, éviter les longs trajets";l.append(notes);f.append(l);
  const read=()=>M.tripPreferences({adults:adults.value,children:children.value,budget:budget.value,budget_currency:currency.value,origin:origin.value,pace:pace.value,comfort:comfort.value,priority:priority.value,interests:checked.filter(c=>c.checked).map(c=>c.value),notes:notes.value});
- const diagnostic=el("section",undefined,"panel");diagnostic.setAttribute("role","status");f.append(diagnostic);
- function assess(){diagnostic.replaceChildren(el("h3","Budget et confort"));let result,p;try{p=read();result=M.budgetDiagnostic(readTrip(),p)}catch{diagnostic.append(el("p","Complète les dates et le nombre de voyageurs pour évaluer ton budget.","muted"));return}
- if(result.status==="no-budget"){diagnostic.append(el("p","Budget libre : aucune limite financière fixée."));return}
- const money=n=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2}).format(n)+" "+p.budget_currency;
- diagnostic.append(el("p",money(result.perTraveler)+" par voyageur"+(result.nights?" · "+money(result.perTravelerNight)+" par voyageur et par nuit, tous frais compris":"")));
- if(result.status==="no-comfort")diagnostic.append(el("p","Choisis un niveau de confort si tu souhaites comparer les prix."));
- else diagnostic.append(el("p","Compatibilité "+M.comfortLabels[p.comfort]+" à vérifier : aucun relevé de prix comparable n’est disponible pour ces dates, cette destination et ces voyageurs."),el("p","Évasion ne modifiera pas ton budget automatiquement. Tu pourras privilégier le confort, ajuster les dates ou conserver ton budget.","muted"));
+ // The internal market engine can supply evidence later. Never display synthetic estimates.
+ const diagnostic=el("section",undefined,"panel");diagnostic.hidden=true;diagnostic.setAttribute("role","status");comfort.parentElement.after(diagnostic);
+ let market=null,kept=null;
+ function assess(){diagnostic.replaceChildren();diagnostic.hidden=true;let advice;try{advice=M.budgetAdvice(readTrip(),read(),market)}catch{return}
+ if(!advice.visible)return;
+ const key=JSON.stringify(advice);if(kept===key)return;
+ const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:advice.currency,maximumFractionDigits:2}).format(n);
+ const current=M.comfortLabels[advice.requestedComfort],alternative=advice.alternative?M.comfortLabels[advice.alternative]:null;
+ diagnostic.hidden=false;diagnostic.append(el("strong","Conseil budget et confort"),el("p",advice.status==="below"?(alternative?"Ton budget de "+money(advice.requestedBudget)+" correspond davantage à un séjour "+alternative+".":"Ton budget de "+money(advice.requestedBudget)+" est inférieur aux offres "+current+" observées.")+" Pour un séjour "+current+", prévois plutôt environ "+money(advice.suggestedBudget)+".":"Ton budget est proche du minimum observé pour un séjour "+current+". Pour plus de marge, prévois environ "+money(advice.suggestedBudget)+"."));
+ diagnostic.append(el("p","Estimation issue d’offres comparables observées, sans garantie de disponibilité.","muted"));
+ diagnostic.append(btn("Adapter mes choix",()=>{budget.focus();budget.scrollIntoView({block:"center"})}),btn("Conserver mes choix",()=>{kept=key;diagnostic.hidden=true}));
  }
- for(const c of [origin,adults,children,budget,currency,pace,comfort,priority]){c.addEventListener("input",assess);c.addEventListener("change",assess)}
- read.refresh=assess;assess();return read;
+ for(const c of [origin,adults,children,budget,currency,pace,comfort,priority]){c.addEventListener("input",()=>{kept=null;assess()});c.addEventListener("change",()=>{kept=null;assess()})}
+ read.refresh=assess;read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
 }
 function reservationDateControls(parent,trip,start,end,time,initial,editing){
  const b=M.tripDateBounds(trip);if(!b)return ()=>{};

@@ -193,5 +193,11 @@ function marketFromScenarios(trip,p,rawScenarios,now=Date.now()){
  }
  return tiers.length?{context,observedAt:Math.min(...tiers.map(t=>t.observedAt)),tiers}:null;
 }
-const api={fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// User-facing advice, not a comparison screen. A recommendation never mutates the profile.
+function budgetAdvice(trip,p,market=null,now=Date.now()){
+ const result=budgetDiagnostic(trip,p,market,now);
+ if(!["below","tight"].includes(result.status))return {status:result.status,visible:false,requestedComfort:p.comfort};
+ return {status:result.status,visible:true,requestedComfort:p.comfort,requestedBudget:p.budget,currency:p.budget_currency,alternative:result.alternative||null,suggestedBudget:result.target.median,additional:Math.max(0,result.target.median-p.budget),observedAt:market.observedAt,sourceCount:result.target.sources.length};
+}
+const api={budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
