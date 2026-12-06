@@ -1,0 +1,2 @@
+# V20.56 — Livraison Lab signée
+Regroupe V20.53–V20.55, tests du modèle et compilation APK signée via workflow existant ; versionCode 20057, versionName 20.56-lab. Aucune modification du backend ou du carnet principal. Les tests de modèle/compilation ne valent pas validation ergonomique sur téléphone. Les sources météo et photo sont des connexions directes publiques bornées ; aucune offre commerciale automatique. APK demandé explicitement par l’utilisatrice.

@@ -1,0 +1,2 @@
+# V20.53 — Prévisions météo
+Open-Meteo, requête utilisateur explicite limitée aux coordonnées d’une ville sélectionnée, sans jeton ni identité, fenêtre 16 jours et fuseau destination. Validation des unités, grille géographique, dates, fraîcheur et données manquantes. Historique distinct. Usage privé non commercial ; passer à une offre appropriée avant commercialisation. Connexion réelle sur appareil non testée.

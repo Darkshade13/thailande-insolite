@@ -1,0 +1,2 @@
+# V20.54 — Recherche commerciale
+Recherche externe Booking.com (adultes seuls, une chambre à vérifier) et recherche publique des transports/vols/hébergements, dates et destinations résolues, ouverture explicite dans navigateur externe avec allowlist native. Les montants restent saisis manuellement ; aucune API partenaire, disponibilité, extraction ou réservation réelle. Aucun identifiant client transmis. Comparaison tarifaire réelle reportée tant que les accès partenaires ne sont pas configurés.
