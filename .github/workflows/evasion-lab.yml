@@ -28,6 +28,8 @@ jobs:
           set -euo pipefail
           node --check android/app/src/main/assets/lab/app.js
           node --check android/app/src/main/assets/lab/cloud-ui.js
+          for file in android/app/src/main/assets/lab/*.js; do node --check "$file"; done
+          node android/lab/vault-test.cjs
           node android/lab/auth-test.cjs
           node android/lab/test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
@@ -62,11 +64,11 @@ jobs:
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
-          cp "$APK" dist/Evasion-Lab-V20.56.apk
-          sha256sum dist/Evasion-Lab-V20.56.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V20.68.apk
+          sha256sum dist/Evasion-Lab-V20.68.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Lab-V20.56
+          name: Evasion-Lab-V20.68
           path: dist/
           if-no-files-found: error
           retention-days: 14

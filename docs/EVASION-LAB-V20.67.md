@@ -1,0 +1,2 @@
+# V20.67 — Harmonisation visuelle et protections
+Palette authentifiée dérivée de V19.19, surfaces prune, bleu réservé aux utilitaires, navigation basse et menu Plus, retour en haut, focus visible, corrections de largeur, carnet verrouillé en quittant ses écrans, suppression locale explicite, convertisseur sans requête en mode carnet hors connexion, limitation des aperçus PDF simultanés et nettoyage des fichiers temporaires. Pas de parité esthétique certifiée sans test téléphone.
