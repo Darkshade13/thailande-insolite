@@ -1,4 +1,4 @@
-// CARNET_RELEASE:19.15
+// CARNET_RELEASE:19.16
 (()=>{'use strict';
 const KEY='carnet-offline-encrypted-v1', ITER=600000;
 const enc=new TextEncoder(),dec=new TextDecoder();

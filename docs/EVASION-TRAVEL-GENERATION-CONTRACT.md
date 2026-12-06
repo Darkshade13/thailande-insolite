@@ -35,3 +35,6 @@ Version de référence : 19.14, 6 décembre 2026. Ce document fixe les exigences
 - Tester la création et l'ajout répété d'une destination sans doublons de budget, une modification manuelle suivie de régénération, une mise à jour APK sans perte de dépenses, et deux comptes sans fuite d'accès.
 - Tester aperçu documentaire, hors ligne/reconnexion, notifications et navigation. Ne pas déclarer une fonctionnalité livrée ni une APK validée sans résultat réel de tests/compilation.
 - Toute correction utilisateur validée devient une règle générique de ce contrat et un critère de non-régression; mettre à jour le document et les tests associés. Les données propres à un voyage restent séparées de ces règles générales.
+
+## Clarification de la direction artistique (6 décembre 2026)
+Le marron prune et les tons chauds de l'écran de connexion servent de référence à toute l'interface. Le bleu doit rester minoritaire : accents, repères, carte et deux blocs de devises du convertisseur. Ne pas convertir les surfaces principales, fonds de navigation ou grandes cartes en bleu. Conserver les couleurs naturelles des destinations. Préserver la connexion existante. Les nouveaux voyages héritent de cette hiérarchie. Vérifier les grandes surfaces en mode sombre et clair.
