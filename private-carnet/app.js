@@ -1,4 +1,4 @@
-// CARNET_RELEASE:19.14
+// CARNET_RELEASE:19.15
 const net=window.CarnetNet;const online=()=>net.enabled&&navigator.onLine;let authorized=false,localSession=false,initPromise=null,networkGeneration=0,lockGeneration=0,unlockSequence=0,memberCheckPending=false;const requests=new Set();async function guardedFetch(input,options={}){if(!online())throw Error('Internet désactivé');const target=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(!authorized&&(/\/storage\/v1(?:\/|$)/.test(target.pathname)||(/\/rest\/v1(?:\/|$)/.test(target.pathname)&&!target.pathname.endsWith('/rpc/is_trip_member'))))throw Error('Vérification du compte nécessaire.');const c=new AbortController();requests.add(c);const upstream=options.signal||input?.signal;const abort=()=>c.abort();const timer=setTimeout(()=>c.abort(),25000);if(upstream?.aborted)c.abort();else upstream?.addEventListener('abort',abort,{once:true});try{return await fetch(input,{...options,signal:c.signal,cache:'no-store',referrerPolicy:'no-referrer'})}finally{clearTimeout(timer);requests.delete(c);upstream?.removeEventListener('abort',abort)}}
 const $=id=>document.getElementById(id);
 const msg=s=>{$('message').textContent=s};
@@ -119,7 +119,7 @@ function renderExplorerHub(out){
  const target=node('div');target.id='evasion-openlayers-map';target.dataset.mapEpoch=String(explorerMapEpoch);target.className='ev163-target';target.append(node('p','Chargement de la carte…'));card.append(target);out.append(card,launch);
  const run=explorerMapEpoch,g=networkGeneration,l=lockGeneration;
  const current=()=>run===explorerMapEpoch&&g===networkGeneration&&l===lockGeneration&&section==='atlas'&&explorerView==='map'&&target.isConnected&&authorized&&online()&&!$('app').hidden;
- Promise.all([getAtlas(),import('./explorer-map.js?v=19.14')]).then(async([places,engine])=>{
+ Promise.all([getAtlas(),import('./explorer-map.js?v=19.15')]).then(async([places,engine])=>{
   if(!current())return;const map=await engine.createExplorerMap(target,{places,scope:explorerScope,filters:explorerMapFilters,renderSuggestions:renderExplorerIdeas,openPlace:p=>openExplorerPlace(p,current),isCurrent:current});
   if(!current()){map?.dispose();return}explorerMap=map
  }).catch(()=>{if(current())target.replaceChildren(node('p','La carte n’a pas pu être chargée. Les fiches des lieux localisés restent accessibles dans le catalogue.'),button('Réessayer',()=>{disposeExplorerMap();target.remove();render()}),button('Voir les fiches',()=>launch.click()))})
@@ -781,7 +781,7 @@ function updateDayPhotoInk(media,img){
  const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
  ctx.drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)/2,w,h,0,0,80,80);
  const pixels=ctx.getImageData(0,0,80,80).data,linear=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};
- for(const text of head.querySelectorAll('.ev1910-day-copy > h2,.ev1910-day-copy > h3,.ev1910-day-copy > small,.ev197-day-program > summary,.day-controls > small,.ev170-trip-copy > strong,.ev170-trip-copy > small')){
+ for(const text of head.querySelectorAll('.ev1910-day-copy > h2,.ev1910-day-copy > h3,.ev1913-day-place-button > span:first-child,.ev1910-day-copy > small,.ev197-day-program > summary,.day-controls > small,.ev170-trip-copy > strong,.ev170-trip-copy > small')){
  const range=document.createRange();range.selectNodeContents(text);const bounds=range.getBoundingClientRect();
  const x1=Math.max(0,Math.min(79,Math.floor((bounds.left-r.left)/r.width*80))),x2=Math.min(80,Math.max(x1+1,Math.ceil((bounds.right-r.left)/r.width*80)));
  const y1=Math.max(0,Math.min(79,Math.floor((bounds.top-r.top)/r.height*80))),y2=Math.min(80,Math.max(y1+1,Math.ceil((bounds.bottom-r.top)/r.height*80)));
@@ -1824,7 +1824,7 @@ async function openTripParticipants(trip,role){
 const PRIVATE_TRIP_DOC_BUCKET='evasion-trip-documents';
 const privateDocUrls=new Set();let previewGeneration=0,activeDocumentPreview=null;
 function closeDocumentPreview(){previewGeneration++;const d=activeDocumentPreview;activeDocumentPreview=null;d?.dispose()}
-async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.14');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
+async function openDocumentPreview(fetchFile,name,sourceCurrent){closeDocumentPreview();const generation=previewGeneration;const current=()=>generation===previewGeneration&&online()&&authorized&&!$('app').hidden&&sourceCurrent();try{const {createDocumentPreview}=await import('./document-preview.mjs?v=19.15');if(!current())return;activeDocumentPreview=createDocumentPreview({name,current,onClose:()=>{if(generation===previewGeneration)closeDocumentPreview()},fetchFile:async()=>{const {data,error}=await fetchFile();if(error||!data||!await hasDocumentSignature(data))throw Error('Document invalide ou inaccessible');if(!current())throw Error('Session fermée');return data}})}catch{if(current())msg('Aperçu indisponible. Le téléchargement reste possible.')}}
 function clearPrivateDocUrls(){closeDocumentPreview();for(const url of privateDocUrls)URL.revokeObjectURL(url);privateDocUrls.clear();document.querySelectorAll('a.ev171-private-download').forEach(a=>a.remove())}
 function privateDocPath(trip,name){if(trip.storage_mode!=='isolated'||!/^[a-f0-9-]{36}$/i.test(trip.id)||typeof name!=='string'||!name||/[\\/]/.test(name)||name==='.'||name==='..')throw Error('Chemin invalide');return trip.id+'/'+name}
 async function openTripDocuments(trip,role){
