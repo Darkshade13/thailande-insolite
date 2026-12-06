@@ -160,3 +160,7 @@ Statuts confirmés, à organiser, en attente, terminé, payé et à payer resten
 
 ## 10. Gouvernance
 Logo horizontal V0 et icône V1 verrouillés ; charte V1.2 commune évolutive séparément. Les choix majeurs de direction graphique sont soumis à validation ; les décisions techniques mineures restent documentées. Ajouter des composants à la charte au lieu de créer des variantes ad hoc. Aucun écran ni état ne doit être considéré secondaire dans la qualité de finition.
+
+
+### Adaptation Android — Lab V20.4
+Retour Samsung : cadre de V20.2 trop carré par rapport au masque. Le PNG V1 original reste verrouillé. Le dérivé Android utilise un remappage périphérique vers une superellipse d'exposant 2,7, avec centre protégé et calque de 69 dp dans les 108 dp adaptatifs. Cette adaptation ne constitue pas un nouveau logo. Validation du rendu réel sur Samsung requise ; les autres masques peuvent différer. Le logo horizontal V0 reste inchangé.
