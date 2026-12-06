@@ -133,14 +133,32 @@
  async function showPlanning(row,chosen,message){
   const turn=++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1","Planning · "+String(row.title)),button("Retour aux voyages",()=>showOnline()),button("+ Réservation",()=>showReservation(row,day.value)),button("Budget",()=>showBudget(row)));if(message)status(onlinePanel,message);
   const localToday=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10)};
-  const day=input(onlinePanel,"Journée","date",chosen||row.start_date||row.window_start||localToday()),list=make("div");onlinePanel.append(list);list.textContent="Chargement…";
-  try{const [data,dests,expenses]=await Promise.all([auth.reservationData(row.id),auth.destinations(row.id),auth.tripBudget(row.id)]);if(turn!==version||!auth.connected())return;
-   function draw(){list.replaceChildren();const selected=day.value;if(!selected){list.append(make("p","Choisis une date."));return}const scheduled=data.events.filter(e=>e.day&&e.day<=selected&&(e.end_day||e.day)>=selected).sort((a,b)=>(a.day===selected?(a.local_time||"99:99"):"00:00").localeCompare(b.day===selected?(b.local_time||"99:99"):"00:00")||a.title.localeCompare(b.title,"fr"));const unknown=data.events.filter(e=>!e.day);
-    function group(name,rows){const g=make("section");g.className="panel";g.append(make("h3",name));if(!rows.length)g.append(make("p","Aucun événement."));for(const e of rows){const detail=make("details"),sum=make("summary",String(e.title));detail.append(sum,make("p",(reservationKinds[e.kind]||e.kind)+" · "+(dests.find(d=>d.id===e.destination_id)?.name||"")+" · "+(e.confidence==="confirmed"?"Confirmée":"À confirmer")),make("p",e.day?(e.day+(e.end_day&&e.end_day!==e.day?" → "+e.end_day:"")+(e.local_time?" · "+e.local_time.slice(0,5)+" (heure locale)":" · heure à confirmer")):"Date à confirmer"));if(e.notes)detail.append(make("p",e.notes));const src=data.sources.find(s=>s.id===e.source_id);if(src?.url)detail.append(make("p","Lien enregistré : "+src.url));const linked=expenses.find(x=>x.event_id===e.id);if(reservationKinds[e.kind])detail.append(button("Modifier",()=>showEditReservation(row,e,src,selected,linked)));g.append(detail)}list.append(g)}
-    group("Programme du jour",scheduled);group("À planifier",unknown)
-   }
-   day.onchange=draw;draw();
-  }catch(e){if(turn===version)list.textContent=e.message||"Planning indisponible."}
+  const bounds=M.tripDateBounds(row),initial=M.validDate(chosen)?chosen:bounds?.preferredStart||localToday();
+  const tabs=make("div"),allButton=button("Toutes les réservations",()=>setMode("all")),dayButton=button("Par journée",()=>setMode("day"));tabs.append(allButton,dayButton);onlinePanel.append(tabs);
+  const filters=make("section");filters.className="panel";const query=input(filters,"Rechercher une réservation","search","",{placeholder:"Nom, destination, activité…"}),dest=selectField(filters,"Destination",[["","Toutes"]]),kind=selectField(filters,"Catégorie",[["","Toutes"]]),state=selectField(filters,"Statut",[["","Tous"]]);filters.append(button("Réinitialiser les filtres",()=>{query.value="";dest.value="";kind.value="";state.value="";draw()}));onlinePanel.append(filters);
+  const nav=make("section");nav.className="panel";const day=input(nav,"Journée","date",initial),prev=button("‹ Jour précédent",()=>move(-1)),next=button("Jour suivant ›",()=>move(1)),jump=selectField(nav,"Dates de début des réservations",[["","Choisir une date"]]);nav.append(prev,next,button("Premier jour du voyage",()=>{day.value=bounds?.preferredStart||initial;draw()}));onlinePanel.append(nav);
+  const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";let mode="all",data=null,dests=[],expenses=[];
+  function setMode(v){mode=v;draw()}
+  function move(n){if(M.validDate(day.value)){day.value=M.shift(day.value,n);draw()}}
+  function options(s,opts){const old=s.value;s.replaceChildren();for(const [v,t] of opts){const o=make("option",t);o.value=v;s.append(o)}if(opts.some(x=>x[0]===old))s.value=old;else s.value=""}
+  function draw(){
+   nav.hidden=mode!=="day";allButton.className=mode==="all"?"primary":"";dayButton.className=mode==="day"?"primary":"";if(!data)return;
+   const q={query:query.value},byQuery=M.filterReservations(row,data.events,dests,q);
+   options(dest,[["","Toutes les destinations ("+byQuery.length+")"],...dests.map(d=>[d.id,d.name+" ("+byQuery.filter(e=>e.destination_id===d.id).length+")"]).filter((_,i)=>byQuery.some(e=>e.destination_id===dests[i].id))]);
+   q.destination=dest.value;const byDest=M.filterReservations(row,data.events,dests,q);
+   options(kind,[["","Toutes les catégories ("+byDest.length+")"],...Object.entries(reservationKinds).map(([v,t])=>[v,t+" ("+byDest.filter(e=>e.kind===v).length+")"]).filter(([v])=>byDest.some(e=>e.kind===v))]);
+   q.category=kind.value;const byKind=M.filterReservations(row,data.events,dests,q);
+   options(state,[["","Tous les statuts ("+byKind.length+")"],...Object.entries({confirmed:"Confirmées",pending:"À confirmer",undated:"Sans date",outside:"Hors période"}).map(([v,t])=>[v,t+" ("+M.filterReservations(row,byKind,dests,{status:v}).length+")"])]);
+   q.status=state.value;const result=M.filterReservations(row,data.events,dests,q);
+   options(jump,[["","Choisir une date"],...Array.from(new Set(result.filter(e=>e.day).map(e=>e.day))).sort().map(v=>[v,v])]);jump.value=result.some(e=>e.day===day.value)?day.value:"";
+   list.replaceChildren();const selected=day.value;
+   function group(name,rows){const g=make("section");g.className="panel";g.append(make("h3",name+" ("+rows.length+")"));if(!rows.length)g.append(make("p","Aucune réservation."));for(const e of rows){const detail=make("details"),sum=make("summary",String(e.title));const date=e.day?(e.day+(e.end_day&&e.end_day!==e.day?" → "+e.end_day:"")+(e.local_time?" · "+e.local_time.slice(0,5):"")):"Date à confirmer";detail.append(sum,make("p",date),make("p",(reservationKinds[e.kind]||e.kind)+" · "+(dests.find(d=>d.id===e.destination_id)?.name||"")+" · "+(e.confidence==="confirmed"?"Confirmée":"À confirmer")));if(M.reservationDateStatus(row,e.day,e.end_day)==="outside")detail.append(make("p","Attention : hors période du voyage."));if(e.notes)detail.append(make("p",e.notes));const src=data.sources.find(s=>s.id===e.source_id);if(src?.url)detail.append(make("p","Lien enregistré : "+src.url));const linked=expenses.find(x=>x.event_id===e.id);if(reservationKinds[e.kind])detail.append(button("Modifier",()=>showEditReservation(row,e,src,e.day||selected,linked)));if(e.day&&mode==="all")detail.append(button("Voir cette journée",()=>{day.value=e.day;setMode("day")}));g.append(detail)}list.append(g)}
+   if(mode==="all"){list.append(make("p",result.length+" réservation(s) sur "+data.events.length+" · toutes dates"));group("Réservations datées",result.filter(e=>e.day));group("Dates à confirmer",result.filter(e=>!e.day))}
+   else if(!M.validDate(selected))list.append(make("p","Choisis une date."));else{const scheduled=result.filter(e=>e.day&&e.day<=selected&&(e.end_day||e.day)>=selected).sort((a,b)=>(a.day===selected?(a.local_time||"99:99"):"00:00").localeCompare(b.day===selected?(b.local_time||"99:99"):"00:00")||a.title.localeCompare(b.title,"fr"));group("Programme du jour",scheduled);if(!scheduled.length)list.append(button("Retrouver toutes les réservations",()=>setMode("all")));group("Dates à confirmer",result.filter(e=>!e.day))}
+  }
+  query.oninput=draw;dest.onchange=()=>{kind.value="";state.value="";draw()};kind.onchange=()=>{state.value="";draw()};state.onchange=draw;day.onchange=draw;jump.onchange=()=>{if(jump.value){day.value=jump.value;draw()}};
+  draw();
+  try{const values=await Promise.all([auth.reservationData(row.id),auth.destinations(row.id),auth.tripBudget(row.id)]);if(turn!==version||!auth.connected())return;[data,dests,expenses]=values;draw()}catch(e){if(turn===version)list.textContent=e.message||"Planning indisponible."}
  }
  demo.onclick=()=>{if(busy||auth.connected())return;screen("local")};
  document.getElementById("leaveDemo").onclick=()=>login();

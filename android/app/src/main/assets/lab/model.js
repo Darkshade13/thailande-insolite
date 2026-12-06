@@ -63,5 +63,17 @@ function reservationDateStatus(t,start,end){
  if(start<b.preferredStart||finish>b.preferredEnd)return "flexible";
  return "inside";
 }
-const api={tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+function searchText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim()}
+function filterReservations(t,events,destinations,filters={}){
+ const names=new Map(destinations.map(d=>[d.id,d.name]));
+ const tokens=searchText(filters.query).split(/\s+/).filter(Boolean);
+ return events.filter(e=>{
+  const id=e.destination_id,kind=e.kind,day=e.day,end=e.end_day;
+  if(filters.destination&&id!==filters.destination||filters.category&&kind!==filters.category)return false;
+  const s=filters.status;if(s==="confirmed"&&e.confidence!=="confirmed"||s==="pending"&&e.confidence==="confirmed"||s==="undated"&&day||s==="outside"&&reservationDateStatus(t,day,end)!=="outside")return false;
+  const hay=searchText([e.title,names.get(id),categories.find(c=>c[0]===kind)?.[1],e.notes,day,end].filter(Boolean).join(" "));
+  return tokens.every(token=>hay.includes(token));
+ }).sort((a,b)=>(a.day||"9999-12-31").localeCompare(b.day||"9999-12-31")||(a.local_time||"99:99").localeCompare(b.local_time||"99:99")||a.title.localeCompare(b.title,"fr")||String(a.id).localeCompare(String(b.id)));
+}
+const api={filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
