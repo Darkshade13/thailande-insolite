@@ -52,7 +52,7 @@ jobs:
           APK="$(find android/app/build/outputs/apk/preview -name '*.apk' -print -quit)"
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
-          grep -qi 'certificate SHA-256 digest: 23234e9142e220b15310f12a3b88b94e2b77973d080831365cb567ddb356e06f' /tmp/lab-signature.txt
+          grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
           grep -q "package: name='com.evasion.lab'" /tmp/lab-badging.txt
           if grep -E "application-debuggable|android.permission.INTERNET" /tmp/lab-badging.txt; then exit 1; fi
