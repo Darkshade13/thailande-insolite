@@ -15,5 +15,39 @@ function makeTrip(title,start,end,currency,choice){if(!title.trim()||!/^[A-Z]{3}
 function generate(trip){let n=0;for(const d of trip.destinations){for(const [category,title] of categories){const key=d.id+":"+category;if(!trip.expenses.some(x=>x.key===key||x.destination===d.id&&x.category===category)){trip.expenses.push({id:id(),key,destination:d.id,category,title,amount:null,currency:null,paid:null,manual:false});n++}}}return n}
 function addDestination(trip,name){if(!name.trim())throw Error("Indique la destination.");trip.destinations.push({id:id(),name:name.trim()});return generate(trip)}
 function setExpense(e,amount,currency,paid){const a=amount===""?null:Number(amount),p=paid===""?null:Number(paid);if(a!==null&&(!Number.isFinite(a)||a<0||!/^[A-Z]{3}$/.test(currency))||p!==null&&(!Number.isFinite(p)||p<0||a===null||p>a))throw Error("Vérifie le montant et l'acompte.");Object.assign(e,{amount:a,currency:a===null?null:currency,paid:p,manual:true})}
-const api={makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+
+function events(t){return Array.isArray(t.events)?t.events:[]}
+function availableExpense(t,destination,category){return t.expenses.find(e=>e.destination===destination&&e.category===category&&!e.eventId)||null}
+function normalizeReservation(t,v){
+ const title=String(v.title||"").trim(),destination=v.destination,category=v.category;
+ if(!title||title.length>160||!t.destinations.some(d=>d.id===destination)||!categories.some(c=>c[0]===category))throw Error("Vérifie le nom, la destination et le type.");
+ const start=v.start||null,end=v.end||null,time=v.time||null;
+ if(start&&!validDate(start)||end&&(!validDate(end)||!start||end<start)||time&&(!start||!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)))throw Error("Vérifie les dates et l'heure.");
+ if(!["planned","confirmed"].includes(v.status))throw Error("Statut incorrect.");
+ let url=String(v.url||"").trim();
+ if(url){let parsed;try{parsed=new URL(url)}catch{throw Error("Lien invalide.")}if(!["https:","http:"].includes(parsed.protocol)||parsed.username||parsed.password||url.length>2048)throw Error("Utilise un lien web HTTP ou HTTPS sans identifiants.")}
+ return {title,destination,category,start,end,time,status:v.status,url,notes:String(v.notes||"").trim().slice(0,2000)};
+}
+function addReservation(t,v){
+ const normalized=normalizeReservation(t,v),eventId=id(),candidate=availableExpense(t,v.destination,v.category);
+ // An occupied manual line is never silently reassigned; caller must choose.
+ let e=null;
+ if(candidate&&(v.linkExisting===true||(!candidate.manual&&candidate.amount===null&&candidate.paid===null&&v.linkExisting!==false)))e=candidate;
+ else if(candidate&&(candidate.manual||candidate.amount!==null||candidate.paid!==null)&&v.linkExisting!==false)throw Error("Choisis si la dépense existante correspond à cette réservation.");
+ if(!e){e={id:id(),key:"reservation:"+eventId,destination:v.destination,category:v.category,title:normalized.title,amount:null,currency:null,paid:null,manual:false};t.expenses.push(e)}
+ e.eventId=eventId;e.title=normalized.title;
+ const event={id:eventId,...normalized,expenseId:e.id};
+ if(!Array.isArray(t.events))t.events=[];
+ t.events.push(event);return event;
+}
+function editReservation(t,eventId,v){
+ const event=events(t).find(x=>x.id===eventId);if(!event)throw Error("Réservation introuvable.");
+ const e=t.expenses.find(x=>x.id===event.expenseId&&x.eventId===eventId);if(!e)throw Error("Dépense associée introuvable.");
+ const normalized=normalizeReservation(t,{...v,destination:event.destination,category:event.category});
+ Object.assign(event,normalized);e.title=event.title;return event;
+}
+function eventsOn(t,day){if(!validDate(day))return [];return events(t).filter(e=>e.start&&e.start<=day&&(e.end||e.start)>=day).sort((a,b)=>(a.start===day?a.time||"99:99":"00:00").localeCompare(b.start===day?b.time||"99:99":"00:00")||a.title.localeCompare(b.title))}
+function unscheduled(t){return events(t).filter(e=>!e.start)}
+
+const api={makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);

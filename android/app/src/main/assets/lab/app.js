@@ -5,7 +5,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{alert("
 function el(tag,txt,cls){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n}
 function btn(txt,fn,cls){const b=el("button",txt,cls);b.type="button";b.onclick=fn;return b}
 function active(){return data.trips.find(t=>t.id===data.active)}
-function open(t,p="trips"){data.active=t.id;page=p;save();render()}
+function open(t,p="trips"){if(data.active!==t.id)planningDay="";data.active=t.id;page=p;save();render()}
 function panel(title){const p=el("section",undefined,"panel");if(title)p.append(el("h2",title));view.append(p);return p}
 function input(parent,label,type,value,opts={}){const l=el("label",label),i=el("input");i.type=type;i.value=value||"";Object.assign(i,opts);l.append(i);parent.append(l);return i}
 function formTitle(title){view.replaceChildren();const p=panel(title);const f=el("form");p.append(f);return f}
@@ -32,13 +32,45 @@ function newTrip(){const f=formTitle("Nouveau voyage"),t=input(f,"Nom du voyage"
 function addDest(t){const f=formTitle("Nouvelle destination"),n=input(f,"Ville ou étape","text","",{required:true,maxLength:160});submit(f,()=>M.addDestination(t,n.value))}
 function demo(){const t=M.makeTrip("Japon – voyage fictif","2027-04-10","2027-04-24","JPY");M.addDestination(t,"Tokyo");M.addDestination(t,"Kyoto");data.trips.push(t);open(t)}
 function edit(t,e){const f=formTitle(e.title);f.append(el("p",t.destinations.find(d=>d.id===e.destination)?.name||"","muted"));const a=input(f,"Montant total (vide = à renseigner)","number",e.amount===null?"":String(e.amount),{min:"0",step:"0.01"}),c=input(f,"Devise","text",e.currency||t.currency,{maxLength:3}),p=input(f,"Déjà payé","number",e.paid===null?"":String(e.paid),{min:"0",step:"0.01"});submit(f,()=>M.setExpense(e,a.value,c.value.trim().toUpperCase(),p.value))}
-function render(){view.replaceChildren();document.getElementById("tripsNav").classList.toggle("selected",page==="trips");document.getElementById("budgetNav").classList.toggle("selected",page==="budget");const t=active();
+
+let planningDay="";
+function reservationForm(t,event){const f=formTitle(event?"Modifier la réservation":"Ajouter une réservation"),title=input(f,"Nom de la réservation","text",event?.title||"",{required:true,maxLength:160});
+ function choice(label,opts,value){const l=el("label",label),s=el("select");for(const [v,n] of opts){const o=el("option",n);o.value=v;s.append(o)}if(value)s.value=value;l.append(s);f.append(l);return s}
+ const dest=choice("Destination",t.destinations.map(d=>[d.id,d.name]),event?.destination),cat=choice("Type",M.categories,event?.category);
+ if(event){dest.disabled=true;cat.disabled=true}
+ const start=input(f,"Date de début (facultative)","date",event?.start||""),end=input(f,"Date de fin (facultative)","date",event?.end||""),time=input(f,"Heure de début (facultative)","time",event?.time||"");
+ const status=choice("Statut",[["planned","À organiser"],["confirmed","Réservé / confirmé"]],event?.status||"planned"),url=input(f,"Lien de la réservation (facultatif)","url",event?.url||"",{maxLength:2048}),notes=input(f,"Notes","text",event?.notes||"",{maxLength:2000});
+ const linkBox=el("div",undefined,"reservation-link");let linkChoice=null;
+ function refreshLink(){linkBox.replaceChildren();linkChoice=null;if(event)return;const e=M.availableExpense(t,dest.value,cat.value);if(!e){linkBox.append(el("p","Une nouvelle ligne sera créée dans le budget.","muted"));return}
+ if(!e.manual&&e.amount===null&&e.paid===null){linkBox.append(el("p","La ligne à renseigner sera automatiquement associée à cette réservation.","muted"));return}
+ const l=el("label","Cette catégorie contient une dépense déjà saisie. "),s=el("select");for(const [v,n] of [["","Choisir une option"],["reuse","Associer la dépense existante"],["separate","Créer une dépense distincte"]]){const o=el("option",n);o.value=v;s.append(o)}s.required=true;l.append(s);linkBox.append(l);linkChoice=s}
+ f.append(linkBox);dest.onchange=refreshLink;cat.onchange=refreshLink;refreshLink();
+ f.append(el("p","Le lien est conservé localement. Les prix et disponibilités ne sont pas encore récupérés automatiquement. Les montants restent modifiables dans Budget.","muted"));
+ submit(f,()=>{const v={title:title.value,destination:dest.value,category:cat.value,start:start.value,end:end.value,time:time.value,status:status.value,url:url.value,notes:notes.value,linkExisting:linkChoice?linkChoice.value==="reuse":undefined};const e=event?M.editReservation(t,event.id,v):M.addReservation(t,v);if(e.start)planningDay=e.start;page="planning"});
+}
+function showPlanning(t){const p=panel(t.title);p.append(el("p","Réservations et programme du jour","muted"),btn("+ Ajouter une réservation",()=>reservationForm(t),"primary"));
+ if(!planningDay||!M.validDate(planningDay))planningDay=t.start||M.events(t).find(e=>e.start)?.start||new Date().toISOString().slice(0,10);
+ const nav=el("div",undefined,"planning-days"),day=el("input");day.type="date";day.value=planningDay;day.setAttribute("aria-label","Journée du planning");
+ day.onchange=()=>{if(M.validDate(day.value)){planningDay=day.value;render()}};
+ nav.append(btn("‹",()=>{planningDay=M.shift(planningDay,-1);render()}),day,btn("›",()=>{planningDay=M.shift(planningDay,1);render()}));p.append(nav);
+ function row(s,e){const details=el("details",undefined,"booking"),sum=el("summary"),dest=t.destinations.find(d=>d.id===e.destination)?.name||"",label=M.categories.find(c=>c[0]===e.category)?.[1]||e.category;
+ sum.append(el("strong",e.title),el("small",(e.start===planningDay&&e.time?e.time+" · ":"")+dest+" · "+label+" · "+(e.status==="confirmed"?"Confirmé":"À organiser")));details.append(sum);
+ details.append(el("p",e.start?(e.start+(e.end&&e.end!==e.start?" → "+e.end:"")):"Date à confirmer","muted"));
+ if(e.url){let host="Lien enregistré";try{host=new URL(e.url).hostname}catch{}details.append(el("p","Source : "+host,"muted"))}
+ if(e.notes)details.append(el("p",e.notes));
+ const a=el("div",undefined,"actions");a.append(btn("Modifier",()=>reservationForm(t,e)),btn("Voir le budget",()=>open(t,"budget")));details.append(a);s.append(details)}
+ const dayPanel=panel("Programme du jour"),today=M.eventsOn(t,planningDay);if(!today.length)dayPanel.append(el("p","Aucun événement prévu cette journée.","empty"));for(const e of today)row(dayPanel,e);
+ const missing=M.unscheduled(t);if(missing.length){const s=panel("Dates à confirmer");for(const e of missing)row(s,e)}
+}
+
+function render(){view.replaceChildren();document.getElementById("tripsNav").classList.toggle("selected",page==="trips");document.getElementById("budgetNav").classList.toggle("selected",page==="budget");document.getElementById("planningNav").classList.toggle("selected",page==="planning");const t=active();
 if(page==="trips"){const p=panel("Mes voyages");const a=el("div",undefined,"actions");a.append(btn("+ Créer un voyage",newTrip,"primary"),btn("Voyage démo Japon",demo));p.append(a);if(!data.trips.length)p.append(el("p","Aucun voyage pour le moment.","empty"));for(const tr of data.trips){const b=btn(tr.title,()=>open(tr),"trip");b.append(el("div",periodLabel(tr),"muted"));p.append(b)}
-if(t){const d=panel();d.append(el("h2",t.title,"trip-title"),el("p",t.destinations.length+" destination(s) · "+t.expenses.length+" dépenses","muted"));for(const dest of t.destinations)d.append(el("p",dest.name));const actions=el("div",undefined,"actions");actions.append(btn("+ Destination",()=>addDest(t),"primary"),btn("Voir le budget",()=>open(t,"budget")),btn("Supprimer ce voyage",()=>{if(confirm("Supprimer uniquement ce voyage fictif ?")){data.trips=data.trips.filter(x=>x.id!==t.id);data.active=null;save();render()}},"danger"));d.append(actions)}return}
+if(t){const d=panel();d.append(el("h2",t.title,"trip-title"),el("p",t.destinations.length+" destination(s) · "+t.expenses.length+" dépenses","muted"));for(const dest of t.destinations)d.append(el("p",dest.name));const actions=el("div",undefined,"actions");actions.append(btn("+ Destination",()=>addDest(t),"primary"),btn("Voir le budget",()=>open(t,"budget")),btn("Voir le planning",()=>open(t,"planning")),btn("Supprimer ce voyage",()=>{if(confirm("Supprimer uniquement ce voyage fictif ?")){data.trips=data.trips.filter(x=>x.id!==t.id);data.active=null;save();render()}},"danger"));d.append(actions)}return}
+if(page==="planning"){if(!t){const p=panel("Planning");p.append(el("p","Crée ou sélectionne un voyage.","empty"),btn("Mes voyages",()=>{page="trips";render()}))}else showPlanning(t);return}
 if(!t){const p=panel("Budget");p.append(el("p","Crée ou sélectionne un voyage pour voir son budget.","empty"),btn("Mes voyages",()=>{page="trips";render()}));return}
 const p=panel(t.title);p.append(el("p","Dépenses générées par destination","muted"));const totals={};let missing=0;for(const e of t.expenses){if(e.amount===null)missing++;else{const v=totals[e.currency]||[0,0];v[0]+=e.amount;v[1]+=e.paid||0;totals[e.currency]=v}}for(const [c,v] of Object.entries(totals))p.append(el("p",new Intl.NumberFormat("fr-FR").format(v[0])+" "+c+" · payé "+new Intl.NumberFormat("fr-FR").format(v[1])+" "+c,"amount"));p.append(el("p",missing+" dépense(s) à renseigner","muted"),btn("Régénérer sans doublon",()=>{const n=M.generate(t);save();render();alert(n+" nouvelle(s) ligne(s).")}));
 for(const d of t.destinations){const s=panel(d.name);for(const e of t.expenses.filter(x=>x.destination===d.id)){const r=el("div",undefined,"expense"),l=el("div");l.append(el("strong",e.title),el("div",e.amount===null?"À renseigner":new Intl.NumberFormat("fr-FR").format(e.amount)+" "+e.currency,"amount"));if(e.paid!==null)l.append(el("small","Payé : "+e.paid+" "+e.currency));r.append(l,btn("Modifier",()=>edit(t,e)));s.append(r)}}}
-document.getElementById("tripsNav").onclick=()=>{page="trips";render()};document.getElementById("budgetNav").onclick=()=>{page="budget";render()};
+document.getElementById("planningNav").onclick=()=>{page="planning";render()};document.getElementById("tripsNav").onclick=()=>{page="trips";render()};document.getElementById("budgetNav").onclick=()=>{page="budget";render()};
 try{const th=localStorage.getItem(key+"-theme");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch{}
 function syncTheme(){const r=document.documentElement;const th=r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");const button=document.getElementById("theme");button.textContent=r.dataset.theme==="light"?"☀":r.dataset.theme==="dark"?"☾":"◐";button.setAttribute("aria-label","Thème : "+(r.dataset.theme||"automatique"));if(globalThis.LabTheme?.postMessage)globalThis.LabTheme.postMessage(th)}
 document.getElementById("theme").onclick=()=>{const r=document.documentElement;const next=({auto:"light",light:"dark",dark:"auto"})[r.dataset.theme||"auto"];if(next==="auto"){delete r.dataset.theme;localStorage.removeItem(key+"-theme")}else{r.dataset.theme=next;localStorage.setItem(key+"-theme",next)}syncTheme()};matchMedia("(prefers-color-scheme:dark)").addEventListener("change",syncTheme);syncTheme();render();
