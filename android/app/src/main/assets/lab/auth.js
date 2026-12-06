@@ -1,0 +1,38 @@
+(function(root){
+"use strict";
+function createClient(request,base,key,now=()=>Date.now()){
+ let token=null,expires=0,epoch=0;
+ const permitted=new Set(["/auth/v1/token?grant_type=password","/auth/v1/logout?scope=local","/rest/v1/evasion_accounts?select=enabled","/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode&order=created_at.desc"]);
+ async function call(path,method="GET",body,access){
+  if(!permitted.has(path))throw Error("Route interdite.");
+  const headers={apikey:key,Accept:"application/json"};
+  if(body!==undefined)headers["Content-Type"]="application/json";
+  if(access)headers.Authorization="Bearer "+access;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+   const r=await request(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
+   if(!r.ok){const e=Error(r.status===429?"Trop de tentatives. Réessaie plus tard.":r.status===400||r.status===401?"Connexion refusée ou session expirée.":r.status===403?"Accès refusé.":"Service indisponible.");e.status=r.status;throw e}
+   return r.status===204?null:await r.json();
+  }finally{clearTimeout(timer)}
+ }
+ async function signIn(email,password){
+  const turn=++epoch;token=null;expires=0;
+  let access=null;
+  try{
+   const s=await call("/auth/v1/token?grant_type=password","POST",{email:email.trim(),password});
+   if(!s||typeof s.access_token!=="string"||!Number.isFinite(s.expires_in)||s.expires_in<=0)throw Error("Réponse de connexion invalide.");
+   access=s.access_token;
+   const accounts=await call("/rest/v1/evasion_accounts?select=enabled","GET",undefined,access);
+   if(!Array.isArray(accounts)||accounts.length!==1||accounts[0].enabled!==true)throw Error("Ce compte n'est pas encore autorisé dans Évasion Lab.");
+   if(turn!==epoch)throw Error("Connexion annulée.");
+   token=access;expires=now()+s.expires_in*1000;
+   return true;
+  }catch(e){if(access){try{await call("/auth/v1/logout?scope=local","POST",undefined,access)}catch{}}if(turn===epoch){token=null;expires=0}throw e}
+ }
+ function connected(){return Boolean(token&&expires>now()+1000)}
+ async function trips(){if(!connected())throw Error("Reconnecte-toi.");const current=token;const result=await call("/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode&order=created_at.desc","GET",undefined,current);if(token!==current||!connected())throw Error("Session terminée.");return Array.isArray(result)?result:[]}
+ async function signOut(){const access=token;++epoch;token=null;expires=0;if(access){try{await call("/auth/v1/logout?scope=local","POST",undefined,access)}catch{return false}}return true}
+ return {signIn,signOut,connected,trips};
+}
+if(typeof module!=="undefined")module.exports={createClient};else root.LabAuth=createClient(root.fetch.bind(root),"https://ehdqdnvrqaoctfuhmchd.supabase.co","sb_publishable_q3oSOvyCrOsniBKXw52qzg_CRUs5Nvu");
+})(globalThis);

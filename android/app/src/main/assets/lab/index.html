@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="color-scheme" content="light dark"><title>Évasion Lab</title><link rel="stylesheet" href="style.css"></head>
-<body><header><img src="logo.png" alt="Évasion"><span class="lab">LAB · V20.4</span><button id="theme" aria-label="Changer le thème">◐</button></header>
-<main><section class="intro"><p class="eyebrow">L'ATELIER DU VOYAGE</p><h1>Ton prochain ailleurs.</h1><p>Un espace expérimental indépendant. Aucun lien avec tes données réelles.</p><span class="tag">Démonstration locale · hors ligne</span></section>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://ehdqdnvrqaoctfuhmchd.supabase.co; base-uri 'none'; form-action 'none'"><meta name="color-scheme" content="light dark"><title>Évasion Lab</title><link rel="stylesheet" href="style.css"></head>
+<body><header><img src="logo.png" alt="Évasion"><span class="lab">LAB · V20.5</span><button id="theme" aria-label="Changer le thème">◐</button></header>
+<main><section class="intro"><p class="eyebrow">L'ATELIER DU VOYAGE</p><h1>Ton prochain ailleurs.</h1><p>Un espace expérimental indépendant. Aucun lien avec tes données réelles.</p><span class="tag">Démonstration locale · indépendante</span></section>
 <nav><button id="tripsNav" class="selected">Mes voyages</button><button id="budgetNav">Budget</button><button id="planningNav">Planning</button></nav>
-<section id="view"></section></main>
+<button id="cloudToggle" type="button" aria-expanded="false">Connexion Lab (test)</button><section id="cloudPanel" class="panel" hidden></section><section id="view"></section></main>
 <footer>Évasion Lab · données fictives conservées uniquement sur cet appareil.</footer>
-<script src="model.js"></script><script src="app.js"></script></body></html>
+<script src="auth.js"></script><script src="cloud-ui.js"></script><script src="model.js"></script><script src="app.js"></script></body></html>

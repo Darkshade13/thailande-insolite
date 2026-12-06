@@ -25,6 +25,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check android/app/src/main/assets/lab/app.js
+          node --check android/app/src/main/assets/lab/cloud-ui.js
+          node android/lab/auth-test.cjs
           node android/lab/test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
@@ -55,13 +57,14 @@ jobs:
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
           grep -q "package: name='com.evasion.lab'" /tmp/lab-badging.txt
-          if grep -E "application-debuggable|android.permission.INTERNET" /tmp/lab-badging.txt; then exit 1; fi
+          if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
+          grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
-          cp "$APK" dist/Evasion-Lab-V20.4.apk
-          sha256sum dist/Evasion-Lab-V20.4.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V20.5.apk
+          sha256sum dist/Evasion-Lab-V20.5.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Lab-V20.4
+          name: Evasion-Lab-V20.5
           path: dist/
           if-no-files-found: error
           retention-days: 14

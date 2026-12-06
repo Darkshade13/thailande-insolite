@@ -31,10 +31,18 @@ public class MainActivity extends Activity {
   }); root.requestApplyInsets();
   applyTheme((getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
   WebView.setWebContentsDebuggingEnabled(false);
-  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(true);
+  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_NO_CACHE);
   WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
   web.setWebViewClient(new WebViewClient(){
-    @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r){return loader.shouldInterceptRequest(r.getUrl());}
+    @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r){Uri u=r.getUrl();
+      if("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())&&u.getPort()==-1&&u.getPath()!=null&&u.getPath().startsWith("/assets/lab/")){
+        WebResourceResponse local=loader.shouldInterceptRequest(u);if(local!=null)return local;
+      }
+      if(!r.isForMainFrame()&&"https".equals(u.getScheme())&&"ehdqdnvrqaoctfuhmchd.supabase.co".equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null){
+        String p=u.getPath(),m=r.getMethod();
+        if(("POST".equals(m)&&("/auth/v1/token".equals(p)||"/auth/v1/logout".equals(p)))||("GET".equals(m)&&("/rest/v1/evasion_accounts".equals(p)||"/rest/v1/evasion_trips".equals(p)))||("OPTIONS".equals(m)&&("/auth/v1/token".equals(p)||"/auth/v1/logout".equals(p)||"/rest/v1/evasion_accounts".equals(p)||"/rest/v1/evasion_trips".equals(p))))return null;
+      }
+      return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));}
     @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();return !("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())&&"/assets/lab/index.html".equals(u.getPath()));}
     @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();}
   });
