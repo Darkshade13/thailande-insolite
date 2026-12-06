@@ -119,5 +119,12 @@ function destinationIdeas(mode,requested,preferences){
  for(const q of queries){const matches=destinationMatches(q),exact=matches.filter(d=>searchText(d.name)===searchText(q));if(exact.length)exact.forEach(add);else if(matches.length)matches.forEach(add);else candidates.set("custom:"+searchText(q),{name:q,country:"",timezone:"",currency:"",tags:[],matched:[],score:0,catalog:false})}
  return [...candidates.values()].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"fr"));
 }
-const api={destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+function normalizeLocationResults(payload){
+ if(!payload||payload.source!=="GeoNames via Open-Meteo"||!Array.isArray(payload.results)||typeof payload.observedAt!=="string"||!Number.isFinite(Date.parse(payload.observedAt)))return [];
+ return payload.results.slice(0,10).filter(x=>x&&typeof x.id==="string"&&x.id.length<=40&&typeof x.name==="string"&&x.name.trim()&&x.name.length<=160&&typeof x.country==="string"&&typeof x.region==="string"&&typeof x.timezone==="string"&&Number.isFinite(x.latitude)&&Math.abs(x.latitude)<=90&&Number.isFinite(x.longitude)&&Math.abs(x.longitude)<=180).map(x=>{
+ let timezone=x.timezone;try{new Intl.DateTimeFormat("fr",{timeZone:timezone}).format()}catch{timezone=""}
+ return {id:x.id,name:x.name,country:x.country,countryCode:/^[A-Z]{2}$/.test(x.countryCode||"")?x.countryCode:"",region:x.region,timezone,currency:/^[A-Z]{3}$/.test(x.currency||"")?x.currency:"",latitude:x.latitude,longitude:x.longitude,source:payload.source,observedAt:payload.observedAt,catalog:false,matched:[],score:0};
+ });
+}
+const api={normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
