@@ -1,8 +1,8 @@
-# ÉVASION — Design System V1.0
+# ÉVASION — Design System V1.1
 
-**Date :** 5 décembre 2026  
-**Base technique inspectée :** V16.2, commit b7edfe11814c1bcd43a5d876490c1ae00145c03d.  
-**Statut :** charte de référence proposée à partir de la direction artistique acceptée ; les valeurs techniques détaillées ci-dessous sont les choix de conception à appliquer et à vérifier. Aucun changement de l'application dans ce commit.
+**Date :** 6 décembre 2026  
+**Bases techniques inspectées :** stable V19.19 (`441748709d4e243de7885d3f0fa28e7643b91445`), Lab V20.1 (`f1aca66e1c17f0062078c9e7f94b218950f3ff75`).
+**Statut :** référence commune Évasion / Évasion Lab. Direction marron prune et or verrouillée ; bleu sélectif. Mode clair Lab validé le 6 décembre. Les valeurs sont extraites du CSS existant ou explicitement identifiées comme règles d'harmonisation. Mise à jour documentaire uniquement : aucune modification des interfaces dans ce commit.
 
 ## 1. Intention et identité verrouillée
 Atlas premium, magazine de voyage, assistant personnel. Immersion par la photographie et la carte, efficacité par la hiérarchie. Une identité indépendante de tout pays. Les couleurs spécifiques aux destinations enrichissent les contenus, pas la structure de navigation.
@@ -12,30 +12,75 @@ Atlas premium, magazine de voyage, assistant personnel. Immersion par la photogr
 - Les logos ne servent pas d'arrière-plan décoratif, ne sont pas répétés dans chaque carte, et ne sont pas animés. Vérifier visibilité sur fond clair et sombre.
 - L'icône Android demeure distincte du logo dans l'interface ; pas d'icône en doublon dans la barre native si le logo web est déjà affiché.
 
-## 2. Couleurs et rôles
-| Rôle | Clair | Sombre |
-|---|---|---|
-| Fond général | #FAF5EB | #10272F |
-| Surface principale | #FFFFFF | #1D3C45 |
-| Surface secondaire | #E9F2EF | #25454D |
-| Texte principal | #073D48 | #F6EBDD |
-| Texte secondaire | #52686C | #AFC6C8 |
-| Action principale, fond | #073D48 | #9CDBD7 |
-| Action principale, texte | #FFFFFF | #10272F |
-| Lien / action secondaire | #086C72 | #9CDBD7 |
-| Or fonctionnel (texte) | #805A24 | #E4BF79 |
-| Or signature décoratif | #D4AA62 | #D4AA62 |
-| Turquoise décoratif | #159EA5 | #159EA5 |
-| Ambre décoratif | #E9A64C | #E9A64C |
-| Corail décoratif | #DC8070 | #DC8070 |
-| Bordure de séparation | #D4E1DD | #45616A |
-| Bordure de contrôle actif / focus | #086C72 | #9CDBD7 |
-| Succès texte | #216447 | #A5E4B9 |
-| Attention texte | #A54C1D | #FFD29B |
-| Erreur texte | #A12E37 | #FFB8B8 |
+## 2. Couleurs et rôles — référence V1.1 (prioritaire sur V1.0)
+L'ancienne palette structurelle pétrole/turquoise V1.0 est remplacée. La dominante permanente est le **marron prune #49363F**, avec surfaces chaudes, or signature et bleu royal/marine réservé aux accents utiles. Les deux applications partagent cette identité, indépendamment du pays du voyage.
 
-Utiliser les couleurs par rôle et non par écran. L'or métallique reste réservé au logo ; pas de cadre doré systématique, d'effet 3D généralisé ni de fond sombre noir/violet. Les couleurs d'états doivent rester accompagnées d'un libellé et d'un pictogramme. Vérifier le contraste de tout état interactif.
-Contrastes calculés (sRGB/WCAG, arrondis) : pétrole/ivoire 10,92:1 ; secondaire/ivoire 5,44:1 ; blanc/pétrole 11,86:1 ; lien foncé/blanc 6,18:1 ; or fonctionnel/ivoire 5,67:1 ; texte ivoire/nuit 13,19:1 ; secondaire/surface sombre 6,58:1 ; or clair/surface sombre 6,74:1. L'or décoratif sur blanc (2,16:1) et le turquoise décoratif sur blanc (3,25:1) ne servent donc pas aux petits textes. Cible AA : 4,5:1 pour texte courant, 3:1 pour grands textes et éléments graphiques essentiels.
+### 2.1 Palette sombre — valeurs de référence relevées dans V19.19
+| Rôle | HEX |
+|---|---|
+| Marron prune signature / surface principale | #49363F |
+| Fond de départ du dégradé stable | #42343E |
+| Fond de formulaire | #302630 |
+| Carte intérieure | #392D36 |
+| Panneau / surface secondaire | #51404A |
+| Surface relevée | #604955 |
+| Sélection | #644C5B |
+| Bordure | #9A7F8B |
+| Texte principal | #F6EEE8 |
+| Texte secondaire | #DDCCD2 |
+| Action principale chaude (stable authentifiée) | #E8AD98 |
+| Texte de l'action principale | #332320 |
+| CTA création de voyage | #654B59 |
+| Lien chaud | #E9C9AA |
+| Or fonctionnel | #F0CD8D |
+| Or signature décoratif | #D4AF70 |
+| Or interrupteur actif | #B18A55 |
+
+### 2.2 Palette claire — mode Lab validé, à préserver
+| Rôle | HEX |
+|---|---|
+| Fond général | #F4EDE7 |
+| Surface claire | #FFFAF6 |
+| Texte principal | #46353E |
+| Texte secondaire | #715F68 |
+| Bordure | #E4D7CE |
+| Or fonctionnel (Lab actuel, contraste à vérifier) | #A47B44 |
+| Or fonctionnel foncé stable (préférer pour petits textes si nécessaire) | #80521D |
+| Action prune stable | #674955 |
+| Sélection douce stable | #EFE1E4 |
+| Champ stable | #F8F1EF |
+| Bleu bouton Lab actuel | #284C78 |
+| Reflet bleu bouton Lab actuel | #597CA2 |
+
+Le mode clair de Lab est conservé tel que validé, notamment ses surfaces ivoire et chaudes. Ne pas imposer une refonte du clair pour le faire correspondre pixel par pixel à la stable.
+
+### 2.3 Accents et usages spécifiques (V19.19)
+| Usage | HEX |
+|---|---|
+| Bleu royal | #294E91 |
+| Bleu marine | #233956 |
+| Bleu intermédiaire | #304B76 |
+| Reflet bleu | #416AA7 |
+| Bleu clair de sélection ciblée | #A8C4F1 |
+| Cartes devises claires THB / EUR | #DCE7F8 / #E7EEF9 |
+| Cartes devises sombres THB / EUR | #304B76 / #233956 |
+| Texte doré cartes devises sombres | #E5C48F |
+| Texte brun cartes devises claires | #61431E |
+| Fond carte géographique clair / sombre | #F5EBDD / #B3A58D |
+| Eau cartographique clair / sombre | #B6D3E5 / #214E69 |
+| Repère cartographique or | #E7BF7E |
+| Végétation cartographique sombre | #607958 |
+
+Dégradés et reflets : préserver le fond chaud V19.19 (reflet cuivre #A26A596B, dégradé #42343E → #3B3947 → #344F4D et reflet discret #458A8177) là où déjà validé ; pas de panneau ni bandeau système vert, pas de vert comme couleur d'action générique. Le vert reste autorisé pour les cartes géographiques, les photographies, la nature et les états de succès. Le bleu n'est pas la dominante du fond ou du thème sombre ; il sert aux accents ciblés (convertisseur, cartes de devises, Spotify, transports, etc.). Les deux devises du convertisseur utilisent la famille bleue, non des palettes opposées.
+
+### 2.4 Règles d'application
+- Barres système Android haut et bas synchronisées avec le thème (clair : ivoire chaud ; sombre : prune). Référence d'harmonisation Lab : haut #49363F, bas #352930 en sombre ; haut #FFFAF6, bas #F4EDE7 en clair.
+- Connexion : palette chaude et or, sans bleu dominant ; préserver le rendu stable validé. Boutons principaux et sélection utilisent les tokens prune/chauds, sauf accents bleus explicitement validés.
+- Logo horizontal V0 et icône V0 restent distincts et intacts ; centrage optique du mot ÉVASION, adaptation technique du masque Android sans redessin. Cadre or régulier sans découpage ni grand anneau extérieur. Validation sur téléphone requise.
+- Photos réelles en HD ; texte sur image avec couleur adaptée et ombre de police, sans rectangle noir systématique. Préserver la vraie carte et sa palette géographique indépendante ; pas de motif hexagonal ajouté sur la carte.
+- Couleurs sémantiques (référence V1 conservée, à vérifier sur nouvelles surfaces) : succès clair #216447 / sombre #A5E4B9 ; attention clair #A54C1D / sombre #FFD29B ; erreur clair #A12E37 / sombre #FFB8B8. Toujours associer un libellé et un pictogramme.
+- L'or métallique reste réservé au logo ; or décoratif ≠ or fonctionnel. Vérifier WCAG AA sur chaque combinaison effective : 4,5:1 pour texte courant, 3:1 pour grands textes et éléments graphiques essentiels. Les anciens ratios V1.0 ne valident pas les nouvelles couleurs.
+- Centraliser les tokens pour les nouveaux composants et les vérifier dans les modes clair, sombre et automatique. Toute nouvelle couleur structurelle doit être documentée ; ne pas créer de palette concurrente dans Lab.
 
 ## 3. Typographie
 Titres éditoriaux : Georgia, serif, 500–600, interligne 1,1–1,2. Interface : system-ui, sans-serif (Roboto sur Android), 400–650, interligne 1,4–1,55. Polices système pour disponibilité hors connexion. Pas de manuscrite ni d'italique généralisé. Logo = image officielle, jamais du texte reconstitué.
@@ -53,13 +98,13 @@ Prix/heures : chiffres tabulaires ; devise explicite ; pas de troncature des mon
 ## 4. Grille et composants
 Unité 4 px. Espacements autorisés : 4, 8, 12, 16, 20, 24, 32, 40. Marges latérales 16 px (12 sur écran étroit), 8–12 px entre cartes, 20–24 px entre sections. Grille 2 colonnes uniquement si chaque carte reste lisible ; une colonne sinon. Sur grand écran limiter les longues lignes et adapter la grille au contenu plutôt qu'étirer l'interface.
 Rayons : 8 px pour petites vignettes ; 12 px pour champs, boutons et filtres ; 16 px pour cartes ; 20 px pour couvertures. Pilules uniquement pour filtres courts et états. Ombres fines, une seule profondeur dominante. Bordures discrètes. Pas de décorations sans fonction.
-Actions : primaire remplie pétrole ; secondaire contour ; tertiaire lien ou icône + libellé ; destructrice rouge explicite avec confirmation si irréversible. Cible tactile 44 × 44 px au minimum visé (48 pour commandes principales), y compris croix, chevrons, filtres, cartes. Pas de boutons factices ni de couleur seule pour signifier l'action.
+Actions : primaire remplie prune/chaude, ou accent bleu ciblé selon la section 2 ; secondaire contour ; tertiaire lien ou icône + libellé ; destructrice rouge explicite avec confirmation si irréversible. Cible tactile 44 × 44 px au minimum visé (48 pour commandes principales), y compris croix, chevrons, filtres, cartes. Pas de boutons factices ni de couleur seule pour signifier l'action.
 Chaque bouton possède états repos, survol si souris, appui, focus visible, désactivé avec raison, chargement, succès, échec. Chargement empêche doubles soumissions. Les formulaires conservent la saisie lors d'erreur, labels persistants, messages près du champ, clavier adapté, validation non destructrice.
 Icônes SVG cohérentes, traits 1,75–2 px, tailles 20/24 px, libellé ou nom accessible. Un pictogramme n'est pas un substitut à une information critique. Ne pas remplacer les icônes de navigation par des emojis.
 Transitions 120–200 ms ; pas de mouvement décoratif infini. Respecter prefers-reduced-motion. Le contenu ne saute pas au chargement ; squelette à dimensions stables. Sur mobile, feuilles modales avec fermeture accessible, défilement interne, retour Android, focus restauré.
 
 ## 5. Photographie et destinations
-Photographies authentiques et attribuées selon licence ; image réelle du lieu ou de l'hôtel, pas de confusion entre établissements. Pas de photographie inventée présentée comme réelle. Préférer une couverture immersive 16:9 ou 3:2 avec recadrage object-fit: cover et point focal adapté ; cartes hôtels 4:3 ; vignettes de parcours compactes. Texte sur photo uniquement si contraste garanti par voile dégradé local. Conserver lisibilité des paysages et des couleurs en mode sombre. Fallback neutre et nom du lieu quand image indisponible. Chargement différé sous la ligne de flottaison, dimensions déclarées, images optimisées, cache seulement pour ressources publiques autorisées.
+Photographies authentiques et attribuées selon licence ; image réelle du lieu ou de l'hôtel, pas de confusion entre établissements. Pas de photographie inventée présentée comme réelle. Préférer une couverture immersive 16:9 ou 3:2 avec recadrage object-fit: cover et point focal adapté ; cartes hôtels 4:3 ; vignettes de parcours compactes. Texte sur photo uniquement si contraste garanti par couleur adaptative et ombre portée de la police, sans fond noir systématique. Conserver lisibilité des paysages et des couleurs en mode sombre. Fallback neutre et nom du lieu quand image indisponible. Chargement différé sous la ligne de flottaison, dimensions déclarées, images optimisées, cache seulement pour ressources publiques autorisées.
 Palettes de contenu, jamais utilisées comme couleurs de texte sans contrôle de contraste :
 - Khao Yai : #214E3B #527E57 #B9C990 #D9BA7C
 - Ayutthaya : #864C36 #BD7652 #E2B17A #F4E4CE
@@ -112,4 +157,4 @@ Statuts confirmés, à organiser, en attente, terminé, payé et à payer resten
 - Une version n'est déclarée terminée que sur preuves : commit, tests, publication et test réel distincts. Identifier explicitement tout écart restant.
 
 ## 10. Gouvernance
-Logo V0 et icône V0 verrouillés ; charte V1.0 évolutive séparément. Les choix majeurs de direction graphique sont soumis à validation ; les décisions techniques mineures restent documentées. Ajouter des composants à la charte au lieu de créer des variantes ad hoc. Aucun écran ni état ne doit être considéré secondaire dans la qualité de finition.
+Logo V0 et icône V0 verrouillés ; charte V1.1 commune évolutive séparément. Les choix majeurs de direction graphique sont soumis à validation ; les décisions techniques mineures restent documentées. Ajouter des composants à la charte au lieu de créer des variantes ad hoc. Aucun écran ni état ne doit être considéré secondaire dans la qualité de finition.
