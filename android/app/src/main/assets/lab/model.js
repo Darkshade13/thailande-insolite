@@ -89,5 +89,21 @@ const paceLabels={any:"Sans préférence",relaxed:"Détendu",balanced:"Équilibr
 function tripPreferences(p){const adults=Number(p.adults),children=Number(p.children),budget=p.budget===""||p.budget===null?null:Number(p.budget),budget_currency=String(p.budget_currency||"").trim().toUpperCase(),origin=String(p.origin||"").trim(),notes=String(p.notes||"").trim();
  if(!Number.isInteger(adults)||adults<1||adults>20||!Number.isInteger(children)||children<0||children>20||budget!==null&&(!Number.isFinite(budget)||budget<0||budget>1e9||Math.abs(budget*100-Math.round(budget*100))>0.0001)||!/^[A-Z]{3}$/.test(budget_currency)||origin.length>160||notes.length>2000||!Object.hasOwn(paceLabels,p.pace)||!Object.hasOwn(comfortLabels,p.comfort)||!Object.hasOwn(priorityLabels,p.priority)||!Array.isArray(p.interests)||p.interests.some(x=>!Object.hasOwn(interestLabels,x)))throw Error("Vérifie les voyageurs, le budget et les préférences.");
  return {adults,children,budget,budget_currency,origin,pace:p.pace,comfort:p.comfort,interests:[...new Set(p.interests)],priority:p.priority,notes};}
-const api={tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// A market comparison is valid only for a matching, sufficiently supported search.
+function budgetContext(trip,p){const period=trip.period||{};return {destination:searchText(trip.destination),origin:searchText(p.origin),dateMode:period.mode,start:period.start||null,end:period.end||null,monthFrom:period.monthFrom||null,monthTo:period.monthTo||null,nights:period.nights,adults:p.adults,children:p.children,currency:p.budget_currency}}
+function budgetDiagnostic(trip,p,market=null,now=Date.now()){
+ const context=budgetContext(trip,p),travelers=p.adults+p.children,nights=context.nights;
+ const base={context,travelers,nights,perTraveler:p.budget===null?null:p.budget/travelers,perTravelerNight:p.budget===null||!nights?null:p.budget/travelers/nights};
+ if(p.budget===null)return {...base,status:"no-budget"};
+ if(p.comfort==="any")return {...base,status:"no-comfort"};
+ if(!market||!market.context||Object.keys(context).some(k=>market.context[k]!==context[k])||!Number.isFinite(market.observedAt)||market.observedAt>now||now-market.observedAt>72*3600000||!Array.isArray(market.tiers))return {...base,status:"unverified"};
+ const levels=["budget","standard","premium","luxury"];
+ const usable=market.tiers.filter(t=>levels.includes(t.level)&&Number.isInteger(t.sampleCount)&&t.sampleCount>=3&&Number.isFinite(t.low)&&Number.isFinite(t.median)&&Number.isFinite(t.high)&&t.low>=0&&t.low<=t.median&&t.median<=t.high&&t.complete===true&&Array.isArray(t.sources)&&new Set(t.sources.filter(s=>typeof s==="string"&&/^https:\/\//.test(s))).size>=2);
+ const target=usable.find(t=>t.level===p.comfort);
+ if(!target)return {...base,status:"unverified"};
+ if(p.budget>=target.low)return {...base,status:p.budget>=target.median?"within":"tight",target};
+ const lower=usable.filter(t=>levels.indexOf(t.level)<levels.indexOf(p.comfort)&&p.budget>=t.low).sort((a,b)=>levels.indexOf(b.level)-levels.indexOf(a.level))[0]||null;
+ return {...base,status:"below",target,alternative:lower?.level||null,additional:Math.max(0,target.median-p.budget)};
+}
+const api={budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
