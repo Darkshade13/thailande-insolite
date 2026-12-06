@@ -594,7 +594,7 @@ function scenarioContext(trip,stages){
 }
 function compareTripScenario(trip,stages,bookings,expenses,profile,raw){
  const c=scenarioContext(trip,stages);if(!c||!Array.isArray(bookings)||!Array.isArray(expenses))return {status:"unavailable"};
- if(!raw||!Array.isArray(raw.allocations)||raw.allocations.length!==stages.length||new Set(raw.allocations.map(a=>a.id)).size!==stages.length||raw.allocations.some(a=>!c.stages.some(s=>s.id===a.id)||!Number.isInteger(a.nights)||a.nights<0||a.nights>c.nights)||raw.allocations.reduce((n,a)=>n+a.nights,0)!==c.nights)return {status:"invalid-allocation"};
+ if(!raw||!Array.isArray(raw.allocations)||raw.allocations.length!==stages.length||raw.allocations.some(a=>!a||typeof a!=="object")||new Set(raw.allocations.map(a=>a.id)).size!==stages.length||raw.allocations.some(a=>!c.stages.some(s=>s.id===a.id)||!Number.isInteger(a.nights)||a.nights<0||a.nights>c.nights)||raw.allocations.reduce((n,a)=>n+a.nights,0)!==c.nights)return {status:"invalid-allocation"};
  const estimate=(v,max)=>v===null||v===undefined||v===""?null:typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max?v:NaN;
  const amount=estimate(raw.amount,1e9),travelMinutes=estimate(raw.travelMinutes,525600),currency=profile?.budget_currency||trip.currency||null,comfort=raw.comfort||"unknown";
  if(Number.isNaN(amount)||Number.isNaN(travelMinutes)||travelMinutes!==null&&!Number.isInteger(travelMinutes)||amount!==null&&(!/^[A-Z]{3}$/.test(currency||"")||Math.abs(amount*100-Math.round(amount*100))>1e-4)||!["unknown","budget","standard","premium","luxury"].includes(comfort))return {status:"invalid-estimate"};
