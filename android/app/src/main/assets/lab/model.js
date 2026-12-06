@@ -162,7 +162,7 @@ const costSlots=[["outbound-return","Transport aller-retour"],["stay","Hébergem
 function fareResearchPlan(trip,p,locations){
  const periods=dateSearchCandidates(trip.period),rows=Array.isArray(locations)?locations:[];
  const destinations=rows.filter(d=>d&&typeof d.name==="string"&&d.name.trim()).slice(0,40).map(d=>({name:d.name,country:d.country||"",locationId:d.id||null,latitude:Number.isFinite(d.latitude)?d.latitude:null,longitude:Number.isFinite(d.longitude)?d.longitude:null}));
- return {version:1,context:budgetContext(trip,p),destinations,periods,slots:costSlots.map(([id,label])=>({id,label})),providers:fareProviders.map(x=>({...x})),missing:[...(!p.origin?["Ville ou aéroport de départ"]:[]),...(p.children>0?["Âges des enfants aux dates du voyage"]:[]),...(!destinations.length?["Destination"]:[])],status:"awaiting-provider"};
+ return {version:1,context:budgetContext(trip,p),destinations,periods,flightRoutingPriority:flightRoutingPreference(p),slots:costSlots.map(([id,label])=>({id,label})),providers:fareProviders.map(x=>({...x})),missing:[...(!p.origin?["Ville ou aéroport de départ"]:[]),...(p.children>0?["Âges des enfants aux dates du voyage"]:[]),...(!destinations.length?["Destination"]:[])],status:"awaiting-provider"};
 }
 function normalizeFareOffer(raw,context,now=Date.now()){
  if(!raw||!context||raw.mode!=="live"||raw.availability!=="available"||!fareProviders.some(p=>p.id===raw.provider)||typeof raw.id!=="string"||!raw.id.trim()||raw.id.length>200||!costSlots.some(s=>s[0]===raw.slot)||typeof raw.label!=="string"||!raw.label.trim()||raw.label.length>250||raw.partyTotal!==true||raw.taxesIncluded!==true||raw.mandatoryFeesKnown!==true||raw.requiredExtrasIncluded!==true||!Number.isFinite(raw.amount)||raw.amount<0||raw.amount>1e9||Math.abs(raw.amount*100-Math.round(raw.amount*100))>0.0001||raw.currency!==context.currency||!/^[A-Z]{3}$/.test(raw.currency)||!Number.isFinite(raw.observedAt)||raw.observedAt>now||now-raw.observedAt>24*3600000||!Number.isFinite(raw.expiresAt)||raw.expiresAt<=now||raw.expiresAt<raw.observedAt||!raw.context)return null;
@@ -289,5 +289,34 @@ function normalizeRoadRoute(payload,from,to,now=Date.now()){
  const observed=Date.parse(r.observedAt);if(!Number.isFinite(observed)||observed>now+60000||now-observed>7*86400000)return null;
  return {minutes:Math.ceil(r.durationSeconds/60),distanceKm:Math.round(r.distanceMeters/100)/10,source:"openrouteservice",mode:"driving-car",observedAt:r.observedAt,verified:false,from:{latitude:from.latitude,longitude:from.longitude},to:{latitude:to.latitude,longitude:to.longitude}};
 }
-const api={geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Round-trip pricing is a research priority, not an assumption that it is always cheaper.
+function flightRoutingPreference(profile){return ["budget","standard"].includes(profile?.comfort)||profile?.priority==="price"?"roundtrip-first":"best-fit"}
+function flightGatewayPlan(stops,profile,returnToFirst=flightRoutingPreference(profile)==="roundtrip-first"){
+ if(!Array.isArray(stops)||!stops.length||stops.some(x=>!x||typeof x.name!=="string"||!x.name.trim()))throw Error("Étapes invalides.");
+ const first=stops[0].name,last=stops.at(-1).name;
+ const closed=Boolean(returnToFirst);
+ return {priority:flightRoutingPreference(profile),draftGateway:closed?"same-airport":"open",arrivalCity:first,departureCity:closed?first:last,arrivalAirport:null,departureAirport:null,originAirport:null,returnTransfer:closed&&searchText(first)!==searchText(last)?{from:last,to:first,amount:null,durationMinutes:null,status:"to-research"}:null,requiresAirportResolution:true,confirmed:false};
+}
+function flightGatewayCandidates(stops,profile){
+ const closed=flightGatewayPlan(stops,profile,true),open=flightGatewayPlan(stops,profile,false);
+ // Different airport within one city can still matter. Resolve actual IATA codes before live search.
+ return flightRoutingPreference(profile)==="roundtrip-first"?[closed,open]:[open,closed];
+}
+function comparableGatewayCost(candidate,context,now=Date.now()){
+ if(!candidate||!context||!["roundtrip","open-jaw"].includes(candidate.kind)||candidate.mode!=="live"||candidate.available!==true||candidate.partyTotal!==true||candidate.feesIncluded!==true||candidate.currency!==context.currency||!candidate.context||!Number.isFinite(candidate.observedAt)||candidate.observedAt>now||now-candidate.observedAt>86400000||!Number.isFinite(candidate.expiresAt)||candidate.expiresAt<=now||candidate.expiresAt<candidate.observedAt)return null;
+ for(const k of ["origin","destination","start","end","adults","children","currency"])if(candidate.context[k]!==context[k])return null;
+ if(context.children>0&&(!Array.isArray(context.childAges)||context.childAges.length!==context.children||JSON.stringify(candidate.context.childAges)!==JSON.stringify(context.childAges)))return null;
+ const airports=[candidate.outboundOrigin,candidate.arrivalAirport,candidate.departureAirport,candidate.returnAirport];if(airports.some(x=>typeof x!=="string"||!/^[A-Z]{3}$/.test(x))||candidate.outboundOrigin!==candidate.returnAirport||candidate.kind==="roundtrip"&&candidate.arrivalAirport!==candidate.departureAirport||candidate.kind==="open-jaw"&&candidate.arrivalAirport===candidate.departureAirport)return null;
+ if(candidate.kind==="roundtrip"&&candidate.singleBooking!==true||candidate.connectionFeasible!==true||candidate.groundTransfersComplete!==true||candidate.extraNightsComplete!==true)return null;
+ const fields=["flightTotal","gatewayTransferTotal","extraNightTotal","otherRequiredTotal"];if(fields.some(k=>!Number.isFinite(candidate[k])||candidate[k]<0||candidate[k]>1e9||Math.abs(candidate[k]*100-Math.round(candidate[k]*100))>0.0001))return null;
+ // Zero requires explicit complete scope above; missing fields are never zero.
+ return {kind:candidate.kind,total:fields.reduce((s,k)=>s+Math.round(candidate[k]*100),0)/100,currency:candidate.currency};
+}
+function chooseGatewayQuote(candidates,context,profile,now=Date.now()){
+ const eligible=(Array.isArray(candidates)?candidates:[]).map(x=>comparableGatewayCost(x,context,now)).filter(Boolean);
+ if(!eligible.some(x=>x.kind==="roundtrip")||!eligible.some(x=>x.kind==="open-jaw"))return {status:"insufficient-evidence",preferredSearch:flightRoutingPreference(profile),choice:null};
+ eligible.sort((a,b)=>a.total-b.total||(flightRoutingPreference(profile)==="roundtrip-first"?Number(b.kind==="roundtrip")-Number(a.kind==="roundtrip"):0));
+ return {status:"compared",choice:eligible[0]};
+}
+const api={flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
