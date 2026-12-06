@@ -118,3 +118,7 @@ const now=Date.parse("2026-12-06T12:00:00Z"),raw={base:"EUR",quote:"THB",rate:38
 {
 const trip={...dpTrip,timezone:"Asia/Tokyo"},now=Date.parse("2027-04-09T16:00:00Z"),s=M.tripHomeSummary(trip,dpStages,[...auditHotels,auditTransport],now);assert.equal(s.today,"2027-04-10");assert.equal(s.phase,"stay");assert.equal(s.dayNumber,1);assert.equal(M.tripHomeSummary(trip,dpStages,null,now).pending,null);assert.equal(M.tripHomeSummary(trip,dpStages,[],Date.parse("2027-04-08T12:00:00Z")).daysUntil,2);assert.equal(M.homeLocalDay("Invalid/Zone",now),null);assert.equal(M.tripHomeSummary({...trip,timezone:"Invalid/Zone"},dpStages,[],now).phase,"undetermined");assert.equal(M.destinationPhoto("Thaïlande").name,"Baie de Phang Nga · Thaïlande");console.log("PASS: home phase, destination timezone, unavailable bookings and approved country cover");
 }
+
+{
+const events=[{id:"h",kind:"hotel",title:"Hôtel",day:"2027-04-10",end_day:"2027-04-14",destination_id:"a",confidence:"confirmed"},{id:"t",kind:"transport",title:"Trajet",day:"2027-04-13",end_day:"2027-04-14",local_time:"19:35"}];const view=M.planningDayView(dpStages,events,"2027-04-14");assert.equal(view.entries.length,2);assert.equal(view.departure.length,1);assert.equal(view.overnight.length,0);assert.equal(view.entries.find(x=>x.event.id==="t").time,null);assert.equal(M.hotelCardData(dpTrip,dpStages,events[0],[],[]).nights,4);assert.equal(M.hotelCardData(dpTrip,dpStages,events[1],[],[]),null);console.log("PASS: day continuity, checkout distinction, hotel facts without invented hours");
+}
