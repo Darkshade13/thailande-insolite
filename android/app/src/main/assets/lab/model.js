@@ -366,7 +366,7 @@ function dailyProgramme(trip,stages,profile,bookings,date){
   if(profile?.pace==="relaxed")add("Temps libre","Conserver une marge pour le repos et les imprévus.");
  }
  if(transport.length&&transition)warnings.push("Vérifie que la réservation de transport correspond au changement d’étape.");
- return {date,type,stages:active.map(s=>({id:s.id,name:s.name})),ideas,warnings,bookingCount:events.length,confirmed:false};
+ return {date,type,stages:active.map(s=>({id:s.id,name:s.name})),ideas,warnings,bookingCount:events.length,nonHotelBookingCount:nonHotel.length,confirmed:false};
 }
 const advisoryCountryNames={"japon":"JP","thailande":"TH","portugal":"PT","italie":"IT","espagne":"ES","grece":"GR","maroc":"MA","turquie":"TR","islande":"IS","etats-unis":"US","canada":"CA","singapour":"SG","vietnam":"VN","indonesie":"ID","afrique du sud":"ZA","australie":"AU","emirats arabes unis":"AE","mexique":"MX","france":"FR"};
 function advisoryCountry(location){if(typeof location?.countryCode==="string"&&/^[A-Z]{2}$/.test(location.countryCode))return location.countryCode;return advisoryCountryNames[searchText(location?.country)]||null}
@@ -505,7 +505,7 @@ function excursionReservationDraft(raw,context){
 }
 // An explicit planning simulation, not a road route or a booking timetable.
 function optimizeDaySector(programme,places,settings={}){
- if(!programme||programme.type!=="stay"||programme.stages?.length!==1||programme.bookingCount!==0||!programme.ideas?.some(x=>x.kind==="idea")||programme.ideas.some(x=>x.kind==="logistics"||x.kind==="wish"))return {status:"blocked"};
+ if(!programme||programme.type!=="stay"||programme.stages?.length!==1||programme.nonHotelBookingCount!==0||!programme.ideas?.some(x=>x.kind==="idea")||programme.ideas.some(x=>x.kind==="logistics"||x.kind==="wish"))return {status:"blocked"};
  if(!Array.isArray(places)||places.length<1||places.length>4||!places.every(p=>geoPoint(p)&&typeof p.id==="string"&&p.id&&placeEvidence(p).length)||new Set(places.map(p=>p.id)).size!==places.length)return {status:"invalid-places"};
  if(places.some((p,i)=>places.slice(i+1).some(q=>geoDistance(p,q)>1.5)))return {status:"outside-sector"};
  const minute=v=>typeof v==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):null;
