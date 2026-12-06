@@ -1,0 +1,20 @@
+name: Évasion Lab — tests rapides
+on:
+  push:
+    branches: [evasion-lab-v20]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: JavaScript syntax and regression tests (no APK)
+        run: |
+          set -euo pipefail
+          for f in android/app/src/main/assets/lab/*.js; do node --check "$f"; done
+          node android/lab/auth-test.cjs
+          node android/lab/test.cjs
+          if grep -R -E 'mexqzljaoinkgfmbjodf|darkshade13.github.io' android/app/src/main/assets/lab android/app/src/main/java/fr/evasion/carnet/MainActivity.java; then exit 1; fi

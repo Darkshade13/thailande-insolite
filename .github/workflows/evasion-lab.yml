@@ -1,7 +1,5 @@
 name: Évasion Lab APK
 on:
-  push:
-    branches: [evasion-lab-v20]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +19,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Check standalone local demo and prepare brand assets
+      - name: Check connected Lab and prepare brand assets
         run: |
           set -euo pipefail
           node --check android/app/src/main/assets/lab/app.js
