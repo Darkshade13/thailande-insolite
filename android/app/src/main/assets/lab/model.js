@@ -468,5 +468,28 @@ function excursionResearch(location,theme){
  const q=encodeURIComponent(query);
  return {theme,destination,query,status:"external-search",offers:[],providers:[{name:"GetYourGuide",url:"https://www.getyourguide.com/s/?q="+q},{name:"Viator",url:"https://www.viator.com/searchResults/all?text="+q}]};
 }
-const api={excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Manual comparison, scoped to a single day and travel party; never a live supplier quote.
+function normalizeExcursionComparison(raw,context){
+ if(!raw||!context||!validDate(context.day)||!Number.isInteger(context.travelers)||context.travelers<1||context.travelers>100||typeof context.destinationId!=="string"||!context.destinationId)throw Error("Contexte de comparaison incomplet.");
+ const str=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
+ const title=str(raw.title,160),provider=str(raw.provider,100);
+ if(!title||!provider)throw Error("Renseigne le nom de l’expérience et du prestataire.");
+ const numeric=(v,min,max,integer=false)=>{if(v===null||v===undefined||String(v).trim()==="")return null;const n=Number(v);if(!Number.isFinite(n)||n<min||n>max||(integer&&!Number.isInteger(n)))throw Error("Valeur numérique invalide.");return n};
+ const amount=numeric(raw.amount,0,1e9),currency=str(raw.currency,3).toUpperCase(),rating=numeric(raw.rating,0,5),reviews=numeric(raw.reviews,0,1e8,true),duration=numeric(raw.duration,1,10080,true);
+ if(amount!==null&&(!/^[A-Z]{3}$/.test(currency)||Math.abs(amount*100-Math.round(amount*100))>1e-4))throw Error("Prix ou devise invalide.");
+ let url="";if(str(raw.url,2048)){try{const v=new URL(str(raw.url,2048));if(v.protocol!=="https:"||v.username||v.password||v.port||!v.hostname.includes("."))throw Error();url=v.href}catch{throw Error("Lien HTTPS public invalide.")}}
+ const choice=(v,allowed)=>allowed.includes(v)?v:"unknown";
+ const priceBasis=choice(raw.priceBasis,["party-total","per-person"]),fees=choice(raw.fees,["included","excluded"]);
+ const availability=choice(raw.availability,["reported-available","reported-unavailable"]),cancellation=choice(raw.cancellation,["free","paid","none"]),privacy=choice(raw.privacy,["private","shared"]);
+ const day=validDate(raw.day)?raw.day:null,travelers=numeric(raw.travelers,1,100,true);
+ const comparable=amount!==null&&priceBasis==="party-total"&&fees==="included"&&day===context.day&&travelers===context.travelers;
+ return {title,provider,url,amount,currency:amount===null?null:currency,rating,reviews,duration,priceBasis,fees,availability,cancellation,privacy,includes:str(raw.includes,500),cancellationDetails:str(raw.cancellationDetails,250),day,travelers,destinationId:context.destinationId,comparable,source:"manual",verified:false};
+}
+function compareExcursions(offers,context){
+ const rows=(Array.isArray(offers)?offers:[]).slice(0,6).map(o=>normalizeExcursionComparison(o,context));
+ const groups={};for(const o of rows)if(o.comparable&&o.availability!=="reported-unavailable")(groups[o.currency]??=[]).push(o);
+ const priceGroups=Object.entries(groups).filter(([,v])=>v.length>=2).map(([currency,v])=>({currency,lowest:Math.min(...v.map(o=>o.amount)),count:v.length}));
+ return {rows,priceGroups,verified:false,qualityWinner:null};
+}
+const api={normalizeExcursionComparison,compareExcursions,excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
