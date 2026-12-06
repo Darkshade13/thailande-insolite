@@ -1,3 +1,2 @@
-V20.88
-Republication after artifact 16015331178 returned HTTP 404. Same application and signing identity; verify actual ZIP retrieval.
-Source 944eebd1dc303ce86c54162219d431bcc7b3ec19
+V20.89
+Audit des derniers correctifs : favoris de départ, budget, saison, sélection et données géographiques. Signature permanente et contrôle du ZIP conservés.
