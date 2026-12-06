@@ -43,11 +43,26 @@ public class MainActivity extends Activity {
         if(("POST".equals(m)&&("/auth/v1/token".equals(p)||"/auth/v1/logout".equals(p)||"/rest/v1/rpc/evasion_create_trip_v20".equals(p)||"/rest/v1/rpc/evasion_add_destination_v20".equals(p)||"/rest/v1/rpc/evasion_edit_expense_v20".equals(p)||"/rest/v1/rpc/evasion_add_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_edit_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_reservation_price_v20".equals(p)||"/rest/v1/rpc/evasion_add_expense_v20".equals(p)||"/rest/v1/rpc/evasion_relink_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_create_personalized_trip_v20".equals(p)||"/rest/v1/rpc/evasion_get_preferences_v20".equals(p)||"/rest/v1/rpc/evasion_archive_trip_v20".equals(p)||"/rest/v1/rpc/evasion_regenerate_budget_v20".equals(p)||"/functions/v1/evasion-location-search".equals(p)||"/functions/v1/evasion-seasonal-context".equals(p)||"/functions/v1/evasion-event-search".equals(p)||"/rest/v1/rpc/evasion_create_itinerary_trip_v20".equals(p)||"/functions/v1/evasion-road-route".equals(p)||"/functions/v1/evasion-travel-advice".equals(p)||"/functions/v1/evasion-place-discovery".equals(p)||"/functions/v1/evasion-experience-discovery".equals(p)))||("GET".equals(m)&&("/rest/v1/evasion_accounts".equals(p)||"/rest/v1/evasion_trips".equals(p)||"/rest/v1/evasion_expenses".equals(p)||"/rest/v1/evasion_destinations".equals(p)||"/rest/v1/evasion_events".equals(p)||"/rest/v1/evasion_sources".equals(p)))||("OPTIONS".equals(m)&&("/auth/v1/token".equals(p)||"/auth/v1/logout".equals(p)||"/rest/v1/evasion_accounts".equals(p)||"/rest/v1/evasion_trips".equals(p)||"/rest/v1/evasion_expenses".equals(p)||"/rest/v1/evasion_destinations".equals(p)||"/rest/v1/evasion_events".equals(p)||"/rest/v1/evasion_sources".equals(p)||"/rest/v1/rpc/evasion_create_trip_v20".equals(p)||"/rest/v1/rpc/evasion_add_destination_v20".equals(p)||"/rest/v1/rpc/evasion_edit_expense_v20".equals(p)||"/rest/v1/rpc/evasion_add_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_edit_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_reservation_price_v20".equals(p)||"/rest/v1/rpc/evasion_add_expense_v20".equals(p)||"/rest/v1/rpc/evasion_relink_reservation_v20".equals(p)||"/rest/v1/rpc/evasion_create_personalized_trip_v20".equals(p)||"/rest/v1/rpc/evasion_get_preferences_v20".equals(p)||"/rest/v1/rpc/evasion_archive_trip_v20".equals(p)||"/rest/v1/rpc/evasion_regenerate_budget_v20".equals(p)||"/functions/v1/evasion-location-search".equals(p)||"/functions/v1/evasion-seasonal-context".equals(p)||"/functions/v1/evasion-event-search".equals(p)||"/rest/v1/rpc/evasion_create_itinerary_trip_v20".equals(p)||"/functions/v1/evasion-road-route".equals(p)||"/functions/v1/evasion-travel-advice".equals(p)||"/functions/v1/evasion-place-discovery".equals(p)||"/functions/v1/evasion-experience-discovery".equals(p))))return null;
       }
       return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));}
-    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();return !("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())&&"/assets/lab/index.html".equals(u.getPath()));}
+    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();
+      if(HOME.equals(u.toString()))return false;
+      if(r.isForMainFrame()&&r.hasGesture()&&"GET".equals(r.getMethod())&&HOME.equals(v.getUrl())&&isExcursionSearch(u)){
+        try{android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_VIEW,u);intent.addCategory(android.content.Intent.CATEGORY_BROWSABLE);startActivity(intent);}catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(MainActivity.this,"Aucun navigateur disponible.",android.widget.Toast.LENGTH_SHORT).show();}
+      }
+      return true;
+    }
     @Override public void onReceivedSslError(WebView v,SslErrorHandler h,android.net.http.SslError e){h.cancel();}
   });
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"LabTheme",Collections.singleton("https://appassets.androidplatform.net"),(v,message,origin,main,reply)->{if(main&&"https://appassets.androidplatform.net".equals(origin.toString())){String theme=message.getData();if("dark".equals(theme)||"light".equals(theme))applyTheme("dark".equals(theme));}});
   web.loadUrl(HOME);
+ }
+ // Only two exact public search endpoints, never external content inside the authenticated WebView.
+ private static boolean isExcursionSearch(Uri u){
+  if(!"https".equals(u.getScheme())||u.getPort()!=-1||u.getUserInfo()!=null||u.getFragment()!=null)return false;
+  String key=null;
+  if("www.getyourguide.com".equals(u.getHost())&&"/s/".equals(u.getEncodedPath()))key="q";
+  if("www.viator.com".equals(u.getHost())&&"/searchResults/all".equals(u.getEncodedPath()))key="text";
+  if(key==null||u.getQueryParameterNames().size()!=1||!u.getQueryParameterNames().contains(key)||u.getQueryParameters(key).size()!=1)return false;
+  String q=u.getQueryParameter(key);return q!=null&&!q.trim().isEmpty()&&q.length()<=400;
  }
  @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
  @Override protected void onDestroy(){if(web!=null){web.destroy();web=null;}super.onDestroy();}
