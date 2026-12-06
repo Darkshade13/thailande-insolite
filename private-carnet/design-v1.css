@@ -715,7 +715,7 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 :root[data-theme] body:has(#app:not([hidden])):not([data-section="home"])>header .connection-top{display:none!important}
 
 
-/* V19.17 — national HD cover, one greeting-row network switch, editable planner place. */
+/* V19.18 — national HD cover, one greeting-row network switch, editable planner place. */
 .ev1913-home-greeting{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .ev1913-home-greeting .ev176-greeting{min-width:0;flex:1;overflow-wrap:anywhere}
 .ev1913-greeting-star{font-family:Georgia,serif;color:var(--ev191-gold);font-size:.77em;vertical-align:.12em}
@@ -742,10 +742,10 @@ body:has(#app[hidden])>header .carnet-brand{flex-wrap:wrap!important}
 .ev1913-place-actions button{width:auto!important}
 :root[data-theme] body .ev167-home .immersion-cover .ev1913-country-cover.landscape-ready>.hotel-landscape{object-fit:cover!important;object-position:center center!important;filter:none!important;opacity:1!important;image-rendering:auto}
 
-/* V19.17 — plum first, royal/navy accents, paired currencies, calmer cartography. */
+/* V19.18 — plum first, royal/navy accents, paired currencies, calmer cartography. */
 :root[data-theme=light]{--ev191-teal:#294E91;--ev191-selection:#DDE8FA;--ev191-on-action:#FFFFFF;--ev191-thb:#DCE7F8;--ev191-eur:#E7EEF9;--ev191-thb-ink:#61431E;--ev191-eur-ink:#61431E;--ev191-discovery:#DFE9F8;--ev-action:#294E91;--ev-link:#294E91;--ev-focus:#294E91;--ev-selected:#DDE8FA;--ev-soft:#EEE7E8;--ev-lagoon:#416AA7;--ev1911-map-pin:#233956}
 :root[data-theme=dark]{--ev191-teal:#A8C4F1;--ev191-selection:#294E91;--ev191-on-action:#102442;--ev191-thb:#304B76;--ev191-eur:#233956;--ev191-thb-ink:#E5C48F;--ev191-eur-ink:#E5C48F;--ev191-discovery:#304766;--ev-action:#A8C4F1;--ev-link:#A8C4F1;--ev-focus:#A8C4F1;--ev-selected:#294E91;--ev-lagoon:#416AA7;--ev1911-map-water:#193854;--ev1911-map-green:#395C51;--ev1911-map-road:#D6B888;--ev1911-map-pin:#233956;--ev1911-map-land:#344358;--ev1911-map-controls:#493A46}
-:root[data-theme=dark] body,:root[data-theme=dark] body:has(.ev167-home){background-image:radial-gradient(ellipse at 0% 5%,#A26A596B,transparent 62%),radial-gradient(ellipse at 100% 82%,#34518477,transparent 72%),linear-gradient(145deg,#42343E,#3B3947 58%,#25364E)!important}
+:root[data-theme=dark] body,:root[data-theme=dark] body:has(.ev167-home){background-image:radial-gradient(ellipse at 0% 5%,#A26A596B,transparent 62%),radial-gradient(ellipse at 100% 82%,#458A8177,transparent 72%),linear-gradient(145deg,#42343E,#3B3947 58%,#344F4D)!important}
 :root[data-theme=dark] body #evasion-converter-dialog{--ev191-panel:#49363F;--ev191-card:#5B424F;--ev191-field:#14263F;--ev191-line:#A38972;--ev191-muted:#E0CFD5;--ev191-ink:#F5EFE4}
 :root[data-theme=light] body #evasion-converter-dialog{--ev191-panel:#F1E5E8;--ev191-card:#FBF2F1;--ev191-field:#FFFFFF;--ev191-line:#A38992;--ev191-ink:#342630;--ev191-muted:#624653}
 :root[data-theme] body #evasion-converter-dialog .floating-converter-close{color:var(--ev191-gold)!important}
@@ -764,7 +764,7 @@ body:has(#app[hidden])>header .carnet-brand{flex-wrap:wrap!important}
 :root[data-theme] body .ev170-create-trip{background:#294E91!important;color:#fff!important;border-color:#D4AF70!important}
 :root[data-theme=dark] .ev169-account.ev182-personal{--ev182-lagoon:#395984;background:linear-gradient(145deg,#72544F,#524352 48%,#293E60)!important}
 
-/* V19.17 — legible real location, including the editable button, without darkening photography. */
+/* V19.18 — legible real location, including the editable button, without darkening photography. */
 :root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy :is(h2,h3,small,.ev197-day-program>summary),:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .day-controls>small{color:#fff!important;text-shadow:0 1px 2px #10191e,0 0 3px #10191e,0 2px 6px #10191e,0 0 10px #10191e!important}
 :root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy [data-photo-ink=dark]:is(h2,h3,small,summary),:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .day-controls [data-photo-ink=dark]{color:#172126!important;text-shadow:0 1px 2px #fff,0 0 3px #fff,0 2px 6px #fff,0 0 10px #fff!important}
 :root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy>h3.ev198-day-location{font-size:clamp(23px,6.6vw,32px)!important;font-weight:800!important;line-height:1.16!important;margin:3px 0!important;overflow-wrap:anywhere}
@@ -773,7 +773,7 @@ body:has(#app[hidden])>header .carnet-brand{flex-wrap:wrap!important}
 :root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1913-day-place-button>span[data-photo-ink=dark]{color:#172126!important;text-shadow:0 1px 2px #fff,0 0 3px #fff,0 2px 6px #fff,0 0 10px #fff!important}
 :root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1913-day-place-button>span[data-photo-ink=light]{color:#fff!important;text-shadow:0 1px 2px #10191e,0 0 3px #10191e,0 2px 6px #10191e,0 0 10px #10191e!important}
 
-/* V19.17 — login-inspired warm plum surfaces, blue as a selective accent only.
+/* V19.18 — login-inspired warm plum surfaces, blue as a selective accent only.
    Scope to authenticated UI so the existing sign-in screen stays unchanged. */
 :root[data-theme=dark] body:has(#app:not([hidden])){
  --ev191-panel:#51404A;--ev191-card:#392D36;--ev191-field:#302630;--ev191-line:#9A7F8B;
@@ -784,9 +784,40 @@ body:has(#app[hidden])>header .carnet-brand{flex-wrap:wrap!important}
  --ev-action:#E8AD98;--ev-on-action:#332320;--ev-link:#E9C9AA;--ev-selected:#644C5B;
  --ev-ink:#F6EEE8;--ev-muted:#DDCCD2;
  --ink:var(--ev-ink);--muted:var(--ev-muted);--white:var(--ev-surface);--line:var(--ev-border);--green:var(--ev-link);--surface-soft:var(--ev-soft);--surface-raised:var(--ev-surface-raised);
- background-image:radial-gradient(ellipse at 0% 5%,#A26A596B,transparent 62%),radial-gradient(ellipse at 100% 82%,#76576C66,transparent 72%),linear-gradient(145deg,#42343E,#463542 58%,#382B37)!important;
+ background-image:radial-gradient(ellipse at 0% 5%,#A26A596B,transparent 62%),radial-gradient(ellipse at 100% 82%,#458A8177,transparent 72%),linear-gradient(145deg,#42343E,#3B3947 58%,#344F4D)!important;
 }
 :root[data-theme=light] body:has(#app:not([hidden])){--ev191-selection:#EFE1E4;--ev191-discovery:#F2E6E7;--ev191-field:#F8F1EF;--ev191-line:#AA969D;--ev-action:#674955;--ev-link:#674955;--ev-selected:#EFE1E4;--green:var(--ev-link)}
 :root[data-theme] body:has(#app:not([hidden])) #items .v162-tabs button[aria-pressed=true],:root[data-theme] body:has(#app:not([hidden])) nav#nav .nav-tab[data-nav-section]:is([aria-pressed=true],[aria-expanded=true],.nav-current){background:var(--ev191-selection)!important}
 :root[data-theme=dark] body:has(#app:not([hidden])) #evasion-place-dialog .ev165-detail-cta,:root[data-theme=dark] body:has(#app:not([hidden])) .ev170-create-trip{background:#654B59!important;color:#FFF5E9!important;border-color:#D4AF70!important}
 :root[data-theme=light] body:has(#app:not([hidden])) #evasion-place-dialog .ev165-detail-cta,:root[data-theme=light] body:has(#app:not([hidden])) .ev170-create-trip{background:#674955!important;color:#FFF5E9!important;border-color:#A77C45!important}
+
+/* V19.18 — independent geographic palette; restore original backdrop; leave Explorer tabs unchanged. */
+:root[data-theme=dark]{--ev1911-map-water:#214E69;--ev1911-map-land:#B3A58D;--ev1911-map-green:#607958;--ev1911-map-road:#F9E4B0;--ev1911-map-pin:#E7BF7E;--ev1911-map-controls:#312B29;--ev1911-map-ink:#FFF4E7}
+:root[data-theme=light]{--ev1911-map-water:#B6D3E5;--ev1911-map-land:#F5EBDD;--ev1911-map-pin:#E7BF7E;--ev1911-map-controls:#F9F1E4}
+:root[data-theme] body #items .ev163-shell{border:1px solid #B89563!important;box-shadow:0 6px 18px #241A2050!important}
+:root[data-theme] body #items .ev163-shell .ev163-map{border:2px solid #D4AF70!important;background:var(--ev1911-map-land)!important}
+:root[data-theme=dark] body #items .ev163-map[data-map-theme=dark] .ev174-local-basemap{filter:brightness(.85) saturate(.85)!important}
+.ev1911-map-legend [data-legend=land]:before{background:var(--ev1911-map-land)}
+.ev1911-map-legend [data-legend=pin]:before{border-color:#60432A}
+:root[data-theme=dark] body #items .ev163-shell .ol-control button{background:#312B29!important;border-color:#B89563!important;color:#F5E7CF!important}
+:root[data-theme=dark] body:has(#app[hidden]){
+ --ev-action:#D4AF70;--ev-on-action:#30231D;--ev-link:#E5C48F;--ev-focus:#D4AF70;--ev-lagoon:#A77960;--ev-selected:#614854;
+ --ev-surface:#49363F;--ev-soft:#59444F;--ev-border:#A28B83;--ev-ink:#F6EEE8;--ev-muted:#DDC9C0;
+ --ev191-teal:#E5C48F;--ev191-selection:#614854;--ev191-panel:#51404A;--ev191-card:#49363F;--ev191-field:#302630;--ev191-line:#A28B83;--ev191-ink:#F6EEE8;--ev191-muted:#DDC9C0;
+ --ink:var(--ev-ink);--muted:var(--ev-muted);--white:var(--ev-surface);--line:var(--ev-border);--green:var(--ev-link);--surface-soft:var(--ev-soft);--surface-raised:#604955;
+}
+:root[data-theme=light] body:has(#app[hidden]){
+ --ev-action:#765342;--ev-on-action:#FFF9ED;--ev-link:#80521D;--ev-focus:#9B7444;--ev-lagoon:#A77960;--ev-selected:#EFE1E4;--ev-soft:#F4E7DD;--ev-border:#B8A293;--ev-ink:#49363F;--ev-muted:#69545F;--ev191-teal:#80521D;--ev191-selection:#EFE1E4;--ev191-field:#FFF9ED;
+ --ink:var(--ev-ink);--muted:var(--ev-muted);--line:var(--ev-border);--green:var(--ev-link);--surface-soft:var(--ev-soft)
+}
+:root[data-theme=dark] body:has(#app[hidden]) #login input:not([type=checkbox]):not([type=radio]),:root[data-theme=dark] body:has(#app[hidden]) .device-settings select{background:#302630!important;color:#F6EEE8!important;border-color:#A28B83!important}
+:root[data-theme] body:has(#app[hidden]) #login button:not(:disabled){background:var(--ev-action)!important;color:var(--ev-on-action)!important;border-color:var(--ev-action)!important}
+:root[data-theme] body:has(#app[hidden]) :is(#login,.device-settings) :is(input,select,button):focus-visible{outline:2px solid var(--ev-focus)!important;outline-offset:2px}
+
+/* V19.18 — replace only green daily timeline surfaces, not the surrounding layout. */
+:root[data-theme=dark] body[data-section=planning] #items .day-timeline-row:not([data-kind=activites]) .day-event-details{background:#233956!important;border-color:#7892B2!important;color:#F5EFE4!important}
+:root[data-theme=dark] body[data-section=planning] #items .day-timeline-row[data-kind=transports] .day-event-details{background:#304B76!important;border-color:#849FC6!important}
+:root[data-theme=dark] body[data-section=planning] #items .day-timeline-row .day-event-details>.day-event-summary{background:inherit!important;color:#F5EFE4!important}
+:root[data-theme=dark] body[data-section=planning] #items .day-timeline-row .day-event-summary strong{color:#FFF5E9!important}
+:root[data-theme=light] body[data-section=planning] #items .day-timeline-row[data-kind=transports] .day-event-details{background:#DCE7F8!important;border-color:#9BB0D0!important;color:#203451!important}
+:root[data-theme=light] body[data-section=planning] #items .day-timeline-row[data-kind=transports] .day-event-details>.day-event-summary{background:inherit!important;color:#203451!important}
