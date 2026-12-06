@@ -713,3 +713,31 @@ html body,html body:has(.ev167-home){background:radial-gradient(ellipse at 2% 5%
 :root[data-theme] body>header #internet-switch:checked{background:#9b7444!important;border-color:#89643b!important}
 :root[data-theme=dark] body>header #internet-switch:checked{background:#b18a55!important;border-color:#c5a16f!important}
 :root[data-theme] body:has(#app:not([hidden])):not([data-section="home"])>header .connection-top{display:none!important}
+
+
+/* V19.13 — national HD cover, one greeting-row network switch, editable planner place. */
+.ev1913-home-greeting{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ev1913-home-greeting .ev176-greeting{min-width:0;flex:1;overflow-wrap:anywhere}
+.ev1913-greeting-star{font-family:Georgia,serif;color:var(--ev191-gold);font-size:.77em;vertical-align:.12em}
+.ev1913-home-greeting #evasion-internet-control{display:flex!important;flex:0 0 auto!important;width:auto!important;align-self:center;justify-content:flex-end;margin:0!important;padding:0!important}
+.ev1913-home-greeting .connection-toggle{color:var(--ev191-ink)!important;background:transparent!important;border:0!important;padding:0!important;gap:5px;font-size:11px;font-weight:650;min-height:32px}
+.ev1913-home-greeting #internet-switch{appearance:none;display:block;width:34px!important;height:20px!important;min-height:0!important;border:1px solid var(--ev191-line)!important;background:#9ba3ae!important;border-radius:20px!important;padding:0!important;margin:0!important}
+.ev1913-home-greeting #internet-switch:after{width:12px!important;height:12px!important;top:3px!important;left:3px!important;background:#fff9ed!important}
+.ev1913-home-greeting #internet-switch:checked{background:#9b7444!important;border-color:#89643b!important}
+:root[data-theme=dark] .ev1913-home-greeting #internet-switch{background:#505b6c!important;border-color:#778397!important}
+:root[data-theme=dark] .ev1913-home-greeting #internet-switch:checked{background:#b18a55!important;border-color:#c5a16f!important}
+.ev1913-home-greeting #internet-switch:checked:after{transform:translateX(14px)!important}
+.ev1913-home-greeting #internet-label{font-size:0!important;color:var(--ev191-ink)!important}
+.ev1913-home-greeting #internet-label:after{content:'Internet';font-size:11px;font-weight:650}
+body[data-network=offline] .ev1913-home-greeting #internet-label:after{content:'Hors ligne'}
+:root[data-theme] body>header .carnet-brand{flex-wrap:nowrap!important;gap:4px!important}
+body:has(#app[hidden])>header .carnet-brand{flex-wrap:wrap!important}
+:root[data-theme] body #evasion-converter-bubble.floating-converter-bubble{background:linear-gradient(var(--ev191-card),var(--ev191-card)) padding-box,var(--ev195-metal) border-box!important;color:var(--ev195-gold-ink)!important;border:1px solid transparent!important;box-shadow:0 5px 16px #0005!important}
+:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .ev1910-day-copy [data-photo-ink=dark]:is(h2,h3,small,summary),:root[data-theme] body[data-section=planning] .day-hero.ev1910-day-with-photo .day-controls [data-photo-ink=dark]{color:#172126!important;text-shadow:0 1px 2px #fff,0 0 5px #fff,0 2px 6px #fff!important}
+.day-hero .ev1913-day-place-button{display:inline-flex!important;align-items:center;gap:8px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important;color:inherit!important;font:inherit!important;text-align:left!important;text-shadow:inherit!important}
+.day-hero .ev1913-day-place-button>span:last-child{font-family:system-ui,sans-serif;font-size:.57em;opacity:.93}
+.ev1913-day-place-editor{display:grid;gap:9px;padding:12px;border:1px solid var(--ev191-line);border-radius:12px;background:var(--ev191-card);color:var(--ev191-ink)}
+.ev1913-day-place-editor input{width:100%;margin-top:5px}
+.ev1913-place-actions{display:flex;flex-wrap:wrap;gap:6px}
+.ev1913-place-actions button{width:auto!important}
+:root[data-theme] body .ev167-home .immersion-cover .ev1913-country-cover.landscape-ready>.hotel-landscape{object-fit:cover!important;object-position:center center!important;filter:none!important;opacity:1!important;image-rendering:auto}
