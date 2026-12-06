@@ -5,7 +5,7 @@ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status
 
 
 const cache=new Map<string,{time:number,body:unknown}>();let requestTimes:number[]=[];let inFlight=false;
-const types:Record<string,string>={food:'amenity"~"^(restaurant|cafe|ice_cream|food_court)$',wellness:'leisure"~"^(spa|sauna|fitness_centre)$',adventure:'leisure"~"^(water_park|climbing|adventure_park)$',family:'tourism"~"^(theme_park|aquarium|zoo)$',culture:'tourism"~"^(museum|gallery|attraction)$',nature:'leisure"~"^(park|nature_reserve|garden)$',shopping:'amenity"="marketplace',beach:'natural"="beach'};
+const types:Record<string,string>={food:'amenity"~"^(restaurant|cafe|ice_cream|food_court)$',wellness:'leisure"~"^(spa|sauna|fitness_centre)$',adventure:'leisure"~"^(water_park|climbing|adventure_park)$',family:'tourism"~"^(theme_park|aquarium|zoo)$',culture:'tourism"~"^(museum|gallery|attraction|viewpoint|artwork)$',nature:'leisure"~"^(park|nature_reserve|garden)$',shopping:'amenity"="marketplace',beach:'natural"="beach'};
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
@@ -43,7 +43,8 @@ Deno.serve(async req=>{
    const data=await upstream.json();if(data.remark||!Array.isArray(data.elements))return reply({status:"unavailable",source:"OpenStreetMap",places:[]});
    const places=[];for(const e of data.elements.slice(0,60)){const t=e.tags||{},a=e.type==="node"?e.lat:e.center?.lat,b=e.type==="node"?e.lon:e.center?.lon;if(!["node","way","relation"].includes(e.type)||!Number.isSafeInteger(e.id)||e.id<=0||typeof t.name!=="string"||!t.name.trim()||["private","no","customers_only"].includes(t.access)||t.disused==="yes"||t.abandoned==="yes"||t.construction||t["disused:amenity"]||t["abandoned:amenity"]||!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)continue;
    const tag=kind==="food"||kind==="shopping"?t.amenity:kind==="family"||kind==="culture"?t.tourism:kind==="beach"?t.natural:t.leisure;
-   places.push({id:e.type+"/"+e.id,title:(t["name:fr"]||t.name).slice(0,160),latitude:a,longitude:b,tag,kind,cuisine:typeof t.cuisine==="string"?t.cuisine.slice(0,120):null,sourceUrl:"https://www.openstreetmap.org/"+e.type+"/"+e.id});}
+   const details:Record<string,string>={};for(const k of ["opening_hours","fee","reservation","outdoor_seating","heritage","wheelchair","takeaway"]){if(typeof t[k]==="string"&&t[k].trim())details[k]=t[k].slice(0,160);}
+   places.push({id:e.type+"/"+e.id,title:(typeof t["name:fr"]==="string"&&t["name:fr"].trim()?t["name:fr"]:t.name).slice(0,160),latitude:a,longitude:b,tag,kind,details,cuisine:typeof t.cuisine==="string"?t.cuisine.slice(0,120):null,sourceUrl:"https://www.openstreetmap.org/"+e.type+"/"+e.id});}
    const result={status:"ok",source:"OpenStreetMap",latitude:lat,longitude:lon,radiusMeters:3000,kind,observedAt:new Date().toISOString(),places};if(cache.size>=40)cache.clear();cache.set(keyCache,{time:now,body:result});return reply(result);
   }finally{inFlight=false}
  }catch{return reply({status:"unavailable",source:"OpenStreetMap",places:[]},503)}
