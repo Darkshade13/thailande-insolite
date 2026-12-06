@@ -26,15 +26,29 @@ final class LabAccess {
  private static boolean uuid(String v){return v!=null&&v.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");}
  private static boolean token(String v){return v!=null&&v.length()>=8&&v.length()<=8192&&!v.matches(".*\\s.*");}
  private static SharedPreferences prefs(Activity c){return c.getSharedPreferences(STORE,Activity.MODE_PRIVATE);}
+ @android.annotation.TargetApi(30)
  private static int authenticators(){return BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL;}
+ @android.annotation.TargetApi(30)
  private static boolean supported(Activity c){if(Build.VERSION.SDK_INT<30)return false;BiometricManager m=c.getSystemService(BiometricManager.class);return m!=null&&m.canAuthenticate(authenticators())==BiometricManager.BIOMETRIC_SUCCESS;}
+ @android.annotation.TargetApi(30)
  private static SecretKey key(String account,boolean create)throws Exception{KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);String alias=PREFIX+account;if(!ks.containsAlias(alias)){if(!create)throw new java.io.IOException();KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");generator.init(new KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).setUserAuthenticationRequired(true).setUserAuthenticationParameters(VALIDITY,KeyProperties.AUTH_BIOMETRIC_STRONG|KeyProperties.AUTH_DEVICE_CREDENTIAL).build());generator.generateKey();}return (SecretKey)ks.getKey(alias,null);}
+ @android.annotation.TargetApi(30)
  private static JSONObject read(Activity c,String account)throws Exception{String record=prefs(c).getString("record:"+account,null);if(record==null)return null;JSONObject encoded=new JSONObject(record);Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(account,false),new GCMParameterSpec(128,Base64.decode(encoded.getString("iv"),Base64.NO_WRAP)));cipher.updateAAD(account.getBytes(StandardCharsets.UTF_8));JSONObject clear=new JSONObject(new String(cipher.doFinal(Base64.decode(encoded.getString("blob"),Base64.NO_WRAP)),StandardCharsets.UTF_8));if(!account.equals(clear.optString("account"))||clear.optString("secret").length()!=44)throw new java.io.IOException();return clear;}
+ @android.annotation.TargetApi(30)
  private static void write(Activity c,String account,JSONObject value)throws Exception{Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(account,true));cipher.updateAAD(account.getBytes(StandardCharsets.UTF_8));byte[] data=cipher.doFinal(value.toString().getBytes(StandardCharsets.UTF_8));JSONObject stored=new JSONObject().put("iv",Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)).put("blob",Base64.encodeToString(data,Base64.NO_WRAP));if(!prefs(c).edit().putString("record:"+account,stored.toString()).putString("active",account).commit())throw new java.io.IOException();}
  private JSONObject result(String id,boolean ok,String status){try{return new JSONObject().put("id",id).put("ok",ok).put("status",status);}catch(Exception e){return new JSONObject();}}
  private void revokeLease(){lease=null;leaseAccount=null;leaseUntil=0;}
  void stop(){if(cancel!=null)cancel.cancel();cancel=null;prompting=false;revokeLease();}
- void handle(Activity c,String raw,Callback cb){String id="";try{JSONObject request=new JSONObject(raw);id=request.getString("id");if(!uuid(id))throw new java.io.IOException();String op=request.getString("op");String active=prefs(c).getString("active",null);
+ void handle(Activity c,String raw,Callback cb){
+  if(Build.VERSION.SDK_INT>=30){handleAndroid11(c,raw,cb);return;}
+  String id="";try{JSONObject request=new JSONObject(raw);id=request.getString("id");if(!uuid(id))throw new java.io.IOException();String op=request.getString("op");
+   if("status".equals(op)){cb.done(result(id,true,"ok").put("supported",false).put("enabled",false));return;}
+   if("deactivate".equals(op)){stop();prefs(c).edit().remove("active").apply();cb.done(result(id,true,"disabled"));return;}
+   cb.done(result(id,false,"unsupported"));
+  }catch(Exception e){cb.done(result(id,false,"error"));}
+ }
+ @android.annotation.TargetApi(30)
+ private void handleAndroid11(Activity c,String raw,Callback cb){String id="";try{JSONObject request=new JSONObject(raw);id=request.getString("id");if(!uuid(id))throw new java.io.IOException();String op=request.getString("op");String active=prefs(c).getString("active",null);
  if("status".equals(op)){JSONObject out=result(id,true,"ok");out.put("supported",supported(c));out.put("enabled",uuid(active));cb.done(out);return;}
  if("deactivate".equals(op)){stop();prefs(c).edit().remove("active").apply();cb.done(result(id,true,"disabled"));return;}
  if(!supported(c)){cb.done(result(id,false,"unsupported"));return;}
