@@ -1,3 +1,5 @@
 V20.68
 Explicit APK request 2026-12-06
 Consolidated milestones 20.60–20.68 based on 0ea7085e0b9365312373e8942950468926118ee9
+
+Retry V20.68: fix Java PDF byte array variable shadowing in onCreate.
