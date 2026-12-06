@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
   }); root.requestApplyInsets();
   applyTheme((getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES);
   WebView.setWebContentsDebuggingEnabled(false);
-  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_DEFAULT);s.setUserAgentString(s.getUserAgentString()+" EvasionLab/20.57 (+https://github.com/Darkshade13/thailande-insolite)");
+  WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_DEFAULT);s.setUserAgentString(s.getUserAgentString()+" EvasionLab/20.58 (+https://github.com/Darkshade13/thailande-insolite)");
   WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
   web.setWebViewClient(new WebViewClient(){
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r){Uri u=r.getUrl();
@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
       if(!r.isForMainFrame()&&"https".equals(u.getScheme())&&u.getPort()==-1&&u.getUserInfo()==null&&"GET".equals(r.getMethod())){
         if("api.open-meteo.com".equals(u.getHost())&&"/v1/forecast".equals(u.getEncodedPath())&&u.getFragment()==null&&u.getQueryParameterNames().equals(new java.util.HashSet<>(java.util.Arrays.asList("latitude","longitude","timezone","forecast_days","daily")))&&"16".equals(u.getQueryParameter("forecast_days"))&&"temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code".equals(u.getQueryParameter("daily")))return null;
         if(isApprovedPhoto(u))return null;
+        if("api.frankfurter.dev".equals(u.getHost())&&u.getQuery()==null&&u.getFragment()==null&&u.getEncodedPath().matches("/v2/rate/EUR/[A-Z]{3}"))return null;
         if("tile.openstreetmap.org".equals(u.getHost())&&u.getQuery()==null&&u.getFragment()==null&&u.getEncodedPath().matches("/[0-9]{1,2}/[0-9]{1,6}/[0-9]{1,6}\\.png"))return null;
       }
       return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));}
