@@ -21,7 +21,7 @@
   ++version;screen("online");onlinePanel.replaceChildren();onlinePanel.append(make("h1","Mes voyages en ligne"));status(onlinePanel,message||"Connecté à Development · voyages de test.");
   const list=make("div"),refresh=button("Actualiser",load),create=button("+ Créer un voyage",()=>showCreate()),out=button("Se déconnecter",()=>logout());create.className="primary";onlinePanel.append(create,list,refresh,out);
   let loading=false;
-  async function load(){if(loading)return;loading=true;refresh.disabled=true;const turn=version;list.textContent="Chargement…";try{const rows=await auth.trips();if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucun voyage en ligne."));for(const row of rows){const item=make("section");item.className="panel";item.append(make("h3",String(row.title)),make("p",String(row.destination)+" · "+periodText(row)),button("Voir le budget",()=>showBudget(row)));list.append(item)}}catch(e){if(turn===version)list.textContent=e.message||"Connexion indisponible."}finally{loading=false;refresh.disabled=false}}
+  async function load(){if(loading)return;loading=true;refresh.disabled=true;const turn=version;list.textContent="Chargement…";try{const rows=await auth.trips();if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucun voyage en ligne."));for(const row of rows){const item=make("section");item.className="panel";item.append(make("h3",String(row.title)),make("p",String(row.destination)+" · "+periodText(row)),button("Voir le budget",()=>showBudget(row)),button("+ Destination",()=>showAddDestination(row)));list.append(item)}}catch(e){if(turn===version)list.textContent=e.message||"Connexion indisponible."}finally{loading=false;refresh.disabled=false}}
   stopTimer();expiryTimer=setInterval(()=>{if(!auth.connected()&&!busy)logout("Session expirée. Reconnecte-toi.")},1000);load();
  }
  function showCreate(){
@@ -39,8 +39,29 @@
    try{await auth.createTrip(payload);showOnline("Voyage créé. Budget initial disponible.")}catch(err){msg.textContent=(err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.";submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer le voyage"}}finally{submitting=false;busy=false;submit.disabled=false;cancel.disabled=false}
   };
  }
- async function showBudget(row){const turn=++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1","Budget · "+String(row.title)),button("Retour aux voyages",()=>showOnline()));const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";
-  try{const rows=await auth.tripBudget(row.id);if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucune dépense."));for(const e of rows){const item=make("div");item.className="expense";item.append(make("strong",String(e.title)),make("span",e.amount===null?"À renseigner":String(e.amount)+" "+String(e.currency)));list.append(item)}}catch(e){if(turn===version)list.textContent=e.message||"Budget indisponible."}
+ function writeForm(title,back){
+  ++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1",title));const f=make("form"),fields=make("fieldset");fields.className="cloud-fields";f.append(fields);onlinePanel.append(f);const submit=make("button","Enregistrer"),cancel=button("Annuler",back);submit.type="submit";submit.className="primary";f.append(submit,cancel);const msg=status(f,"");
+  function run(fn){f.onsubmit=async e=>{e.preventDefault();if(busy||!auth.connected())return;busy=true;fields.disabled=true;submit.disabled=true;cancel.disabled=true;msg.textContent="Enregistrement…";try{await fn()}catch(err){msg.textContent=err.message||"Enregistrement impossible.";if(err.conflict)submit.hidden=true}finally{busy=false;fields.disabled=false;submit.disabled=false;cancel.disabled=false}}}
+  return {fields,msg,run}
+ }
+ function showAddDestination(row){
+  const f=writeForm("Ajouter une destination",()=>showOnline()),name=input(f.fields,"Ville ou étape","text","",{required:true,maxLength:160}),tz=input(f.fields,"Fuseau horaire","text",row.timezone,{required:true,maxLength:100}),currency=input(f.fields,"Devise","text",row.currency,{required:true,maxLength:3});
+  const id=crypto.randomUUID();let pending=null;
+  f.run(async()=>{const v={p_id:id,p_trip:row.id,p_name:name.value.trim(),p_timezone:tz.value.trim(),p_currency:currency.value.trim().toUpperCase()};
+   if(!v.p_name||!/^[A-Z]{3}$/.test(v.p_currency))throw Error("Vérifie la destination et la devise.");try{new Intl.DateTimeFormat("fr-FR",{timeZone:v.p_timezone}).format()}catch{throw Error("Fuseau horaire invalide.")}
+   if(pending&&JSON.stringify(pending)!==JSON.stringify(v))throw Error("Une tentative a déjà été envoyée. Reviens au budget pour vérifier avant de changer les données.");pending=v;
+   await auth.addDestination(v);showBudget(row,"Destination ajoutée. Budget généré.")});
+ }
+ async function showBudget(row,message){const turn=++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1","Budget · "+String(row.title)),button("Retour aux voyages",()=>showOnline()),button("+ Destination",()=>showAddDestination(row)));if(message)status(onlinePanel,message);const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";
+  try{const [rows,dests]=await Promise.all([auth.tripBudget(row.id),auth.destinations(row.id)]);if(turn!==version||!auth.connected())return;list.replaceChildren();if(!rows.length)list.append(make("p","Aucune dépense."));
+   const totals={};let missing=0;for(const e of rows){if(e.amount===null)missing++;else{const v=totals[e.currency]||[0,0];v[0]+=Number(e.amount);v[1]+=Number(e.paid_amount||0);totals[e.currency]=v}}
+   for(const [c,v] of Object.entries(totals))list.append(make("p",new Intl.NumberFormat("fr-FR").format(v[0])+" "+c+" · payé "+new Intl.NumberFormat("fr-FR").format(v[1])+" "+c));list.append(make("p",missing+" dépense(s) à renseigner"));
+   for(const d of [...dests,{id:null,name:"Sans destination"}]){const expenses=rows.filter(e=>e.destination_id===d.id);if(!expenses.length)continue;const group=make("section");group.className="panel";group.append(make("h3",d.name));for(const e of expenses){const item=make("div");item.className="expense";const txt=make("div");txt.append(make("strong",String(e.title)),make("p",e.amount===null?"À renseigner":String(e.amount)+" "+String(e.currency)+(e.paid_amount===null?"":" · payé "+e.paid_amount)));item.append(txt,button("Modifier",()=>showEdit(row,e)));group.append(item)}list.append(group)}
+  }catch(e){if(turn===version)list.textContent=e.message||"Budget indisponible."}
+ }
+ function showEdit(row,e){
+  const f=writeForm(e.title,()=>showBudget(row)),a=input(f.fields,"Montant total (vide = à renseigner)","number",e.amount===null?"":String(e.amount),{min:"0",step:"0.01"}),c=input(f.fields,"Devise","text",e.currency||row.currency,{maxLength:3}),p=input(f.fields,"Déjà payé","number",e.paid_amount===null?"":String(e.paid_amount),{min:"0",step:"0.01"});
+  f.run(async()=>{const v={};M.setExpense(v,a.value,c.value.trim().toUpperCase(),p.value);await auth.editExpense({p_trip:row.id,p_id:e.id,p_old_amount:e.amount,p_old_currency:e.currency,p_old_paid:e.paid_amount,p_amount:v.amount,p_currency:v.currency,p_paid:v.paid});showBudget(row,"Dépense enregistrée.")});
  }
  demo.onclick=()=>{if(busy||auth.connected())return;screen("local")};
  document.getElementById("leaveDemo").onclick=()=>login();
