@@ -126,3 +126,7 @@ const events=[{id:"h",kind:"hotel",title:"Hôtel",day:"2027-04-10",end_day:"2027
 {
 const now=Date.parse("2027-01-15T00:00:00Z");assert.equal(M.reminderInstant("2027-01-16","19:35","Asia/Bangkok"),Date.parse("2027-01-16T12:35:00Z"));assert.equal(M.reminderInstant("2027-03-28","02:30","Europe/Paris"),null);assert.equal(M.reminderInstant("2027-10-31","02:30","Europe/Paris"),null);const e={id:"e",kind:"transport",day:"2027-01-17",local_time:"19:35",confidence:"confirmed",destination_id:"a"};assert.equal(M.reminderOptions(e,[{id:"a",timezone:"Asia/Bangkok"}],now).length,2);assert.equal(M.reminderOptions({...e,confidence:"pending"},[{id:"a",timezone:"Asia/Bangkok"}],now).length,0);assert.equal(M.reminderOptions({...e,local_time:null},[{id:"a",timezone:"Asia/Bangkok"}],now).length,0);console.log("PASS: confirmed local-time reminders, DST ambiguity and missing-time safeguards");
 }
+
+{
+const p=M.destinationPhoto("Thaïlande"),c=M.photoCandidates(p);assert.equal(c[0],"photos/thailande.jpg");assert(c.length>=3);assert(c.slice(1).every(u=>/^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\//.test(u)));assert.equal(M.photoCandidates(null).length,0);assert.equal(M.photoCandidates({local:"../secret.jpg",alternatives:[]}).length,0);assert.equal(M.destinationPhoto("lieu inconnu"),null);console.log("PASS: public photo local-first and exact source alternatives");
+}

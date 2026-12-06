@@ -34,6 +34,7 @@ jobs:
           node android/lab/test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
+          python android/lab/prepare_public_photos.py
           if grep -R -E 'mexqzljaoinkgfmbjodf|darkshade13.github.io' android/app/src/main/assets/lab android/app/src/main/java/fr/evasion/carnet/MainActivity.java; then exit 1; fi
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Compile Lab with persistent signing identity
