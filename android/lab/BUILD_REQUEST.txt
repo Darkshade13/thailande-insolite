@@ -1,3 +1,4 @@
 V20.56
 Explicit APK request 2026-12-06
 Consolidated milestones 20.53–20.56 based on b1b7a374b3763720df1c6f75efc6d7f53238bb90
+Retry: correct forecast display syntax
