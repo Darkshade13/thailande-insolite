@@ -124,3 +124,6 @@ label.interest-chip:has(>input:checked){background:var(--range);border-color:var
 .route-node p{font-size:12px;color:var(--muted);margin:3px 0 0}
 .night-count{font-size:12px;color:var(--gold);font-weight:650;white-space:nowrap;border-radius:9px;padding:5px 6px;background:var(--field)}
 @media(max-width:350px){.money-fields{grid-template-columns:minmax(0,1fr)}.interest-field{gap:5px}.route-node{gap:5px;grid-template-columns:28px minmax(0,1fr) auto}.night-count{font-size:11px}}
+
+/* V20.34 — day suggestions subordinate to saved reservations. */
+.daily-draft{border-left:3px solid var(--gold)}.daily-idea{border-top:1px solid var(--line);padding:10px 0}.daily-idea p{font-size:13px;color:var(--muted);margin:4px 0 0}

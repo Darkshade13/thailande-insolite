@@ -318,5 +318,55 @@ function chooseGatewayQuote(candidates,context,profile,now=Date.now()){
  eligible.sort((a,b)=>a.total-b.total||(flightRoutingPreference(profile)==="roundtrip-first"?Number(b.kind==="roundtrip")-Number(a.kind==="roundtrip"):0));
  return {status:"compared",choice:eligible[0]};
 }
-const api={flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Daily suggestions are derived from CURRENT stages and bookings, never persisted as reservations.
+const dayThemes={nature:"Découverte de la nature",beach:"Moment à la plage",culture:"Découverte culturelle",food:"Découverte gastronomique",adventure:"Activité d’aventure",wellness:"Moment de détente",shopping:"Balade et shopping",nightlife:"Découverte de la vie nocturne",events:"Événement local à rechercher",romance:"Moment à deux",family:"Activité en famille",wildlife:"Observation responsable de la faune"};
+function plannedDayRange(trip,stages){
+ const bounds=tripDateBounds(trip);if(!bounds)return null;
+ const dated=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<s.departure_date).slice().sort((a,b)=>a.arrival_date.localeCompare(b.arrival_date));
+ if(dated.length){const start=dated[0].arrival_date,end=dated.reduce((z,s)=>s.departure_date>z?s.departure_date:z,dated[0].departure_date);if(start>=bounds.min&&end<=bounds.max&&days(start,end)<=365)return {start,end,source:"stages"}}
+ if(bounds.mode==="exact"&&days(bounds.preferredStart,bounds.preferredEnd)<=365)return {start:bounds.preferredStart,end:bounds.preferredEnd,source:"trip"};
+ return null;
+}
+function dailyProgramme(trip,stages,profile,bookings,date){
+ if(!validDate(date)||!Array.isArray(stages)||!Array.isArray(bookings))return null;
+ const range=plannedDayRange(trip,stages);if(!range||date<range.start||date>range.end)return null;
+ const active=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<=date&&date<s.departure_date);
+ const arriving=active.filter(s=>s.arrival_date===date),leaving=stages.filter(s=>s.departure_date===date&&validDate(s.arrival_date)&&s.arrival_date<date);
+ const events=bookings.filter(e=>validDate(e.day)&&e.day<=date&&(e.end_day||e.day)>=date);
+ const nonHotel=events.filter(e=>e.kind!=="hotel"),transport=nonHotel.filter(e=>e.kind==="transport");
+ const first=date===range.start,last=date===range.end,transition=arriving.length>0&&leaving.length>0;
+ const warnings=[],ideas=[];let type=first?"arrival":last?"departure":transition?"transfer":"stay";
+ const add=(title,detail,kind="idea")=>ideas.push({title,detail,kind,confirmed:false});
+ if(active.length>1){warnings.push("Plusieurs étapes se chevauchent. Vérifie les dates avant de prévoir des activités.");type="overlap"}
+ else if(!active.length&&!last){warnings.push("Aucune étape datée pour cette journée.");if(!first)type="unassigned"}
+ if(type==="arrival"){add("Arrivée et installation","Prévoir le temps de trajet depuis le point d’arrivée, puis l’installation. Horaires à confirmer.","logistics");}
+ if(type==="transfer"){add("Changement d’étape",leaving.map(s=>s.name).join(" / ")+" → "+arriving.map(s=>s.name).join(" / ")+" · trajet et installation à organiser.","logistics");}
+ if(type==="departure"){add("Départ et retour","Prévoir les formalités, le transfert et la marge nécessaire avant le départ.","logistics");}
+ const g=profile?.itinerary_draft?.flight_gateway,ordered=stages.slice().sort((a,b)=>(a.position??0)-(b.position??0)),lastStage=ordered.at(-1),firstStage=ordered[0];
+ const gateway=Boolean(g?.returnTransfer&&lastStage&&firstStage&&searchText(g.returnTransfer.from)===searchText(lastStage.name)&&searchText(g.returnTransfer.to)===searchText(firstStage.name)&&searchText(lastStage.name)!==searchText(firstStage.name));
+ const returnBuffer=gateway&&(date===range.end||date===shift(range.end,-1));
+ if(returnBuffer){add("Retour vers "+firstStage.name,"Vérifier le transport, le temps de correspondance et l’éventuelle nuit près de l’aéroport. Aucun horaire ni transfert confirmé.","logistics");}
+ const chosen=profile?.selected_event,wish=profile?.event_wish;
+ const event=chosen?.date===date?{name:chosen.title,city:chosen.city,source:"published"}:wish?.date===date?{name:wish.name,city:null,source:"wish"}:null;
+ if(event?.name&&!events.some(e=>searchText(e.title)===searchText(event.name))){
+  const match=active.length===1&&event.city&&searchText(active[0].name)===searchText(event.city);
+  add(event.name,match&&type==="stay"?"Événement souhaité sur cette étape · billets et horaires à confirmer.":"Événement souhaité · vérifier le lieu, les horaires et la compatibilité avec les déplacements.","wish");
+  if(!match||type!=="stay")warnings.push("Événement à organiser : ne pas considérer sa présence comme garantie.");
+ }
+ // Full-day reservations or unknown-duration non-hotel entries take precedence over generic activities.
+ if(nonHotel.length){add("Programme à ajuster aux réservations","Les réservations existantes sont prioritaires. Leurs durées peuvent être inconnues ; aucun créneau libre n’est présumé.","logistics");}
+ else if(type==="stay"&&!returnBuffer&&!event&&active.length===1){
+  const interests=Array.isArray(profile?.interests)?[...new Set(profile.interests.filter(x=>Object.hasOwn(dayThemes,x)))]:[];
+  const stage=active[0],local=destinationCatalog.find(x=>searchText(x.name)===searchText(stage.name));
+  const preferred=interests.filter(x=>local?.tags.includes(x)),other=interests.filter(x=>!preferred.includes(x)),themes=[...preferred,...other];
+  const count=({relaxed:1,balanced:2,intense:3,any:1})[profile?.pace]||1;
+  const offset=Math.max(0,days(stage.arrival_date,date)-1)*count;
+  if(themes.length){for(let i=0;i<Math.min(count,themes.length);i++){const tag=themes[(offset+i)%themes.length];add(dayThemes[tag],"Idée à rechercher à "+stage.name+" · lieu, disponibilité, durée et tarif non vérifiés.")}}
+  else add("Temps de découverte libre","Choisir une activité adaptée à "+stage.name+". Aucun lieu ni horaire présumé.");
+  if(profile?.pace==="relaxed")add("Temps libre","Conserver une marge pour le repos et les imprévus.");
+ }
+ if(transport.length&&transition)warnings.push("Vérifie que la réservation de transport correspond au changement d’étape.");
+ return {date,type,stages:active.map(s=>({id:s.id,name:s.name})),ideas,warnings,bookingCount:events.length,confirmed:false};
+}
+const api={plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
