@@ -1,2 +1,2 @@
-V20.90
-Photo retries, verified image source fallback, cache and timeouts. Preserve signing and archive verification.
+V21.0
+Release candidate: bounded photo loading, retry fallback and regression test. Keep Lab identity, PDF viewer, signing, production isolation and archive verification.
