@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,6 +37,13 @@ jobs:
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
           python android/lab/prepare_public_photos.py
+          # Exact previously validated PDF viewer and its offline dependencies.
+          git show 441748709d4e243de7885d3f0fa28e7643b91445:private-carnet/document-preview.mjs > android/app/src/main/assets/lab/document-preview.mjs
+          mkdir -p android/app/src/main/assets/lab/vendor
+          cp -a private-carnet/vendor/pdfjs android/app/src/main/assets/lab/vendor/
+          test -s android/app/src/main/assets/lab/vendor/pdfjs/pdf.mjs
+          test -s android/app/src/main/assets/lab/vendor/pdfjs/pdf.worker.mjs
+          node --check android/app/src/main/assets/lab/document-preview.mjs
           if grep -R -E 'mexqzljaoinkgfmbjodf|darkshade13.github.io' android/app/src/main/assets/lab android/app/src/main/java/fr/evasion/carnet/MainActivity.java; then exit 1; fi
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Compile Lab with persistent signing identity
@@ -65,11 +74,11 @@ jobs:
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
-          cp "$APK" dist/Evasion-Lab-V20.80.apk
-          sha256sum dist/Evasion-Lab-V20.80.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V20.88.apk
+          sha256sum dist/Evasion-Lab-V20.88.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Lab-V20.80
+          name: Evasion-Lab-V20.88
           path: dist/
           if-no-files-found: error
           retention-days: 14
