@@ -126,5 +126,31 @@ function normalizeLocationResults(payload){
  return {id:x.id,name:x.name,country:x.country,countryCode:/^[A-Z]{2}$/.test(x.countryCode||"")?x.countryCode:"",region:x.region,timezone,currency:/^[A-Z]{3}$/.test(x.currency||"")?x.currency:"",latitude:x.latitude,longitude:x.longitude,source:payload.source,observedAt:payload.observedAt,catalog:false,matched:[],score:0};
  });
 }
-const api={normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Date candidates are proposals for search only; no trip dates are changed.
+function dateSearchCandidates(p,limit=7){
+ if(!p||!["exact","flex","month"].includes(p.mode)||!Number.isInteger(p.nights)||p.nights<1||!Number.isInteger(limit)||limit<1||limit>31)throw Error("Période invalide.");
+ const first=p.mode==="exact"?p.start:p.earliestDeparture,last=p.mode==="exact"?p.start:p.latestDeparture;
+ if(!validDate(first)||!validDate(last)||first>last)throw Error("Période invalide.");
+ const count=days(first,last)+1;let offsets;
+ if(count<=limit)offsets=Array.from({length:count},(_,i)=>i);
+ else if(limit===1)offsets=[p.mode==="flex"?days(first,p.start):Math.floor((count-1)/2)];
+ else offsets=Array.from({length:limit},(_,i)=>Math.round(i*(count-1)/(limit-1)));
+ if(p.mode==="flex"){const preferred=days(first,p.start);if(!offsets.includes(preferred)){let near=0;for(let i=1;i<offsets.length;i++)if(Math.abs(offsets[i]-preferred)<Math.abs(offsets[near]-preferred))near=i;offsets[near]=preferred}}
+ const candidates=[...new Set(offsets)].map(i=>{const start=shift(first,i);return {start,end:shift(start,p.nights),preferred:start===p.start}});
+ candidates.sort((a,b)=>Number(b.preferred)-Number(a.preferred)||a.start.localeCompare(b.start));return {count,candidates};
+}
+function seasonalMonths(p){
+ const first=p.mode==="exact"?p.start:p.earliestDeparture,last=p.mode==="exact"?p.end:p.latestReturn;
+ if(!validDate(first)||!validDate(last)||first>last)return [];
+ const a=new Date(first.slice(0,7)+"-01T00:00:00Z"),z=last.slice(0,7),out=[];
+ for(let i=0;i<12;i++){const month=a.getUTCMonth()+1;out.push(month);if(a.toISOString().slice(0,7)===z)break;a.setUTCMonth(a.getUTCMonth()+1)}return out;
+}
+function normalizeSeasonalContext(data,location){
+ if(!data||data.source!=="Open-Meteo / ERA5"||data.from!=="2020-01-01"||data.to!=="2024-12-31"||data.latitude!==location.latitude||data.longitude!==location.longitude||!Array.isArray(data.months)||data.months.length!==12)return null;
+ const months=data.months.slice().sort((a,b)=>a.month-b.month);
+ const expected=[155,142,155,150,155,150,155,155,150,155,150,155];
+ if(months.some((x,i)=>x.month!==i+1||x.sampleDays!==expected[i]||![x.meanHighC,x.meanLowC,x.wetDayPct,x.meanMonthlyPrecipMm].every(Number.isFinite)||x.meanHighC<x.meanLowC||x.wetDayPct<0||x.wetDayPct>100||x.meanMonthlyPrecipMm<0))return null;
+ return {source:data.source,from:data.from,to:data.to,months};
+}
+const api={dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
