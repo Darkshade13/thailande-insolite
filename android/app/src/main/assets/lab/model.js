@@ -152,5 +152,46 @@ function normalizeSeasonalContext(data,location){
  if(months.some((x,i)=>x.month!==i+1||x.sampleDays!==expected[i]||![x.meanHighC,x.meanLowC,x.wetDayPct,x.meanMonthlyPrecipMm].every(Number.isFinite)||x.meanHighC<x.meanLowC||x.wetDayPct<0||x.wetDayPct>100||x.meanMonthlyPrecipMm<0))return null;
  return {source:data.source,from:data.from,to:data.to,months};
 }
-const api={dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Provider-neutral research contract. No provider is considered connected by this registry.
+const fareProviders=[
+ {id:"duffel",name:"Duffel",kind:"transport",status:"not-configured",docs:"https://duffel.com/docs/guides/getting-started-with-flights"},
+ {id:"booking-demand",name:"Booking.com Demand API",kind:"hotel",status:"not-configured",docs:"https://developers.booking.com/demand/docs/getting-started/overview"},
+ {id:"viator",name:"Viator",kind:"activity",status:"not-configured",docs:"https://docs.viator.com/partner-api/"}
+];
+const costSlots=[["outbound-return","Transport aller-retour"],["stay","Hébergements"],["local-transit","Transports sur place"],["activities","Activités et événements"],["meals","Repas"],["other","Autres frais"]];
+function fareResearchPlan(trip,p,locations){
+ const periods=dateSearchCandidates(trip.period),rows=Array.isArray(locations)?locations:[];
+ const destinations=rows.filter(d=>d&&typeof d.name==="string"&&d.name.trim()).slice(0,40).map(d=>({name:d.name,country:d.country||"",locationId:d.id||null,latitude:Number.isFinite(d.latitude)?d.latitude:null,longitude:Number.isFinite(d.longitude)?d.longitude:null}));
+ return {version:1,context:budgetContext(trip,p),destinations,periods,slots:costSlots.map(([id,label])=>({id,label})),providers:fareProviders.map(x=>({...x})),missing:[...(!p.origin?["Ville ou aéroport de départ"]:[]),...(p.children>0?["Âges des enfants aux dates du voyage"]:[]),...(!destinations.length?["Destination"]:[])],status:"awaiting-provider"};
+}
+function normalizeFareOffer(raw,context,now=Date.now()){
+ if(!raw||!context||raw.mode!=="live"||raw.availability!=="available"||!fareProviders.some(p=>p.id===raw.provider)||typeof raw.id!=="string"||!raw.id.trim()||raw.id.length>200||!costSlots.some(s=>s[0]===raw.slot)||typeof raw.label!=="string"||!raw.label.trim()||raw.label.length>250||raw.partyTotal!==true||raw.taxesIncluded!==true||raw.mandatoryFeesKnown!==true||raw.requiredExtrasIncluded!==true||!Number.isFinite(raw.amount)||raw.amount<0||raw.amount>1e9||Math.abs(raw.amount*100-Math.round(raw.amount*100))>0.0001||raw.currency!==context.currency||!/^[A-Z]{3}$/.test(raw.currency)||!Number.isFinite(raw.observedAt)||raw.observedAt>now||now-raw.observedAt>24*3600000||!Number.isFinite(raw.expiresAt)||raw.expiresAt<=now||raw.expiresAt<raw.observedAt||!raw.context)return null;
+ for(const k of ["destination","origin","start","end","adults","children","currency"])if(raw.context[k]!==context[k])return null;
+ if(context.children>0&&(!Array.isArray(context.childAges)||context.childAges.length!==context.children||!Array.isArray(raw.context.childAges)||JSON.stringify(context.childAges)!==JSON.stringify(raw.context.childAges)))return null;
+ let url;try{url=new URL(raw.sourceUrl);if(url.protocol!=="https:"||url.username||url.password)return null}catch{return null}
+ return {id:raw.id,provider:raw.provider,slot:raw.slot,label:raw.label,amount:raw.amount,currency:raw.currency,observedAt:raw.observedAt,expiresAt:raw.expiresAt,sourceUrl:url.href,context:{...raw.context},mode:"live",availability:"available",partyTotal:true,taxesIncluded:true,mandatoryFeesKnown:true,requiredExtrasIncluded:true};
+}
+function priceScenario(raw,context,now=Date.now()){
+ if(!raw||!context||!validDate(context.start)||!validDate(context.end)||context.end<=context.start||!context.origin||!context.destination||!Number.isInteger(context.adults)||context.adults<1||!Number.isInteger(context.children)||context.children<0||!["budget","standard","premium","luxury"].includes(raw.comfort)||!Array.isArray(raw.offers))return null;
+ const accepted=raw.offers.map(x=>normalizeFareOffer(x,context,now)).filter(Boolean);
+ const bySlot=new Map(),seen=new Set();for(const x of accepted){const key=x.provider+":"+x.id;if(seen.has(key)||bySlot.has(x.slot))return null;seen.add(key);bySlot.set(x.slot,x)}
+ const missing=costSlots.filter(([id])=>!bySlot.has(id)).map(([id])=>id);
+ const knownAmount=accepted.reduce((n,x)=>n+Math.round(x.amount*100),0)/100;
+ return {comfort:raw.comfort,context:{...context},offers:accepted,missing,knownAmount,total:missing.length?null:knownAmount,complete:!missing.length,sources:[...new Set(accepted.map(x=>x.sourceUrl))],observedAt:accepted.length?Math.min(...accepted.map(x=>x.observedAt)):null,expiresAt:accepted.length?Math.min(...accepted.map(x=>x.expiresAt)):null,fingerprint:accepted.map(x=>x.slot+":"+x.provider+":"+x.id).sort().join("|")};
+}
+function marketFromScenarios(trip,p,rawScenarios,now=Date.now()){
+ const context=budgetContext(trip,p);
+ // Do not mix destinations, party sizes, dates, partial budgets, sandbox data or currencies.
+ if(context.dateMode!=="exact"||!context.origin||context.children>0)return null;
+ const request={destination:context.destination,origin:context.origin,start:context.start,end:context.end,adults:context.adults,children:context.children,currency:context.currency};
+ const unique=new Map();
+ for(const x of Array.isArray(rawScenarios)?rawScenarios:[]){const s=priceScenario(x,request,now);if(s?.complete&&!unique.has(s.fingerprint))unique.set(s.fingerprint,s)}
+ const tiers=[];for(const level of ["budget","standard","premium","luxury"]){const rows=[...unique.values()].filter(x=>x.comfort===level).sort((a,b)=>a.total-b.total);if(rows.length<3)continue;
+ const sources=[...new Set(rows.flatMap(x=>x.sources))],providers=new Set(rows.flatMap(x=>x.offers.map(o=>o.provider)));if(providers.size<2)continue;
+ const mid=Math.floor(rows.length/2),median=rows.length%2?rows[mid].total:Math.round((rows[mid-1].total+rows[mid].total)*50)/100;
+ tiers.push({level,low:rows[0].total,median,high:rows[rows.length-1].total,sampleCount:rows.length,complete:true,sources,observedAt:Math.min(...rows.map(x=>x.observedAt))});
+ }
+ return tiers.length?{context,observedAt:Math.min(...tiers.map(t=>t.observedAt)),tiers}:null;
+}
+const api={fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
