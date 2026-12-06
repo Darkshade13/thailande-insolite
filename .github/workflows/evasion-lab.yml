@@ -7,6 +7,7 @@ on:
       - 'android/lab/BUILD_REQUEST.txt'
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -77,8 +78,30 @@ jobs:
           cp "$APK" dist/Evasion-Lab-V20.88.apk
           sha256sum dist/Evasion-Lab-V20.88.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
+        id: upload_apk
         with:
-          name: Evasion-Lab-V20.88
+          name: Evasion-Lab-V20.88-republication
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Verify published APK archive is retrievable via GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload_apk.outputs.artifact-id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          archive="$RUNNER_TEMP/verified-evasion.zip"
+          trap 'rm -f "$archive"' EXIT
+          for attempt in 1 2 3 4 5 6; do
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V20.88.apk | cmp - dist/Evasion-Lab-V20.88.apk; then
+              echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
+              exit 0
+            fi
+            rm -f "$archive"
+            sleep 5
+          done
+          echo "::error::The uploaded APK is not retrievable through the GitHub API."
+          exit 1

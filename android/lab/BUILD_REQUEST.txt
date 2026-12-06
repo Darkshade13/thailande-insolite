@@ -1,3 +1,3 @@
 V20.88
-Rebuild — isolate Android 11 biometric API calls behind SDK runtime gate.
-Source 48efdeeb40d3d4da6fc9f390f98bae8c57a850a8
+Republication after artifact 16015331178 returned HTTP 404. Same application and signing identity; verify actual ZIP retrieval.
+Source 944eebd1dc303ce86c54162219d431bcc7b3ec19
