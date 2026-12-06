@@ -35,11 +35,29 @@ function demo(){const t=M.makeTrip("Japon – voyage fictif","2027-04-10","2027-
 function edit(t,e){const f=formTitle(e.title);f.append(el("p",t.destinations.find(d=>d.id===e.destination)?.name||"","muted"));const a=input(f,"Montant total (vide = à renseigner)","number",e.amount===null?"":String(e.amount),{min:"0",step:"0.01"}),c=input(f,"Devise","text",e.currency||t.currency,{maxLength:3}),p=input(f,"Déjà payé","number",e.paid===null?"":String(e.paid),{min:"0",step:"0.01"});submit(f,()=>M.setExpense(e,a.value,c.value.trim().toUpperCase(),p.value))}
 
 let planningDay="";
+function reservationDateControls(parent,trip,start,end,time,initial,editing){
+ const b=M.tripDateBounds(trip);if(!b)return ()=>{};
+ const wrap=el("section",undefined,"date-section"),hint=el("p","Période du voyage : "+b.min+" → "+b.max+(b.mode==="flex"?" (flexibilité incluse)":""));
+ const open=el("label"),toggle=el("input");toggle.type="checkbox";open.append(toggle,document.createTextNode(" Autoriser les dates hors période"));
+ const warning=el("p"),ackLabel=el("label"),ack=el("input");ack.type="checkbox";ackLabel.append(ack,document.createTextNode(" Je confirme cette réservation hors période."));warning.setAttribute("role","status");
+ const clear=btn("Date et heure à confirmer",()=>{start.value="";end.value="";time.value="";ack.checked=false;draw()});
+ parent.append(wrap);wrap.append(hint,open,warning,ackLabel,clear);
+ if(!editing){start.value=M.validDate(initial)&&initial>=b.preferredStart&&initial<=b.preferredEnd?initial:b.preferredStart;}
+ toggle.checked=M.reservationDateStatus(trip,start.value,end.value)==="outside";
+ function draw(){
+  for(const field of [start,end]){if(toggle.checked){field.removeAttribute("min");field.removeAttribute("max")}else{field.min=b.min;field.max=b.max}}
+  const status=M.reservationDateStatus(trip,start.value,end.value);const outside=status==="outside";warning.hidden=status==="inside"||status==="unknown";warning.textContent=outside?"Attention : cette réservation est hors de la période du voyage. "+(toggle.checked?"Confirme pour continuer.":"Active l’autorisation pour choisir ces dates."):"Cette date est en dehors des dates préférées, mais reste dans la flexibilité prévue.";ackLabel.hidden=!outside||!toggle.checked;ack.disabled=ackLabel.hidden;if(ack.disabled)ack.checked=false;
+ }
+ for(const field of [start,end]){field.addEventListener("input",()=>{ack.checked=false;draw()});field.addEventListener("change",()=>{ack.checked=false;draw()})}
+ toggle.onchange=()=>{ack.checked=false;draw()};draw();
+ return ()=>{if(M.reservationDateStatus(trip,start.value,end.value)==="outside"&&(!toggle.checked||!ack.checked))throw Error("Confirme la réservation hors de la période du voyage.");};
+}
 function reservationForm(t,event){const f=formTitle(event?"Modifier la réservation":"Ajouter une réservation"),title=input(f,"Nom de la réservation","text",event?.title||"",{required:true,maxLength:160});
  function choice(label,opts,value){const l=el("label",label),s=el("select");for(const [v,n] of opts){const o=el("option",n);o.value=v;s.append(o)}if(value)s.value=value;l.append(s);f.append(l);return s}
  const dest=choice("Destination",t.destinations.map(d=>[d.id,d.name]),event?.destination),cat=choice("Type",M.categories,event?.category);
  if(event){dest.disabled=true;cat.disabled=true}
  const start=input(f,"Date de début (facultative)","date",event?.start||""),end=input(f,"Date de fin (facultative)","date",event?.end||""),time=input(f,"Heure de début (facultative)","time",event?.time||"");
+ const checkDates=reservationDateControls(f,t,start,end,time,planningDay,Boolean(event));
  const status=choice("Statut",[["planned","À organiser"],["confirmed","Réservé / confirmé"]],event?.status||"planned"),url=input(f,"Lien de la réservation (facultatif)","url",event?.url||"",{maxLength:2048}),notes=input(f,"Notes","text",event?.notes||"",{maxLength:2000});
  const linkBox=el("div",undefined,"reservation-link");let linkChoice=null;
  function refreshLink(){linkBox.replaceChildren();linkChoice=null;if(event)return;const e=M.availableExpense(t,dest.value,cat.value);if(!e){linkBox.append(el("p","Une nouvelle ligne sera créée dans le budget.","muted"));return}
@@ -47,10 +65,10 @@ function reservationForm(t,event){const f=formTitle(event?"Modifier la réservat
  const l=el("label","Cette catégorie contient une dépense déjà saisie. "),s=el("select");for(const [v,n] of [["","Choisir une option"],["reuse","Associer la dépense existante"],["separate","Créer une dépense distincte"]]){const o=el("option",n);o.value=v;s.append(o)}s.required=true;l.append(s);linkBox.append(l);linkChoice=s}
  f.append(linkBox);dest.onchange=refreshLink;cat.onchange=refreshLink;refreshLink();
  f.append(el("p","Le lien est conservé localement. Les prix et disponibilités ne sont pas encore récupérés automatiquement. Les montants restent modifiables dans Budget.","muted"));
- submit(f,()=>{const v={title:title.value,destination:dest.value,category:cat.value,start:start.value,end:end.value,time:time.value,status:status.value,url:url.value,notes:notes.value,linkExisting:linkChoice?linkChoice.value==="reuse":undefined};const e=event?M.editReservation(t,event.id,v):M.addReservation(t,v);if(e.start)planningDay=e.start;page="planning"});
+ submit(f,()=>{checkDates();const v={title:title.value,destination:dest.value,category:cat.value,start:start.value,end:end.value,time:time.value,status:status.value,url:url.value,notes:notes.value,linkExisting:linkChoice?linkChoice.value==="reuse":undefined};const e=event?M.editReservation(t,event.id,v):M.addReservation(t,v);if(e.start)planningDay=e.start;page="planning"});
 }
 function showPlanning(t){const p=panel(t.title);p.append(el("p","Réservations et programme du jour","muted"),btn("+ Ajouter une réservation",()=>reservationForm(t),"primary"));
- if(!planningDay||!M.validDate(planningDay))planningDay=t.start||M.events(t).find(e=>e.start)?.start||new Date().toISOString().slice(0,10);
+ if(!planningDay||!M.validDate(planningDay))planningDay=M.tripDateBounds(t)?.preferredStart||M.events(t).find(e=>e.start)?.start||new Date().toISOString().slice(0,10);
  const nav=el("div",undefined,"planning-days"),day=el("input");day.type="date";day.value=planningDay;day.setAttribute("aria-label","Journée du planning");
  day.onchange=()=>{if(M.validDate(day.value)){planningDay=day.value;render()}};
  nav.append(btn("‹",()=>{planningDay=M.shift(planningDay,-1);render()}),day,btn("›",()=>{planningDay=M.shift(planningDay,1);render()}));p.append(nav);

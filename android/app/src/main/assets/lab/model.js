@@ -49,5 +49,19 @@ function editReservation(t,eventId,v){
 function eventsOn(t,day){if(!validDate(day))return [];return events(t).filter(e=>e.start&&e.start<=day&&(e.end||e.start)>=day).sort((a,b)=>(a.start===day?a.time||"99:99":"00:00").localeCompare(b.start===day?b.time||"99:99":"00:00")||a.title.localeCompare(b.title))}
 function unscheduled(t){return events(t).filter(e=>!e.start)}
 
-const api={makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+function tripDateBounds(t){
+ const p=t.period||{},mode=t.date_mode||p.mode||"exact",start=t.start_date||t.start||null,end=t.end_date||t.end||null;
+ let min=start,max=end;
+ if(mode==="flex"){min=t.window_start||p.earliestDeparture||(validDate(start)?shift(start,-3):null);max=t.window_end||p.latestReturn||(validDate(end)?shift(end,3):null)}
+ if(mode==="month"){min=t.window_start||p.earliestDeparture||null;max=t.window_end||p.latestReturn||null}
+ if(!validDate(min)||!validDate(max)||min>max)return null;
+ return {min,max,preferredStart:validDate(start)?start:min,preferredEnd:validDate(end)?end:max,mode};
+}
+function reservationDateStatus(t,start,end){
+ const b=tripDateBounds(t);if(!b||!validDate(start)||end&&!validDate(end))return "unknown";
+ const finish=end||start;if(start<b.min||finish>b.max)return "outside";
+ if(start<b.preferredStart||finish>b.preferredEnd)return "flexible";
+ return "inside";
+}
+const api={tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
