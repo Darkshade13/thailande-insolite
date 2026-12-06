@@ -58,11 +58,11 @@ jobs:
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
-          cp "$APK" dist/Evasion-Lab-V20.31.apk
-          sha256sum dist/Evasion-Lab-V20.31.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V20.32.apk
+          sha256sum dist/Evasion-Lab-V20.32.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Evasion-Lab-V20.31
+          name: Evasion-Lab-V20.32
           path: dist/
           if-no-files-found: error
           retention-days: 14
