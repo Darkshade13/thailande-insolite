@@ -1,19 +1,19 @@
-# ÉVASION — Design System V1.1
+# ÉVASION — Design System V1.2
 
 **Date :** 6 décembre 2026  
 **Bases techniques inspectées :** stable V19.19 (`441748709d4e243de7885d3f0fa28e7643b91445`), Lab V20.1 (`f1aca66e1c17f0062078c9e7f94b218950f3ff75`).
-**Statut :** référence commune Évasion / Évasion Lab. Direction marron prune et or verrouillée ; bleu sélectif. Mode clair Lab validé le 6 décembre. Les valeurs sont extraites du CSS existant ou explicitement identifiées comme règles d'harmonisation. Mise à jour documentaire uniquement : aucune modification des interfaces dans ce commit.
+**Statut :** référence commune Évasion / Évasion Lab. Direction verrouillée : beige-marron chaud en clair, marron prune en sombre, or signature et bleu sélectif. Icône V1 validée le 6 décembre 2026 (dernière variante au mot ÉVASION agrandi) ; logo horizontal V0 conservé. Mode clair Lab validé le 6 décembre. Les valeurs sont extraites du CSS existant ou explicitement identifiées comme règles d'harmonisation. Mise à jour documentaire uniquement : aucune modification des interfaces dans ce commit.
 
 ## 1. Intention et identité verrouillée
 Atlas premium, magazine de voyage, assistant personnel. Immersion par la photographie et la carte, efficacité par la hiérarchie. Une identité indépendante de tout pays. Les couleurs spécifiques aux destinations enrichissent les contenus, pas la structure de navigation.
 - Logo horizontal V0 : `private-carnet/evasion-logo-v0.png`, doré, transparent, ratio 1060:415. Utiliser uniquement cet original. Ne pas recolorer, déformer, recadrer les signes, redessiner ou substituer un titre.
-- Icône officielle V0 sans Polaroid : `private-carnet/evasion-icon-192.png` et `private-carnet/evasion-icon-512.png`. Carte mondiale, avion, Terre lumineuse, cadre or. Ne pas confondre avec le logo horizontal. Ancienne version avec photos non utilisée.
+- Icône officielle V1 : dernière variante validée le 6 décembre 2026, mot ÉVASION agrandi, fond prune, carte mondiale, avion, coucher de soleil, orchidées et cadre doré. Original RGBA 1254 × 1254 : `private-carnet/evasion-icon-v1.png` (SHA-256 `5b81ad5611541c48ddd5caa28bed85257d284c7ec651e5a34c11b1fd455f9867`). Transfert du PNG original requis sur la branche Lab avant compilation ; l'icône V0 reste archivée et la version stable n'est pas modifiée avant validation de Lab.
 - En-tête compact : logo aligné à gauche, outils existants à droite. Taille cible 132–180 px de largeur selon espace disponible ; conserver le ratio et une zone libre de 8 px. Sur écran très étroit, réorganiser les outils plutôt que masquer les éléments indispensables. Aucun autre mot-symbole dans le même en-tête.
 - Les logos ne servent pas d'arrière-plan décoratif, ne sont pas répétés dans chaque carte, et ne sont pas animés. Vérifier visibilité sur fond clair et sombre.
 - L'icône Android demeure distincte du logo dans l'interface ; pas d'icône en doublon dans la barre native si le logo web est déjà affiché.
 
-## 2. Couleurs et rôles — référence V1.1 (prioritaire sur V1.0)
-L'ancienne palette structurelle pétrole/turquoise V1.0 est remplacée. La dominante permanente est le **marron prune #49363F**, avec surfaces chaudes, or signature et bleu royal/marine réservé aux accents utiles. Les deux applications partagent cette identité, indépendamment du pays du voyage.
+## 2. Couleurs et rôles — référence V1.2 (prioritaire sur V1.1)
+L'ancienne palette structurelle pétrole/turquoise V1.0 est remplacée. Le mode clair est dominé par le beige-marron chaud ; le marron prune #49363F devient dominant uniquement en mode sombre. Or signature et bleu royal/marine réservé aux accents utiles. Les deux applications partagent cette identité, indépendamment du pays du voyage.
 
 ### 2.1 Palette sombre — valeurs de référence relevées dans V19.19
 | Rôle | HEX |
@@ -36,7 +36,7 @@ L'ancienne palette structurelle pétrole/turquoise V1.0 est remplacée. La domin
 | Or signature décoratif | #D4AF70 |
 | Or interrupteur actif | #B18A55 |
 
-### 2.2 Palette claire — mode Lab validé, à préserver
+### 2.2 Palette claire — beige-marron chaud
 | Rôle | HEX |
 |---|---|
 | Fond général | #F4EDE7 |
@@ -46,13 +46,15 @@ L'ancienne palette structurelle pétrole/turquoise V1.0 est remplacée. La domin
 | Bordure | #E4D7CE |
 | Or fonctionnel (Lab actuel, contraste à vérifier) | #A47B44 |
 | Or fonctionnel foncé stable (préférer pour petits textes si nécessaire) | #80521D |
-| Action prune stable | #674955 |
+| Brun chaud principal | #765342 |
+| Brun moyen | #8A6753 |
+| Beige marron | #C8B19D |
 | Sélection douce stable | #EFE1E4 |
 | Champ stable | #F8F1EF |
 | Bleu bouton Lab actuel | #284C78 |
 | Reflet bleu bouton Lab actuel | #597CA2 |
 
-Le mode clair de Lab est conservé tel que validé, notamment ses surfaces ivoire et chaudes. Ne pas imposer une refonte du clair pour le faire correspondre pixel par pixel à la stable.
+Conserver les surfaces ivoire et la structure claire validées dans Lab ; remplacer les dominantes prune par le beige et le brun chaud. La composante prune apparaît surtout au passage en sombre. Le bleu reste un accent sélectif.
 
 ### 2.3 Accents et usages spécifiques (V19.19)
 | Usage | HEX |
@@ -76,7 +78,7 @@ Dégradés et reflets : préserver le fond chaud V19.19 (reflet cuivre #A26A596B
 ### 2.4 Règles d'application
 - Barres système Android haut et bas synchronisées avec le thème (clair : ivoire chaud ; sombre : prune). Référence d'harmonisation Lab : haut #49363F, bas #352930 en sombre ; haut #FFFAF6, bas #F4EDE7 en clair.
 - Connexion : palette chaude et or, sans bleu dominant ; préserver le rendu stable validé. Boutons principaux et sélection utilisent les tokens prune/chauds, sauf accents bleus explicitement validés.
-- Logo horizontal V0 et icône V0 restent distincts et intacts ; centrage optique du mot ÉVASION, adaptation technique du masque Android sans redessin. Cadre or régulier sans découpage ni grand anneau extérieur. Validation sur téléphone requise.
+- Logo horizontal V0 et icône V1 restent distincts et intacts ; centrage optique du mot ÉVASION, adaptation technique du masque Android sans redessin. Cadre or régulier sans découpage ni grand anneau extérieur. Validation sur téléphone requise.
 - Photos réelles en HD ; texte sur image avec couleur adaptée et ombre de police, sans rectangle noir systématique. Préserver la vraie carte et sa palette géographique indépendante ; pas de motif hexagonal ajouté sur la carte.
 - Couleurs sémantiques (référence V1 conservée, à vérifier sur nouvelles surfaces) : succès clair #216447 / sombre #A5E4B9 ; attention clair #A54C1D / sombre #FFD29B ; erreur clair #A12E37 / sombre #FFB8B8. Toujours associer un libellé et un pictogramme.
 - L'or métallique reste réservé au logo ; or décoratif ≠ or fonctionnel. Vérifier WCAG AA sur chaque combinaison effective : 4,5:1 pour texte courant, 3:1 pour grands textes et éléments graphiques essentiels. Les anciens ratios V1.0 ne valident pas les nouvelles couleurs.
@@ -157,4 +159,4 @@ Statuts confirmés, à organiser, en attente, terminé, payé et à payer resten
 - Une version n'est déclarée terminée que sur preuves : commit, tests, publication et test réel distincts. Identifier explicitement tout écart restant.
 
 ## 10. Gouvernance
-Logo V0 et icône V0 verrouillés ; charte V1.1 commune évolutive séparément. Les choix majeurs de direction graphique sont soumis à validation ; les décisions techniques mineures restent documentées. Ajouter des composants à la charte au lieu de créer des variantes ad hoc. Aucun écran ni état ne doit être considéré secondaire dans la qualité de finition.
+Logo horizontal V0 et icône V1 verrouillés ; charte V1.2 commune évolutive séparément. Les choix majeurs de direction graphique sont soumis à validation ; les décisions techniques mineures restent documentées. Ajouter des composants à la charte au lieu de créer des variantes ad hoc. Aucun écran ni état ne doit être considéré secondaire dans la qualité de finition.
