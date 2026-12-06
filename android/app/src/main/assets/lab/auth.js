@@ -2,9 +2,9 @@
 "use strict";
 function createClient(request,base,key,now=()=>Date.now()){
  let token=null,expires=0,epoch=0;
- const permitted=new Set(["/auth/v1/token?grant_type=password","/auth/v1/logout?scope=local","/rest/v1/evasion_accounts?select=enabled","/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode&order=created_at.desc"]);
+ const permitted=new Set(["/auth/v1/token?grant_type=password","/auth/v1/logout?scope=local","/rest/v1/evasion_accounts?select=enabled","/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode,window_start,window_end,preferred_nights,currency,timezone&order=created_at.desc","/rest/v1/rpc/evasion_create_trip_v20"]);
  async function call(path,method="GET",body,access){
-  if(!permitted.has(path))throw Error("Route interdite.");
+  if(!permitted.has(path)&&!(/^\/rest\/v1\/evasion_expenses\?select=id,title,category,amount,currency,paid_amount&trip_id=eq\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&order=category$/.test(path)&&method==="GET"))throw Error("Route interdite.");
   const headers={apikey:key,Accept:"application/json"};
   if(body!==undefined)headers["Content-Type"]="application/json";
   if(access)headers.Authorization="Bearer "+access;
@@ -30,9 +30,12 @@ function createClient(request,base,key,now=()=>Date.now()){
   }catch(e){if(access){try{await call("/auth/v1/logout?scope=local","POST",undefined,access)}catch{}}if(turn===epoch){token=null;expires=0}throw e}
  }
  function connected(){return Boolean(token&&expires>now()+1000)}
- async function trips(){if(!connected())throw Error("Reconnecte-toi.");const current=token;const result=await call("/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode&order=created_at.desc","GET",undefined,current);if(token!==current||!connected())throw Error("Session terminée.");return Array.isArray(result)?result:[]}
+ async function trips(){if(!connected())throw Error("Reconnecte-toi.");const current=token;const result=await call("/rest/v1/evasion_trips?select=id,title,destination,start_date,end_date,date_mode,window_start,window_end,preferred_nights,currency,timezone&order=created_at.desc","GET",undefined,current);if(token!==current||!connected())throw Error("Session terminée.");return Array.isArray(result)?result:[]}
  async function signOut(){const access=token;++epoch;token=null;expires=0;if(access){try{await call("/auth/v1/logout?scope=local","POST",undefined,access)}catch{return false}}return true}
- return {signIn,signOut,connected,trips};
+ async function authorized(path,method,body){if(!connected())throw Error("Reconnecte-toi.");const current=token;const result=await call(path,method,body,current);if(token!==current||!connected())throw Error("Session terminée.");return result}
+ async function createTrip(payload){const result=await authorized("/rest/v1/rpc/evasion_create_trip_v20","POST",payload);if(result!==payload.p_id)throw Error("Confirmation serveur inattendue. Vérifie la liste avant de réessayer.");return result}
+ async function tripBudget(id){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw Error("Identifiant invalide.");const rows=await authorized("/rest/v1/evasion_expenses?select=id,title,category,amount,currency,paid_amount&trip_id=eq."+id+"&order=category","GET");if(!Array.isArray(rows))throw Error("Budget indisponible.");return rows}
+ return {signIn,signOut,connected,trips,createTrip,tripBudget};
 }
 if(typeof module!=="undefined")module.exports={createClient};else root.LabAuth=createClient(root.fetch.bind(root),"https://ehdqdnvrqaoctfuhmchd.supabase.co","sb_publishable_q3oSOvyCrOsniBKXw52qzg_CRUs5Nvu");
 })(globalThis);

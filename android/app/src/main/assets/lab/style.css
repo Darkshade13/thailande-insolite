@@ -18,3 +18,5 @@ nav{gap:5px}nav button{min-width:0;padding:9px 5px;font-size:13px}.planning-days
 
 /* V20.6 — separate access, local demo and authenticated workspace */
 main[hidden]{display:none!important}.access-card{max-width:440px;margin:clamp(24px,8vh,84px) auto 24px;padding:24px}.access-card h1{font-size:clamp(25px,7vw,32px);margin:12px 0}.access-kicker{color:var(--gold)}.access-card form button{width:100%;margin-top:20px!important}.access-card #demoAccess{width:100%;margin-top:8px}.access-separator{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:18px 0 8px}.access-separator:before,.access-separator:after{content:"";height:1px;background:var(--line);flex:1}.access-card [role=status]{font-size:13px;color:var(--muted)}#onlinePanel button{margin:8px 8px 0 0}#leaveDemo{width:100%;margin-top:12px}
+
+.cloud-fields{border:0;padding:0;margin:0;min-width:0}#onlinePanel .panel{margin-top:12px}#onlinePanel .expense{gap:12px}

@@ -1,0 +1,1 @@
+V20.7: reuse shared calendar for online trip creation. Authenticated RPC with stable IDs for same-form retry; automatic initial budget; online budget read-only. Explicit IANA timezone; no automatic transfer or offline cache of cloud data. Real-device verification required.

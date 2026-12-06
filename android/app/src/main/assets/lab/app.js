@@ -11,7 +11,7 @@ function input(parent,label,type,value,opts={}){const l=el("label",label),i=el("
 function formTitle(title){view.replaceChildren();const p=panel(title);const f=el("form");p.append(f);return f}
 function submit(f,fn){const b=el("button","Enregistrer","primary");b.type="submit";const a=el("div",undefined,"actions");a.append(b,btn("Annuler",render));f.append(a);f.onsubmit=e=>{e.preventDefault();try{fn();save();render()}catch(err){alert(err.message)}}}
 function periodLabel(tr){const p=tr.period;if(p?.mode==="month")return p.monthFrom+(p.monthTo===p.monthFrom?"":" → "+p.monthTo)+" · "+p.nights+" nuits · dates à optimiser";return (tr.start||"")+" → "+(tr.end||"")+(p?.mode==="flex"?" · ±3 jours":"")}
-function newTrip(){const f=formTitle("Nouveau voyage"),t=input(f,"Nom du voyage","text","",{required:true,maxLength:160}),d=input(f,"Première destination","text","",{required:true,maxLength:160});
+function buildTripFields(f){const t=input(f,"Nom du voyage","text","",{required:true,maxLength:160}),d=input(f,"Première destination","text","",{required:true,maxLength:160});
  const section=el("section",undefined,"date-section");section.append(el("h3","Quand partir ?"));
  let mode="exact",start="",end="",selecting="start",cursor=new Date();cursor=new Date(cursor.getFullYear(),cursor.getMonth(),1);
  const modes=el("div",undefined,"date-modes"),body=el("div"),modeButtons={};
@@ -28,7 +28,8 @@ function newTrip(){const f=formTitle("Nouveau voyage"),t=input(f,"Nom du voyage"
  if(start&&end)body.append(el("p",M.days(start,end)+" nuits"+(mode==="flex"?" · dates ajustables de 3 jours à chaque extrémité":""),"date-summary"));else body.append(el("p",selecting==="start"?"Sélectionne le départ.":"Sélectionne le retour.","muted"));
  if(mode==="flex")body.append(el("p","Les dates indiquées sont préférées, pas définitives. Les disponibilités et prix seront comparés ultérieurement.","muted"));
  }drawDates();
- const c=input(f,"Devise principale","text","EUR",{required:true,maxLength:3});submit(f,()=>{const p=M.period(mode,start,end,monthFrom,monthTo,nights);const trip=M.makeTrip(t.value,start,end,c.value.trim().toUpperCase(),p);M.addDestination(trip,d.value);data.trips.push(trip);data.active=trip.id})}
+ const c=input(f,"Devise principale","text","EUR",{required:true,maxLength:3});return ()=>{const p=M.period(mode,start,end,monthFrom,monthTo,nights);const title=t.value.trim(),destination=d.value.trim(),currency=c.value.trim().toUpperCase();if(!title||!destination||!(/^[A-Z]{3}$/).test(currency))throw Error("Vérifie le nom, la destination et la devise.");return {title,destination,currency,period:p}}}
+function newTrip(){const f=formTitle("Nouveau voyage"),read=buildTripFields(f);submit(f,()=>{const v=read(),p=v.period,trip=M.makeTrip(v.title,p.start,p.end,v.currency,p);M.addDestination(trip,v.destination);data.trips.push(trip);data.active=trip.id})}
 function addDest(t){const f=formTitle("Nouvelle destination"),n=input(f,"Ville ou étape","text","",{required:true,maxLength:160});submit(f,()=>M.addDestination(t,n.value))}
 function demo(){const t=M.makeTrip("Japon – voyage fictif","2027-04-10","2027-04-24","JPY");M.addDestination(t,"Tokyo");M.addDestination(t,"Kyoto");data.trips.push(t);open(t)}
 function edit(t,e){const f=formTitle(e.title);f.append(el("p",t.destinations.find(d=>d.id===e.destination)?.name||"","muted"));const a=input(f,"Montant total (vide = à renseigner)","number",e.amount===null?"":String(e.amount),{min:"0",step:"0.01"}),c=input(f,"Devise","text",e.currency||t.currency,{maxLength:3}),p=input(f,"Déjà payé","number",e.paid===null?"":String(e.paid),{min:"0",step:"0.01"});submit(f,()=>M.setExpense(e,a.value,c.value.trim().toUpperCase(),p.value))}
