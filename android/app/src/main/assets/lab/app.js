@@ -38,7 +38,10 @@ function buildPreferenceFields(f,readTrip){
  const pace=choose("Rythme",M.paceLabels,"any"),comfort=choose("Niveau de confort",M.comfortLabels,"any"),priority=choose("Priorité",M.priorityLabels,"balanced");
  const interests=el("fieldset");interests.append(el("legend","Qu'est-ce qui te donne envie ? (facultatif)"));const checked=[];for(const [id,label] of Object.entries(M.interestLabels)){const l=el("label"),c=el("input");c.type="checkbox";c.value=id;l.append(c,document.createTextNode(" "+label));interests.append(l);checked.push(c)}f.append(interests);
  const l=el("label","Envies, événements incontournables ou contraintes (facultatif)"),notes=el("textarea");notes.maxLength=2000;notes.rows=3;notes.placeholder="Ex. un concert, une piscine privée, éviter les longs trajets";l.append(notes);f.append(l);
- const read=()=>M.tripPreferences({adults:adults.value,children:children.value,budget:budget.value,budget_currency:currency.value,origin:origin.value,pace:pace.value,comfort:comfort.value,priority:priority.value,interests:checked.filter(c=>c.checked).map(c=>c.value),notes:notes.value});
+ const eventBox=el("details",undefined,"panel");eventBox.append(el("summary","Un événement incontournable ?"));const eventName=input(eventBox,"Nom de l’événement ou de l’artiste","text","",{maxLength:120}),eventDate=input(eventBox,"Date connue (facultative)","date","");const requiredLabel=el("label"),requiredEvent=el("input");requiredEvent.type="checkbox";requiredLabel.append(requiredEvent,document.createTextNode(" Cet événement doit faire partie du voyage"));eventBox.append(requiredLabel,el("p","Si tu connais la date, Évasion peut chercher une période compatible. La date saisie n’est pas une confirmation officielle.","muted"));const eventNote=el("p");eventNote.setAttribute("role","status");eventBox.append(eventNote);f.append(eventBox);
+ const read=()=>{const p=M.tripPreferences({adults:adults.value,children:children.value,budget:budget.value,budget_currency:currency.value,origin:origin.value,pace:pace.value,comfort:comfort.value,priority:priority.value,interests:checked.filter(c=>c.checked).map(c=>c.value),notes:notes.value});const wish=M.eventWish(eventName.value,eventDate.value,requiredEvent.checked);return wish?{...p,event_wish:wish}:p};
+ function assessEvent(){eventNote.textContent="";try{const wish=M.eventWish(eventName.value,eventDate.value,requiredEvent.checked);if(!wish?.date)return;const e=M.eventDateOptions(readTrip().period,wish);eventNote.textContent=e.status==="outside"?"Cette date est hors de la période possible. Tu peux modifier tes dates ou conserver ton choix.":e.status==="travel-day"?"L’événement tombe sur un jour de départ ou de retour. Vérifie les horaires.":"Une période compatible est possible. Aucune date ne sera modifiée sans ton accord."}catch(e){if(eventName.value||eventDate.value||requiredEvent.checked)eventNote.textContent=e.message}}
+ for(const c of [eventName,eventDate,requiredEvent]){c.addEventListener("input",assessEvent);c.addEventListener("change",assessEvent)}
  // The internal market engine can supply evidence later. Never display synthetic estimates.
  const diagnostic=el("section",undefined,"panel");diagnostic.hidden=true;diagnostic.setAttribute("role","status");comfort.parentElement.after(diagnostic);
  let market=null,kept=null;
@@ -52,7 +55,7 @@ function buildPreferenceFields(f,readTrip){
  diagnostic.append(btn("Adapter mes choix",()=>{budget.focus();budget.scrollIntoView({block:"center"})}),btn("Conserver mes choix",()=>{kept=key;diagnostic.hidden=true}));
  }
  for(const c of [origin,adults,children,budget,currency,pace,comfort,priority]){c.addEventListener("input",()=>{kept=null;assess()});c.addEventListener("change",()=>{kept=null;assess()})}
- read.refresh=assess;read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
+ read.refresh=()=>{assess();assessEvent()};read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
 }
 function reservationDateControls(parent,trip,start,end,time,initial,editing){
  const b=M.tripDateBounds(trip);if(!b)return ()=>{};

@@ -199,5 +199,23 @@ function budgetAdvice(trip,p,market=null,now=Date.now()){
  if(!["below","tight"].includes(result.status))return {status:result.status,visible:false,requestedComfort:p.comfort};
  return {status:result.status,visible:true,requestedComfort:p.comfort,requestedBudget:p.budget,currency:p.budget_currency,alternative:result.alternative||null,suggestedBudget:result.target.median,additional:Math.max(0,result.target.median-p.budget),observedAt:market.observedAt,sourceCount:result.target.sources.length};
 }
-const api={budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+// Date-only event wishes are not confirmed bookings. Include both travel dates only as a possible overlap.
+function eventWish(name,date,required){name=String(name||"").trim();date=String(date||"");if(!name){if(date||required)throw Error("Indique le nom de l’événement.");return null}if(name.length>120||date&&!validDate(date))throw Error("Vérifie le nom et la date de l’événement.");return {name,date:date||null,required:Boolean(required),source:"user",verified:false}}
+function eventDateOptions(p,wish){
+ const base=dateSearchCandidates(p);if(!wish?.date||!validDate(wish.date))return {status:"unknown-date",candidates:base.candidates};
+ const first=p.mode==="exact"?p.start:p.earliestDeparture,last=p.mode==="exact"?p.start:p.latestDeparture;
+ const earliest=shift(wish.date,-p.nights),a=first>earliest?first:earliest,z=last<wish.date?last:wish.date;
+ if(a>z)return {status:"outside",candidates:[]};
+ // Prefer dates placing the event inside the stay, not on travel days.
+ const preferred=p.start&&p.start>=a&&p.start<=z?p.start:null;
+ const offsets=[a,z,shift(a,Math.floor(days(a,z)/2)),...(preferred?[preferred]:[])];
+ const candidates=[...new Set(offsets)].map(start=>({start,end:shift(start,p.nights),preferred:start===p.start})).sort((x,y)=>Number(wish.date>x.start&&wish.date<x.end)<Number(wish.date>y.start&&wish.date<y.end)?1:Number(wish.date>x.start&&wish.date<x.end)>Number(wish.date>y.start&&wish.date<y.end)?-1:Number(y.preferred)-Number(x.preferred)||x.start.localeCompare(y.start));
+ return {status:candidates.some(c=>wish.date>c.start&&wish.date<c.end)?"inside":"travel-day",candidates};
+}
+function normalizeEvents(payload,location,p){
+ if(!payload||payload.status!=="ok"||payload.source!=="Ticketmaster Discovery"||!Array.isArray(payload.events)||!Number.isFinite(Date.parse(payload.observedAt)))return [];
+ const start=p.mode==="exact"?p.start:p.earliestDeparture,end=p.mode==="exact"?p.end:p.latestReturn,seen=new Set();
+ return payload.events.slice(0,30).filter(e=>{if(!e||typeof e.id!=="string"||!e.id||seen.has(e.id)||typeof e.title!=="string"||!e.title.trim()||!validDate(e.date)||e.date<start||e.date>end||e.countryCode!==location.countryCode||searchText(e.city)!==searchText(location.name)||["cancelled","postponed","rescheduled"].includes(e.status))return false;try{const u=new URL(e.sourceUrl);if(u.protocol!=="https:"||u.username||u.password)return false}catch{return false}seen.add(e.id);return true}).map(e=>({id:e.id,title:e.title,date:e.date,city:e.city,countryCode:e.countryCode,venue:String(e.venue||""),sourceUrl:e.sourceUrl,source:payload.source,observedAt:payload.observedAt,status:e.status}));
+}
+const api={eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);
