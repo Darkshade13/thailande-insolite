@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/evasion-browser" --no-save --ignore-scripts playwright@1.51.1
-          node "$RUNNER_TEMP/evasion-browser/node_modules/playwright/cli.js" install chromium
+          node "$RUNNER_TEMP/evasion-browser/node_modules/playwright/cli.js" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" PHOTO_QA_SCREENSHOT="$RUNNER_TEMP/evasion-photo-render.png" node android/lab/photo-render-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
