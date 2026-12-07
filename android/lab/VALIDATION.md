@@ -1,0 +1,24 @@
+# Évasion Lab — suivi de validation
+
+## Référence conservée
+
+V21.0.5, build 47826683844, artifact 16063536113, commit 975188d5665fbf75649ec45181beb7ee9049d259.
+APK signé, compilation et téléchargement vérifiés. Stable/main hors périmètre.
+
+## Retours utilisateur (V21.0.4)
+
+| Fonction | Samsung réel | V21.0.5 automatisé |
+|---|---|---|
+| Week-end romantique de trois jours depuis Toulouse | Validé | Régression réussie |
+| Deux étapes dans une même ville | Validé | Régression réussie |
+| Pas d'option aller-retour pour destination unique | Validé | Régression réussie |
+| Las Vegas et qualité photo globale | Bug, à revérifier | JPEG local, cache par compte, rendu Chromium et asset Las Vegas vérifiés |
+| Météo automatique | Bug, à revérifier | Rendu UI, climat à dates éloignées, prévisions et repli simulés réussis |
+| Connexion automatique empreinte | Bug, à revérifier | UI avec focus/enrôlement natifs simulés réussie |
+| Budget proposé | Non testé | Calcul indicatif couvert par tests modèle |
+
+Utilisateur indisponible pour tester : ne pas demander de nouveau test maintenant. Conserver ces quatre contrôles ouverts; les tests simulés ne valent pas une validation Samsung. Préserver les trois fonctions validées et toutes les données existantes.
+
+## Suite
+
+Exécuter des vérifications sur l'APK signé avec un émulateur Android sans compte personnel. Distinguer les résultats de démarrage/rendu WebView, les tests simulés des services et les validations réelles sur Samsung. Ne jamais injecter des identifiants ou des données de voyage réelles dans les tests CI.
