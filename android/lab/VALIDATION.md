@@ -78,3 +78,8 @@ Référence utilisateur explicite : photo 16:9 pleine largeur en haut, sans text
 ## V21.1.9 — compilation cumulative autorisée
 
 L’utilisatrice a demandé l’APK. V21.1.8 compilée avec succès (run 47875970291, artefact 16083684418). V21.1.9 intègre en plus les deux corrections accumulées : en-tête simplifié et Sélectionner sous les voyages ; biométrie déclenchée uniquement au clic sur e-mail ou mot de passe, annulation permettant la saisie manuelle. Toutes les corrections précédentes conservées ; stable inchangée. Tests et compilation à vérifier.
+
+### Correction cumulative — typographie Inter (choix provisoire, sans APK)
+
+- Proposition 1 Inter retenue provisoirement pour toute l’interface Lab : titres modernes semi-gras, sous-titres plus légers, texte et champs homogènes ; conservation du logo, des couleurs, du format éditorial des cartes et des corrections biométriques.
+- Police variable Inter sous SIL OFL, intégrée localement à la compilation depuis un commit Google Fonts fixé avec vérification des blobs et copie de la licence. CSP limitée aux polices locales. Aucun chargement de police externe à l’utilisation. Vérification du rendu dans l’APK à faire ; compilation non déclenchée.
