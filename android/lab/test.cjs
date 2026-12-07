@@ -150,3 +150,18 @@ const p=M.destinationPhoto("Thaïlande"),c=M.photoCandidates(p);assert.equal(c[0
 {const trip={destination:"Marrakech",period:{nights:7}},p={adults:2,children:0,budget_currency:"EUR",origin:"Toulouse",comfort:"luxury",budget:100};assert.equal(M.planningBudget(trip,p).fit,"below");assert(M.planningBudget(trip,{...p,comfort:"premium"}).low<M.planningBudget(trip,p).low);console.log("PASS: luxury budget compromise remains indicative")}
 
 {const fs=require("node:fs"),vm=require("node:vm");const src=fs.readFileSync(require("node:path").join(__dirname,"../app/src/main/assets/lab/cloud-ui.js"),"utf8").split("\n").find(l=>l.trim().startsWith("function loadPhoto("));let seq=0;const timers=new Map();const load=vm.runInNewContext(src.trim()+";loadPhoto",{M:{photoCandidates:()=>["photos/local.jpg","https://upload.wikimedia.org/a.jpg"]},URL,document:{baseURI:"https://appassets.androidplatform.net/assets/lab/"},setTimeout:f=>{timers.set(++seq,f);return seq},clearTimeout:id=>timers.delete(id)});const img={naturalWidth:800,naturalHeight:500,removeAttribute(k){delete this[k]}};let ok=0,bad=0;load(img,{},()=>ok++,()=>bad++);assert(img.src.endsWith("local.jpg"));[...timers.values()][0]();assert(img.src.endsWith("a.jpg"));img.onload();assert.equal(ok,1);assert.equal(bad,0);assert.equal(timers.size,0);assert.equal(img.onload,null);load(img,{},()=>ok++,()=>bad++);img.onerror();img.onerror();assert.equal(bad,1);assert.equal(timers.size,0);assert.equal(img.src,undefined);console.log("PASS: photo timeout, fallback, cleanup and single completion");}
+
+{
+ const preferences = {
+  adults: 2, children: 0, budget: 2740, budget_currency: "EUR",
+  origin: "Toulouse", comfort: "any"
+ };
+ const trip = {destination: "Tokyo", period: {nights: 7}};
+ const tokyo = M.planningBudget(trip, preferences);
+ const alicante = M.planningBudget({...trip, destination: "Alicante"}, preferences);
+ assert.equal(tokyo.country, "JP");
+ assert.equal(alicante.country, "ES");
+ assert(alicante.suggested < tokyo.suggested);
+ assert.equal(preferences.budget, 2740);
+ console.log("PASS: Tokyo to Alicante recalculates the estimate and preserves the manual budget");
+}
