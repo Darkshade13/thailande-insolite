@@ -149,3 +149,9 @@ button,summary{font-family:var(--font-ui)}
 .designer-unscheduled{list-style:none;padding:0;margin:0}
 .designer-unscheduled-card{margin:0 0 8px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--inner);color:var(--ink);overflow-wrap:anywhere}
 .designer-unscheduled-card>small{font-size:11px;margin:5px 0 0}
+
+.planning-day-pager{display:flex;justify-content:space-between;gap:8px}
+#onlinePanel .planning-day-timed .planning-entry{background:var(--bluefield);border-color:var(--blueline);color:var(--blueink)}
+#onlinePanel .planning-day-timed .planning-entry summary,#onlinePanel .planning-day-timed .planning-entry small{color:var(--blueink)}
+#onlinePanel .planning-day-untimed .planning-entry{background:var(--inner);border-color:var(--line);color:var(--ink)}
+#onlinePanel .planning-day-untimed .planning-entry summary,#onlinePanel .planning-day-untimed .planning-entry small{color:var(--ink)}
