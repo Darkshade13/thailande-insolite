@@ -17,8 +17,12 @@ await activityOptions.locator(":scope > summary").click();
 const stay=page.locator(".designer-stay-summary");
 assert.equal(await stay.count(),1);
 await stay.getByText("Hébergement proposé · Hotel test").waitFor();
-await stay.getByText("Museum test",{exact:true}).waitFor();
-assert.equal(await page.locator(".designer-day").count(),0);
+const stayDays=stay.locator("details.designer-day");
+assert.equal(await stayDays.count(),4);
+assert.equal(await stayDays.first().evaluate(el=>el.open),true);
+assert.equal(await stayDays.nth(1).evaluate(el=>el.open),false);
+await stayDays.nth(1).locator("summary").click();
+await stayDays.nth(1).getByText("Museum test",{exact:true}).waitFor();
 await page.getByText(/Objectif pour cette étape/).waitFor();const quote=page.locator("article").filter({hasText:"Hotel test"}).getByLabel("Tarif total trouvé (EUR, toutes chambres)");await quote.fill("999999");await page.getByText(/au-dessus de l’objectif hébergement/).waitFor();await page.getByRole("button",{name:"Actualiser les propositions"}).click();await page.waitForFunction(()=>[...document.querySelectorAll(".designer-option input[type=number]")].some(x=>x.value==="999999"));assert.equal(await page.locator(".designer-stay-summary").count(),1);await page.getByRole("checkbox",{name:"Museum test"}).uncheck();await page.getByText("1 hébergement(s) · 1 activité(s) sélectionné(s)").waitFor();await page.getByRole("button",{name:"Retirer toutes les suggestions"}).click();await page.getByText("0 hébergement(s) · 0 activité(s) sélectionné(s)").waitFor();await page.getByRole("button",{name:"Actualiser les propositions"}).click();await page.getByText("2 hébergement(s) et 2 idée(s) trouvés.").waitFor();assert.equal((await page.evaluate(()=>window.choice())).activities.length,0);assert.equal((await page.evaluate(()=>window.choice())).hotel,null);await page.getByText("Mes critères d’hébergement",{exact:true}).click();await page.getByRole("checkbox",{name:"Piscine privée dans la chambre ou villa",exact:true}).check();await page.getByText(/Aucun hôtel avec tous les critères documentés/).waitFor();await page.locator("article").filter({hasText:"Hotel test"}).getByText(/À vérifier auprès de l’hôtel : Piscine privée/).waitFor();assert.equal(new URL(await page.getByRole("link",{name:"Rechercher les hébergements correspondant à mes critères"}).getAttribute("href")).searchParams.get("q").includes("Piscine privée"),true);await page.getByRole("button",{name:"Proposer un séjour pour cette étape"}).click();await page.getByText("0 hébergement(s) · 2 activité(s) sélectionné(s)").waitFor();assert.equal((await page.evaluate(()=>window.choice())).hotel,null);await page.locator("article").filter({hasText:"Hotel test"}).getByRole("button",{name:"Retenir cet hôtel"}).click();await page.getByText(/Ton hôtel retenu est conservé/).waitFor();assert.equal((await page.evaluate(()=>window.choice())).hotel.title,"Hotel test");await page.getByRole("button",{name:"Actualiser les propositions"}).click();await page.getByText(/Ton hôtel retenu est conservé/).waitFor();assert.equal((await page.evaluate(()=>window.choice())).hotelCriteria[0],"privatePool");await page.evaluate(()=>{
  designerCache.clear();designerLast=0;
  auth.discoverExperiences=async()=>null;auth.discoverPlaces=async()=>null;
@@ -52,4 +56,4 @@ const requested=await page.evaluate(()=>window.multiRead().requestedDestinations
 assert.deepEqual(requested,["Tokyo"]);
 assert(await page.locator(".designer-stage").evaluate(el=>!!(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_FOLLOWING)));
 console.log("PASS: actual designer UI auto-populates, selects hotel and visit, drafts correct dates, preserves confirmed=false, reuses only empty budget line and retries interrupted integration without duplicates (simulated services).");
-}finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});
+}finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs");require("./planning-day-render-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});

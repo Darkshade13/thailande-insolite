@@ -218,19 +218,40 @@
  function summary(){
   const hotels=choices.filter(x=>x.hotel).length,activities=choices.reduce((n,x)=>n+x.activities.length,0);
   note.textContent=hotels+" hébergement(s) · "+activities+" activité(s) sélectionné(s)";
+  const expanded=new Map(Array.from(programme.querySelectorAll("details[data-programme-key]"),item=>[item.dataset.programmeKey,item.open]));
+  const dateLabel=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   programme.replaceChildren();
-  for(const [index,stage] of stages.entries()){
-   const choice=choices[index],block=make("section");block.className="designer-stay-summary";
+  for(const plan of M.designerProgramme(stages,choices,profile)){
+   const index=plan.stageIndex,stage=stages[index],block=make("section");
+   block.className="designer-stay-summary";
    block.append(make("h4",stage.name+" · "+stage.nights+" nuit(s)"));
-   if(stage.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
-   else if(choice.hotel)block.append(make("p","Hébergement proposé · "+choice.hotel.title));
+   if(plan.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
+   else if(plan.hotel)block.append(make("p","Hébergement proposé · "+plan.hotel.title));
    else block.append(make("p","Hébergement à choisir."));
-   if(choice.activities.length){
-    block.append(make("strong","Activités proposées"));
+   if(!plan.days.length)block.append(make("p","Les dates de cette étape restent à préciser."));
+   for(const [i,d] of plan.days.entries()){
+    const line=make("details"),heading=make("summary"),chevron=make("span","⌄");
+    line.className="designer-day";line.dataset.programmeKey=index+":"+d.date;
+    line.open=expanded.get(line.dataset.programmeKey)??(index===0&&i===0);
+    chevron.className="designer-day-chevron";chevron.setAttribute("aria-hidden","true");
+    heading.append(make("span","Jour "+(i+1)+" · "+dateLabel.format(new Date(d.date+"T12:00:00Z"))),chevron);
+    const title=make("h5","Fil de la journée");title.className="designer-day-title";line.append(heading,title);
+    if(d.type==="arrival")line.append(make("p","Arrivée et installation · à organiser."));
+    else if(d.type==="departure")line.append(make("p","Départ ou transfert · à organiser."));
+    else if(!d.activities.length)line.append(make("p","Journée libre, à personnaliser."));
+    if(d.activities.length){
+     const label=make("h6","Horaires à confirmer"),list=make("ul");label.className="designer-unscheduled-title";list.className="designer-unscheduled";
+     for(const activity of d.activities){const card=make("li");card.className="designer-unscheduled-card";card.append(make("strong",activity.title));list.append(card)}
+     line.append(label,list);
+    }
+    block.append(line);
+   }
+   if(plan.unscheduled.length){
+    block.append(make("strong","Activités à placer dans le planning"));
     const list=make("ul");
-    for(const activity of choice.activities)list.append(make("li",activity.title));
+    for(const activity of plan.unscheduled)list.append(make("li",activity.title));
     block.append(list);
-   }else block.append(make("p","Activités à choisir."));
+   }
    programme.append(block);
   }
  }
@@ -553,9 +574,9 @@
   const turn=++version;onlinePanel.replaceChildren();tripHeader(row,"Planning");onlinePanel.append(button("+ Réservation",()=>showReservation(row,day.value)),button("Budget",()=>showBudget(row)));if(message)status(onlinePanel,message);
   const localToday=()=>{const t=new Date();return new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10)};
   const bounds=M.tripDateBounds(row),initial=M.validDate(chosen)?chosen:bounds?.preferredStart||localToday();if(!planningOpen.has(row.id))planningOpen.set(row.id,new Set());const opened=planningOpen.get(row.id);
-  const tabs=make("div"),allButton=button("Toutes les réservations",()=>setMode("all")),dayButton=button("Par journée",()=>setMode("day"));tabs.className="planning-tabs";tabs.append(dayButton,allButton);onlinePanel.append(tabs);
+  const tabs=make("div"),allButton=button("Toutes les réservations",()=>setMode("all")),dayButton=button("Jour par jour",()=>setMode("day"));tabs.className="planning-tabs";tabs.append(dayButton,allButton);onlinePanel.append(tabs);
   const filters=make("details");filters.className="panel planning-filters";filters.append(make("summary","Recherche et filtres"));const query=input(filters,"Rechercher une réservation","search","",{placeholder:"Nom, destination, activité…"}),dest=selectField(filters,"Destination",[["","Toutes"]]),kind=selectField(filters,"Catégorie",[["","Toutes"]]),state=selectField(filters,"Statut",[["","Tous"]]);filters.append(button("Réinitialiser les filtres",()=>{query.value="";dest.value="";kind.value="";state.value="";draw()}));onlinePanel.append(filters);
-  const nav=make("section");nav.className="planning-navigation";const dayRail=make("div");dayRail.className="day-rail";nav.append(dayRail);const dateTools=make("details");dateTools.className="planning-date-tools";dateTools.append(make("summary","Choisir une autre date"));const day=input(dateTools,"Journée","date",initial),prev=button("‹ Jour précédent",()=>move(-1)),next=button("Jour suivant ›",()=>move(1)),jump=selectField(dateTools,"Journées du voyage",[["","Choisir une date"]]);dateTools.append(button("Premier jour du voyage",()=>{day.value=plannedRange?.start||bounds?.preferredStart||initial;draw()}));const dayPager=make("div",undefined,"planning-day-pager");dayPager.append(prev,next);nav.append(dayPager,dateTools);onlinePanel.append(nav);
+  const nav=make("section");nav.className="planning-navigation";const dayRail=make("div");dayRail.className="day-rail";nav.append(dayRail);const dateTools=make("details");dateTools.className="planning-date-tools";dateTools.append(make("summary","Choisir une autre date"));const day=input(dateTools,"Journée","date",initial),prev=button("‹ Jour précédent",()=>move(-1)),next=button("Jour suivant ›",()=>move(1)),jump=selectField(dateTools,"Journées du voyage",[["","Choisir une date"]]);dateTools.append(button("Premier jour du voyage",()=>{day.value=plannedRange?.start||bounds?.preferredStart||initial;draw()}));const dayPager=make("div"),dayCounter=make("strong");dayPager.className="planning-day-pager";dayCounter.className="planning-day-counter";dayCounter.setAttribute("aria-live","polite");dayPager.append(prev,dayCounter,next);nav.append(dayPager,dateTools);onlinePanel.append(nav);
   const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";let mode="day",data=null,dests=[],expenses=[],profile=null,plannedRange=null;const placeCache=new Map(),experienceCache=new Map(),locationCache=new Map();
   function setMode(v){mode=v;draw()}
   function move(n){if(M.validDate(day.value)){const next=M.shift(day.value,n);if(plannedRange&&(next<plannedRange.start||next>plannedRange.end))return;day.value=next;draw()}}
@@ -618,7 +639,7 @@
    search.hidden=!location;experience.hidden=!location;box.append(identify,search,experience,adapt,statusLine,results,excursionPanel);const cached=getCached();if(location&&cached.length)render(cached);return box;
   }
   function draw(){
-   nav.hidden=mode!=="day";allButton.className=mode==="all"?"primary":"";dayButton.className=mode==="day"?"primary":"";if(!data)return;
+   nav.hidden=mode!=="day";allButton.setAttribute("aria-pressed",String(mode==="all"));dayButton.setAttribute("aria-pressed",String(mode==="day"));allButton.className=mode==="all"?"primary":"";dayButton.className=mode==="day"?"primary":"";if(!data)return;
    const q={query:query.value},byQuery=M.filterReservations(row,data.events,dests,q);
    options(dest,[["","Toutes les destinations ("+byQuery.length+")"],...dests.map(d=>[d.id,d.name+" ("+byQuery.filter(e=>e.destination_id===d.id).length+")"]).filter((_,i)=>byQuery.some(e=>e.destination_id===dests[i].id))]);
    q.destination=dest.value;const byDest=M.filterReservations(row,data.events,dests,q);
@@ -627,11 +648,13 @@
    options(state,[["","Tous les statuts ("+byKind.length+")"],...Object.entries({confirmed:"Confirmées",pending:"À confirmer",undated:"Sans date",outside:"Hors période"}).map(([v,t])=>[v,t+" ("+M.filterReservations(row,byKind,dests,{status:v}).length+")"])]);
    q.status=state.value;const result=M.filterReservations(row,data.events,dests,q);
    const dates=new Set(result.filter(e=>e.day).map(e=>e.day));if(plannedRange){for(let i=0;i<=M.days(plannedRange.start,plannedRange.end);i++)dates.add(M.shift(plannedRange.start,i))}options(jump,[["","Choisir une date"],...Array.from(dates).sort().map(v=>[v,v])]);jump.value=dates.has(day.value)?day.value:"";dayRail.replaceChildren();for(const d of M.dayRail(plannedRange?.start,plannedRange?.end,day.value)){const dt=new Date(d.date+"T12:00:00Z"),b=button("",()=>{day.value=d.date;draw()});b.className="day-tile";b.setAttribute("aria-label",new Intl.DateTimeFormat("fr-FR",{dateStyle:"full",timeZone:"UTC"}).format(dt));b.setAttribute("aria-pressed",String(d.active));b.append(make("small",new Intl.DateTimeFormat("fr-FR",{weekday:"short",timeZone:"UTC"}).format(dt)),make("strong",String(dt.getUTCDate())),make("small",new Intl.DateTimeFormat("fr-FR",{month:"short",timeZone:"UTC"}).format(dt)));dayRail.append(b);if(d.active)requestAnimationFrame(()=>{if(b.isConnected)dayRail.scrollLeft=b.offsetLeft-dayRail.offsetLeft-dayRail.clientWidth/2+b.clientWidth/2})}
-   list.replaceChildren();const selected=day.value;const chosenStages=dests.filter(d=>d.arrival_date&&d.departure_date&&d.arrival_date<=selected&&selected<d.departure_date);const dayCurrencies=[...new Set(chosenStages.map(d=>d.currency).filter(Boolean))];LabConverter.setCurrency(dayCurrencies.length===1?dayCurrencies[0]:dayCurrencies.length>1?null:row.currency,accountSettings().homeCurrency);prev.disabled=!!plannedRange&&selected<=plannedRange.start;next.disabled=!!plannedRange&&selected>=plannedRange.end;const dayView=mode==="day"?M.planningDayView(dests,result,selected):null;if(dayView){const names=[...dayView.leaving,...dayView.active].map(s=>s.name).filter((v,i,a)=>a.indexOf(v)===i),title=names.join(" → ")||"Lieu à préciser",label=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"T12:00:00Z"));const hero=immersiveCover(names.length===1?names[0]:"",title,label,"MON VOYAGE",names.length===1?[...dayView.active,...dayView.leaving].find(x=>x.name===names[0]):null);hero.classList.add("planning-day-cover");list.append(hero);{const weatherStages=[...dayView.active,...dayView.leaving].filter((x,i,a)=>a.findIndex(y=>M.cityIdentity(y.name)===M.cityIdentity(x.name))===i);for(const weatherStage of weatherStages.slice(0,2))automaticWeather(list,weatherStage,selected,M.shift(selected,1),()=>turn===version&&day.value===selected)}const toggles=make("div");toggles.className="day-toggle-actions";for(const [label,open] of [["Tout déplier",true],["Tout replier",false]])toggles.append(button(label,()=>{for(const entry of list.querySelectorAll(".planning-entry"))entry.open=open}));list.append(toggles);if(dayView.leaving.length&&dayView.active.length)list.append(make("small","Journée de transition · horaires à vérifier."))}
-   function group(name,rows,dayGroup=""){const g=make("section");g.className="panel planning-group";if(dayGroup)g.classList.add(dayGroup);if(name)g.append(make("h3",name+(dayGroup?"":" ("+rows.length+")")));if(!rows.length)g.append(make("p","Aucune réservation."));for(const e of rows){const detail=make("details"),sum=make("summary",String(e.title));detail.className="planning-entry";detail.dataset.kind=e.kind;const slice=dayView?.entries.find(x=>x.event.id===e.id);if(slice){const hint=make("small",slice.phase==="checkout"?"Départ de l’hôtel":slice.phase==="continuing"?"Se poursuit aujourd’hui":slice.time||"Heure à préciser");hint.className="planning-time";sum.prepend(hint)}const date=e.day?(e.day+(e.end_day&&e.end_day!==e.day?" → "+e.end_day:"")+(e.local_time?" · "+e.local_time.slice(0,5):"")):"Date à confirmer";sum.append(make("small",(e.confidence==="confirmed"?"✓ Confirmé":"À organiser")+" · "+(reservationKinds[e.kind]||e.kind)+(mode==="all"?" · "+date:"")));detail.open=opened.has(e.id);detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)opened.add(e.id);else opened.delete(e.id)}};detail.append(sum,make("p",(reservationKinds[e.kind]||e.kind)+" · "+(e.confidence==="confirmed"?"Confirmée":"À confirmer")));if(M.reservationDateStatus(row,e.day,e.end_day)==="outside")detail.append(make("p","Attention : hors période du voyage."));if(e.notes)detail.append(make("p",e.notes));const src=data.sources.find(s=>s.id===e.source_id);if(src?.url){const proof=make("details");proof.append(make("summary","Justificatifs"),make("small",src.url),button("Mes documents",()=>showVault(row,"documents")));detail.append(proof)}const linked=expenses.find(x=>x.event_id===e.id);if(reservationKinds[e.kind])detail.append(button("Modifier",()=>showEditReservation(row,e,src,e.day||selected,linked)));if(e.day&&mode==="all")detail.append(button("Voir cette journée",()=>{day.value=e.day;setMode("day")}));g.append(detail)}list.append(g)}
+   list.replaceChildren();const selected=day.value;dayCounter.textContent=plannedRange&&M.validDate(selected)&&selected>=plannedRange.start&&selected<=plannedRange.end?"Jour "+(M.days(plannedRange.start,selected)+1)+" / "+(M.days(plannedRange.start,plannedRange.end)+1):"Journée";const chosenStages=dests.filter(d=>d.arrival_date&&d.departure_date&&d.arrival_date<=selected&&selected<d.departure_date);const dayCurrencies=[...new Set(chosenStages.map(d=>d.currency).filter(Boolean))];LabConverter.setCurrency(dayCurrencies.length===1?dayCurrencies[0]:dayCurrencies.length>1?null:row.currency,accountSettings().homeCurrency);prev.disabled=!!plannedRange&&selected<=plannedRange.start;next.disabled=!!plannedRange&&selected>=plannedRange.end;const dayView=mode==="day"?M.planningDayView(dests,result,selected):null;if(dayView){const names=[...dayView.leaving,...dayView.active].map(s=>s.name).filter((v,i,a)=>a.indexOf(v)===i),title=names.join(" → ")||"Lieu à préciser",label=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"T12:00:00Z"));const hero=immersiveCover(names.length===1?names[0]:"",title,label,"MON VOYAGE",names.length===1?[...dayView.active,...dayView.leaving].find(x=>x.name===names[0]):null);hero.classList.add("planning-day-cover");list.append(hero);{const weatherStages=[...dayView.active,...dayView.leaving].filter((x,i,a)=>a.findIndex(y=>M.cityIdentity(y.name)===M.cityIdentity(x.name))===i);for(const weatherStage of weatherStages.slice(0,2))automaticWeather(list,weatherStage,selected,M.shift(selected,1),()=>turn===version&&day.value===selected)}const toggles=make("div");toggles.className="day-toggle-actions";for(const [label,open] of [["Tout déplier",true],["Tout replier",false]])toggles.append(button(label,()=>{for(const entry of list.querySelectorAll(".planning-entry"))entry.open=open}));list.append(toggles);if(dayView.leaving.length&&dayView.active.length)list.append(make("small","Journée de transition · horaires à vérifier."))}
+   function group(name,rows,dayGroup=""){const g=make("section");g.className="panel planning-group";if(dayGroup)g.classList.add(dayGroup);if(name)g.append(make("h3",name+(dayGroup?"":" ("+rows.length+")")));if(!rows.length)g.append(make("p","Aucune réservation."));for(const e of rows){const detail=make("details"),sum=make("summary",String(e.title));detail.className="planning-entry";detail.dataset.kind=e.kind;const slice=dayView?.entries.find(x=>x.event.id===e.id);if(slice&&dayGroup!=="planning-day-timed"){const hint=make("small",slice.phase==="checkout"?"Départ de l’hôtel":slice.phase==="continuing"?"Se poursuit aujourd’hui":slice.time||"Heure à préciser");hint.className="planning-time";sum.prepend(hint)}const date=e.day?(e.day+(e.end_day&&e.end_day!==e.day?" → "+e.end_day:"")+(e.local_time?" · "+e.local_time.slice(0,5):"")):"Date à confirmer";sum.append(make("small",(e.confidence==="confirmed"?"✓ Confirmé":"À organiser")+" · "+(reservationKinds[e.kind]||e.kind)+(mode==="all"?" · "+date:"")));detail.open=opened.has(e.id);detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)opened.add(e.id);else opened.delete(e.id)}};detail.append(sum,make("p",(reservationKinds[e.kind]||e.kind)+" · "+(e.confidence==="confirmed"?"Confirmée":"À confirmer")));if(M.reservationDateStatus(row,e.day,e.end_day)==="outside")detail.append(make("p","Attention : hors période du voyage."));if(e.notes)detail.append(make("p",e.notes));const src=data.sources.find(s=>s.id===e.source_id);if(src?.url){const proof=make("details");proof.append(make("summary","Justificatifs"),make("small",src.url),button("Mes documents",()=>showVault(row,"documents")));detail.append(proof)}const linked=expenses.find(x=>x.event_id===e.id);if(reservationKinds[e.kind])detail.append(button("Modifier",()=>showEditReservation(row,e,src,e.day||selected,linked)));if(e.day&&mode==="all")detail.append(button("Voir cette journée",()=>{day.value=e.day;setMode("day")}));if(dayGroup==="planning-day-timed"&&slice?.time){
+     const row=make("div"),time=make("time",slice.time);row.className="planning-timeline-row";time.className="planning-timeline-time";time.dateTime=slice.time;row.append(time,detail);g.append(row);
+    }else g.append(detail)}list.append(g)}
    if(mode==="all"){list.append(make("p",result.length+" réservation(s) sur "+data.events.length+" · toutes dates"));group("Réservations datées",result.filter(e=>e.day));group("Dates à confirmer",result.filter(e=>!e.day))}
    else if(!M.validDate(selected))list.append(make("p","Choisis une date."));else{const entries=dayView?.entries||[],scheduled=entries.map(x=>x.event),visits=entries.filter(x=>x.event.kind!=="hotel");
-    list.append(make("h2","Fil de la journée","designer-day-title"));
+    const timelineTitle=make("h2","Fil de la journée");timelineTitle.className="designer-day-title";list.append(timelineTitle);
     if(!visits.length)list.append(make("p","Aucun trajet ni activité planifiés pour cette journée."));
     const timed=visits.filter(x=>x.time),untimed=visits.filter(x=>!x.time);
     if(timed.length)group("",timed.map(x=>x.event),"planning-day-timed");
@@ -640,7 +663,20 @@
   }
   query.oninput=draw;dest.onchange=()=>{kind.value="";state.value="";draw()};kind.onchange=()=>{state.value="";draw()};state.onchange=draw;day.onchange=draw;jump.onchange=()=>{if(jump.value){day.value=jump.value;draw()}};
   draw();
-  try{const values=await Promise.all([auth.reservationData(row.id),auth.destinations(row.id),auth.tripBudget(row.id),auth.getPreferences(row.id).catch(()=>null)]);if(turn!==version||!auth.connected())return;[data,dests,expenses,profile]=values;const prefs=getReminderPrefs(row);if(prefs.enabled&&!reminderRequest)syncReminders(row,prefs,data.events,dests).catch(()=>{});plannedRange=M.plannedDayRange(row,dests);if(plannedRange&&!M.validDate(chosen))day.value=plannedRange.start;draw()}catch(e){if(turn===version)list.textContent=e.message||"Planning indisponible."}
+  const current=()=>turn===version&&auth.connected();
+  const extraData=Promise.all([auth.tripBudget(row.id).catch(()=>null),auth.getPreferences(row.id).catch(()=>null)]);
+  try{
+   [data,dests]=await Promise.all([auth.reservationData(row.id),auth.destinations(row.id).catch(()=>[])]);
+   if(!current())return;
+   const prefs=getReminderPrefs(row);
+   if(prefs.enabled&&!reminderRequest&&dests.length)syncReminders(row,prefs,data.events,dests).catch(()=>{});
+   plannedRange=M.plannedDayRange(row,dests);
+   if(plannedRange&&!M.validDate(chosen))day.value=plannedRange.start;
+   draw();
+   const [budget,prefsData]=await extraData;
+   if(current()&&(budget||prefsData)){expenses=Array.isArray(budget)?budget:[];profile=prefsData;draw()}
+  }catch(e){if(current())list.textContent=e.message||"Planning indisponible."}
+
  }
  const bell=document.getElementById("headerBell"),accountButton=document.getElementById("headerAccount");bell.append(glyph("bell"));accountButton.append(glyph("user"));bell.onclick=()=>activeTrip?showReminders(activeTrip):showAccount();accountButton.onclick=showAccount;
  login();

@@ -154,3 +154,14 @@ button,summary{font-family:var(--font-ui)}
 .designer-programme .designer-day>summary::-webkit-details-marker{display:none}
 .designer-day-chevron{font-size:20px;line-height:1;flex-shrink:0}
 .designer-day[open]>summary>.designer-day-chevron{transform:rotate(180deg)}
+
+
+/* Day-by-day planning: navigation stays visible and time sits beside the foldable card. */
+.planning-day-pager{align-items:center;margin:3px 0 7px}
+.planning-day-pager button{margin:0;min-height:44px;padding:6px 9px;font-size:12px}
+.planning-day-counter{white-space:nowrap;font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums}
+#onlinePanel .planning-day-timed{display:grid;gap:12px;margin:12px 0 16px;padding:0;border:0;background:transparent;box-shadow:none}
+.planning-timeline-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start}
+.planning-timeline-time{position:relative;align-self:stretch;border-right:2px solid var(--detail-line);padding:11px 6px 0 0;color:var(--gold);font-weight:650;font-size:13px;font-variant-numeric:tabular-nums}
+.planning-timeline-time::after{content:"";position:absolute;right:-5px;top:17px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.planning-timeline-row .planning-entry{margin:0;min-width:0}
