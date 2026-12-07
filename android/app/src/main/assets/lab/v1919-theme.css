@@ -140,3 +140,8 @@ h2,h3,h4{font-weight:600;letter-spacing:-.012em}
 .home-cover-copy h1,.home-greeting h2,.home-phase h2,.home-discovery-heading h2{font-weight:600}
 button,summary{font-family:var(--font-ui)}
 .budget-advice>strong,.budget-currency-block>strong,.fx-heading h2{font-variant-numeric:tabular-nums}
+
+.designer-programme .designer-day{border-top:0;border-left:0;padding:0;background:transparent}
+.designer-programme .designer-day>summary{padding:9px 10px;border:1px solid var(--blueline);border-radius:8px;background:var(--bluefield);color:var(--blueink)}
+.designer-day-timeline{margin:8px 0 0 12px;padding:0 0 0 12px;border-left:2px solid var(--gold);list-style:none}
+.designer-day-timeline li{padding:4px 0;color:var(--ink)}
