@@ -143,6 +143,19 @@ const p=M.destinationPhoto("Thaïlande"),c=M.photoCandidates(p);assert.equal(c[0
 
 {const trip={destination:"Marrakech",period:{nights:7}},p={adults:2,children:0,budget_currency:"EUR",origin:"Toulouse",comfort:"standard",budget:null},a=M.planningBudget(trip,p);assert(a.assumption&&a.low<a.suggested&&a.suggested<a.high);assert(M.planningBudget(trip,{...p,comfort:"luxury"}).low>a.low);assert(M.planningBudget({...trip,period:{nights:14}},p).suggested>a.suggested);assert.equal(M.planningBudget(trip,{...p,budget:100}).fit,"below");assert.equal(M.planningBudget(trip,{...p,budget_currency:"JPY"}),null);console.log("PASS: indicative budget reacts to comfort, duration, budget fit and refuses unsupported currency");}
 
+{
+ const trip = {destination: "Tokyo", period: {nights: 7}};
+ const preferences = {adults: 2, children: 0, budget: 120000, budget_currency: "JPY", origin: "Toulouse", comfort: "standard"};
+ assert.equal(M.planningBudget(trip, preferences), null);
+ assert.equal(M.planningBudgetCurrencyNote(preferences.budget_currency),
+  "Fourchette indicative indisponible en JPY. Elle est calculée en EUR.");
+ const inEuros = M.planningBudget(trip, {...preferences, budget_currency: "EUR"});
+ assert.equal(M.planningBudgetCurrencyNote(inEuros.currency), "");
+ assert.equal(preferences.budget_currency, "JPY");
+ assert.equal(preferences.budget, 120000);
+ console.log("PASS: unavailable indicative currency is explained and manual JPY budget is preserved");
+}
+
 {assert.deepEqual(M.destinationBriefRequest("Égypte"),{name:"Égypte",countryCode:"EG",kind:"country"});assert.equal(M.destinationBriefRequest("Alicante").countryCode,"ES");assert.equal(M.destinationBriefRequest("Inconnu"),null);const good={status:"ok",title:"Alicante",intro:"Ville espagnole",source:"https://fr.wikipedia.org/wiki/Alicante",sourceLicense:"CC BY-SA",photo:{name:"Ville.jpg",author:"Auteur",license:"CC BY 4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",file:"https://commons.wikimedia.org/wiki/File:Ville.jpg",data:"data:image/jpeg;base64,/9j/AAAA"}};assert(M.normalizeDestinationBrief(good).photo);assert.equal(M.normalizeDestinationBrief({...good,photo:{...good.photo,data:"data:text/html;base64,AAAA"}}).photo,null);assert.equal(M.normalizeDestinationBrief({...good,source:"https://example.com"}),null);console.log("PASS: verified destination guide request, image provenance and unsafe data rejection");}
 
 {const good=new Uint8Array(20);good.set([37,80,68,70,45]);assert(M.validDocumentBytes(good,"application/pdf"));assert(!M.validDocumentBytes(good,"image/png"));assert(!M.validDocumentBytes(new Uint8Array(10),"application/pdf"));assert(!M.validDocumentBytes(new Uint8Array(5000001),"application/pdf"));console.log("PASS: document signature and size checks");}
