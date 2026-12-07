@@ -8,3 +8,5 @@ Relance après correction du sélecteur Chromium des volets.
 
 APK cumulatif : Fil de la journée dans le planning des voyages enregistrés et navigation visible entre les dates.
 Vérifier le classement des heures enregistrées avec ou sans secondes.
+
+APK cumulatif : budget indicatif par étape avant validation et ouverture du premier jour dans l’aperçu.
