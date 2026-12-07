@@ -37,7 +37,7 @@ async function photograph(file:string,width="960"){
  const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
  let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
 }
-async function lookup(name:string,kind:string,code:string,lat:number,lon:number){
+async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lon:number){
  const params={action:"query",prop:"extracts|pageimages|coordinates|pageprops",titles:name,redirects:"1",exintro:"1",explaintext:"1",exchars:"650",piprop:"name",pilicense:"free",coprimary:"primary",ppprop:"wikibase_item|disambiguation"};
  let page=(await api("fr.wikipedia.org",params)).query?.pages?.[0];
  function cityMatch(p:any){const point=p?.coordinates?.[0];return p&&!p.missing&&!Object.hasOwn(p.pageprops||{},"disambiguation")&&point&&typeof point.lat==="number"&&typeof point.lon==="number"&&dist(lat,lon,point.lat,point.lon)<25}
@@ -78,6 +78,66 @@ async function lookup(name:string,kind:string,code:string,lat:number,lon:number)
  console.info("destination-brief-result",photo?"photo-ok":"photo-unavailable");
  return {status:"ok",title,intro,source,sourceLicense:"CC BY-SA",photo,observedAt:new Date().toISOString()}
 }
+
+ // Independent, openly licensed Flickr photographs indexed by Openverse.
+ // Textual place identity is mandatory; no claim of GPS verification.
+ const words=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const phrase=(text:string,term:string)=>Boolean(term&&(" "+words(text)+" ").includes(" "+words(term)+" "));
+ function flickrAsset(value:string){
+  try{const u=new URL(value);if(u.protocol!=="https:"||!(/^(live|farm[0-9]+)\.staticflickr\.com$/.test(u.hostname))||u.port||u.username||u.password||u.search||u.hash)return null;
+   const m=u.pathname.match(/^\/[0-9]+\/([0-9]+)_([a-f0-9]+)(?:_[a-z0-9]+)?\.jpg$/i);if(!m)return null;
+   if(/_o\.jpg$/i.test(u.pathname))return null;
+   const original=new URL(value);const parts=original.pathname.split("/");parts[parts.length-1]=m[1]+"_"+m[2]+"_z.jpg";original.pathname=parts.join("/");
+   return {url:original,id:m[1]};
+  }catch{return null}
+ }
+ function openverseCandidate(item:any,name:string,code:string){
+  if(item?.source!=="flickr"||item.mature!==false||item.category&&item.category!=="photograph")return null;
+  const title=safeText(item.title,240),author=safeText(item.creator,220);
+  if(!title||!author||!phrase(title,name)||/\b(flag|map|logo|portrait|selfie|airport|drapeau|carte|aeroport|poster|illustration|collage)\b/.test(words(title)))return null;
+  const countries=[...new Set(["en","fr"].map(locale=>{try{return new Intl.DisplayNames([locale],{type:"region",fallback:"none"}).of(code)||""}catch{return ""}}))].filter(Boolean);
+  const tags=Array.isArray(item.tags)?item.tags.map((t:any)=>words(String(t?.name||""))):[];
+  if(!countries.some(c=>phrase(title,c)||tags.includes(words(c))))return null;
+  const asset=flickrAsset(String(item.url||""));if(!asset)return null;
+  let landing:URL;try{landing=new URL(item.foreign_landing_url)}catch{return null}
+  if(landing.protocol!=="https:"||!["www.flickr.com","flickr.com"].includes(landing.hostname)||landing.port||landing.username||landing.password||landing.search||landing.hash||!new RegExp("^/photos/[a-zA-Z0-9_@.-]+/"+asset.id+"/?$").test(landing.pathname))return null;
+  const ver=String(item.license_version||""),kind=String(item.license||"");let license="",licenseUrl="";
+  if(["by","by-sa"].includes(kind)&&/^[234]\.0$/.test(ver)){license="CC "+kind.toUpperCase()+" "+ver;licenseUrl="https://creativecommons.org/licenses/"+kind+"/"+ver+"/"}
+  else if(kind==="cc0"&&ver==="1.0"){license="CC0";licenseUrl="https://creativecommons.org/publicdomain/zero/1.0/"}
+  else if(kind==="pdm"&&ver==="1.0"){license="Public domain";licenseUrl="https://creativecommons.org/publicdomain/mark/1.0/"}
+  else return null;
+  if(String(item.license_url||"").replace(/^http:/,"https:").replace(/\/?$/,"/")!==licenseUrl)return null;
+  return {name:title,author,license,licenseUrl,file:landing.href,provider:"openverse",verification:"city-country-metadata",asset:asset.url.href};
+ }
+ async function independentPhoto(name:string,code:string){
+  const u=new URL("https://api.openverse.org/v1/images/");
+  const country=new Intl.DisplayNames(["en"],{type:"region",fallback:"none"}).of(code);if(!country)return null;
+  u.search=new URLSearchParams({q:name+" "+country,source:"flickr",license:"by,by-sa,cc0,pdm",page_size:"20",mature:"false"}).toString();
+  const response=await fetch(u,{headers:{"User-Agent":ua,"Accept":"application/json"},redirect:"error",signal:AbortSignal.timeout(4500)});
+  if(!response.ok){console.warn("destination-openverse-http",response.status);return null}
+  const items=(await response.json())?.results;
+  const candidates=(Array.isArray(items)?items:[]).map((item:any)=>openverseCandidate(item,name,code)).filter(Boolean).slice(0,3);
+  const photos=await Promise.all(candidates.map(async (candidate:any)=>{
+   try{const {asset,...meta}=candidate;const r=await fetch(asset,{headers:{"User-Agent":ua,"Accept":"image/jpeg"},redirect:"error",signal:AbortSignal.timeout(4500)});
+    if(!r.ok||!r.headers.get("content-type")?.startsWith("image/jpeg"))return null;
+    const reader=r.body?.getReader();if(!reader)return null;const chunks:Uint8Array[]=[];let size=0;
+    try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>900000){await reader.cancel();return null}chunks.push(value)}}}finally{reader.releaseLock()}
+    const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}
+    if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
+    let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {...meta,data:"data:image/jpeg;base64,"+btoa(binary)}
+   }catch{return null}
+  }));
+  return photos.find(Boolean)||null
+ }
+ async function lookup(name:string,kind:string,code:string,lat:number,lon:number){
+  const primary=await wikimediaLookup(name,kind,code,lat,lon).catch(()=>({status:"unavailable"}));
+  if(primary?.photo||kind!=="city")return primary;
+  const photo=await independentPhoto(name,code).catch(()=>null);
+  if(!photo)return primary;
+  console.info("destination-brief-result","openverse-photo-ok");
+  return primary?.status==="ok"?{...primary,photo}:{status:"photo_only",title:name,photo,observedAt:new Date().toISOString()};
+ }
+
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -92,6 +152,6 @@ Deno.serve(async req=>{
  const id=JSON.stringify([norms(name),kind,code,kind==="city"?Math.round(lat*1000):null,kind==="city"?Math.round(lon*1000):null]),now=Date.now();const hit=cache.get(id);if(hit&&now-hit.at<86400000)return reply(hit.value);
  for(const [k,v] of last)if(now-v>60000)last.delete(k);if(now-(last.get(user.id)||0)<1500)return reply({status:"limited"});last.set(user.id,now);
  if(inflight.size>=4&&!inflight.has(id))return reply({status:"limited"});if(!inflight.has(id))inflight.set(id,lookup(name,kind,code,lat,lon).catch(()=>{console.warn("destination-brief-lookup-failed");return {status:"unavailable"}}).finally(()=>inflight.delete(id)));
- const result=await inflight.get(id);if(result?.status==="ok"&&result.photo){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
+ const result=await inflight.get(id);if(["ok","photo_only"].includes(result?.status)&&result.photo){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
  }catch{return reply({status:"unavailable"})}
 });
