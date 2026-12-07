@@ -1,4 +1,2 @@
-V21.1.8
-Match user's editorial screenshot: full-width bright 16:9 photo, separate warm information panel, gold title, French dates, preserve long press. Curated licensed landscape covers for Florence, Dubai and San Sebastian; invalidate automatic photo cache only; improve general cover metadata ranking, reject irrelevant subjects, keep manual photos. Run full regression and library screenshot. Stable untouched.
-
-Retest after adapting cache-version assertions; preserve manual photo storage.
+V21.1.9
+User requested APK; cumulative build of V21.1.8 editorial full-width unshaded photos, scenic covers, French dates, simplified library heading, bottom selection entry and deliberate credential-field tap biometric login only. Run complete regression, preserve signing, data and stable. No startup biometric prompt.
