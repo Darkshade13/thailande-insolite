@@ -1,2 +1,2 @@
-V21.1.7
-Fix user-reported trip library thumbnail and proximity bias: full-bleed photo cards with legible overlay, retained long press and archive selection, duration-dependent diverse inspiration with indicative budget and explicit destination exceptions. Run full regression and new card geometry + multi-duration ranking tests. Preserve stable, data, and prior behavior.
+V21.1.8
+Match user's editorial screenshot: full-width bright 16:9 photo, separate warm information panel, gold title, French dates, preserve long press. Curated licensed landscape covers for Florence, Dubai and San Sebastian; invalidate automatic photo cache only; improve general cover metadata ranking, reject irrelevant subjects, keep manual photos. Run full regression and library screenshot. Stable untouched.
