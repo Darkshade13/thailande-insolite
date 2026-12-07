@@ -1,6 +1,2 @@
-V21.0.3-photos
-Preserve Wikimedia repair 6c7aa193; independent licensed Openverse/Flickr fallback, manual photo selection, account/destination-scoped local storage, three off-catalog browser QA cases and live source probe. Lab-only build.
-
-Retry QA on Ubuntu 24.04 with Chromium system dependencies; no production changes.
-
-Server-only scenic subject filter (deployed Lab v5): rerun regression, live providers and browser QA. Existing signed V21.0.3 APK remains compatible.
+V21.0.4
+User feedback: travel duration screening, more realistic transparent budget, same-city stages, hide redundant gateway choice, automatic weather and biometric prompt, Las Vegas identity and photo quality ranking. Preserve Lab signing, data and stable version. Run all previous QA and live photo probe including Las Vegas.
