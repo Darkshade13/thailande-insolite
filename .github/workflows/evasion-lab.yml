@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,6 +38,7 @@ jobs:
           node android/lab/vault-test.cjs
           node android/lab/auth-test.cjs
           node android/lab/test.cjs
+          node android/lab/destination-photo-test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
           python android/lab/prepare_public_photos.py
@@ -47,6 +51,23 @@ jobs:
           node --check android/app/src/main/assets/lab/document-preview.mjs
           if grep -R -E 'mexqzljaoinkgfmbjodf|darkshade13.github.io' android/app/src/main/assets/lab android/app/src/main/java/fr/evasion/carnet/MainActivity.java; then exit 1; fi
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Render destination photos in Chromium (creation and existing voyages)
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/evasion-browser" --no-save --ignore-scripts playwright@1.51.1
+          node "$RUNNER_TEMP/evasion-browser/node_modules/playwright/cli.js" install chromium
+          NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" PHOTO_QA_SCREENSHOT="$RUNNER_TEMP/evasion-photo-render.png" node android/lab/photo-render-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Evasion-Lab-V21.0.3-photo-render-QA
+          path: ${{ runner.temp }}/evasion-photo-render.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Probe actual online photo providers (availability may vary)
+        continue-on-error: true
+        run: |
+          timeout 110s node android/lab/photo-live-probe.cjs
       - name: Compile Lab with persistent signing identity
         env:
           LAB_SIGNING_BUNDLE: ${{ secrets.EVASION_LAB_SIGNING }}
@@ -78,12 +99,12 @@ jobs:
           for photo in marrakech lisbonne egypte espagne; do
             unzip -p "$APK" "assets/lab/photos/$photo.jpg" | cmp - "android/app/src/main/assets/lab/photos/$photo.jpg"
           done
-          cp "$APK" dist/Evasion-Lab-V21.0.2-photos.apk
-          sha256sum dist/Evasion-Lab-V21.0.2-photos.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V21.0.3-photos.apk
+          sha256sum dist/Evasion-Lab-V21.0.3-photos.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V21.0.2-photos
+          name: Evasion-Lab-V21.0.3-photos
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -99,7 +120,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.0.2-photos.apk | cmp - dist/Evasion-Lab-V21.0.2-photos.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.0.3-photos.apk | cmp - dist/Evasion-Lab-V21.0.3-photos.apk; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
