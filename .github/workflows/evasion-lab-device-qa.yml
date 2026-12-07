@@ -1,0 +1,73 @@
+name: Évasion Lab — Android device QA
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Signed Lab build run ID
+        required: true
+        default: '47826683844'
+      artifact_name:
+        description: Signed Lab APK artifact name
+        required: true
+        default: Evasion-Lab-V21.0.5
+  push:
+    branches: [fix/lab-photos-v21]
+    paths: ['.github/workflows/evasion-lab-device-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || 'Evasion-Lab-V21.0.5' }}
+          run-id: ${{ inputs.build_run || '47826683844' }}
+          github-token: ${{ github.token }}
+          path: signed-lab
+      - name: Verify the exact signed artifact
+        run: |
+          set -euo pipefail
+          cd signed-lab
+          sha256sum --check SHA256SUMS.txt || {
+            test "$(find . -maxdepth 1 -name '*.apk' | wc -l)" = 1
+            apk="$(find . -maxdepth 1 -name '*.apk' -print -quit)"
+            expected="$(awk 'NR==1 {print $1}' SHA256SUMS.txt)"
+            echo "$expected  $apk" | sha256sum --check
+          }
+          APK="$(find . -maxdepth 1 -name '*.apk' -print -quit)"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | tee /tmp/device-signature.txt
+          grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/device-signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.evasion.lab'"
+      - name: Enable hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run actual Android startup checks (API 35)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash android/lab/device-smoke.sh "$(find signed-lab -maxdepth 1 -name '*.apk' -print -quit)" device-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Evasion-Lab-Android-device-QA
+          path: device-qa/
+          if-no-files-found: warn
+          retention-days: 7
