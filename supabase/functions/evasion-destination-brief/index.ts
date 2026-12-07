@@ -130,7 +130,7 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   return photos.find(Boolean)||null
  }
  async function lookup(name:string,kind:string,code:string,lat:number,lon:number){
-  const primary=await wikimediaLookup(name,kind,code,lat,lon).catch(()=>({status:"unavailable"}));
+  const primary:any=await wikimediaLookup(name,kind,code,lat,lon).catch(()=>({status:"unavailable"}));
   if(primary?.photo||kind!=="city")return primary;
   const photo=await independentPhoto(name,code).catch(()=>null);
   if(!photo)return primary;
