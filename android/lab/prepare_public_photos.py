@@ -30,7 +30,7 @@ def prepare(item):
             with Image.open(io.BytesIO(data)) as im:
                 im=ImageOps.exif_transpose(im)
                 if im.width<280 or im.height<160 or im.width*im.height>40_000_000: continue
-                if key=="las vegas" and (im.width<960 or im.height<550): continue
+                if key in ("las vegas","san sebastian","florence","dubai") and (im.width<960 or im.height<550 or im.width/im.height<1.25): continue
                 im.thumbnail((1280,1280))
                 im.convert('RGB').save(path,format='JPEG',quality=87,optimize=True)
             return key,True
