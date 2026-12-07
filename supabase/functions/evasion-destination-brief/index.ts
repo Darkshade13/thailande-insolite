@@ -145,6 +145,18 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   return primary?.status==="ok"?{...primary,photo}:{status:"photo_only",title:name,photo,observedAt:new Date().toISOString()};
  }
 
+// An exact Wikipedia article identified by geographic discovery; never use city pictures for individual places.
+async function placeArticlePhoto(name:string,lat:number,lon:number,language:string,pageId:string){
+ const url=new URL("https://"+language+".wikipedia.org/w/api.php");
+ url.search=new URLSearchParams({action:"query",pageids:pageId,prop:"coordinates|pageimages|pageprops",piprop:"name",pilicense:"free",format:"json",formatversion:"2"}).toString();
+ const r=await fetch(url,{headers:{"User-Agent":ua,"Accept":"application/json"},signal:AbortSignal.timeout(6000),redirect:"error"});
+ if(!r.ok)return {status:"unavailable"};
+ const p=(await r.json())?.query?.pages?.[0],point=p?.coordinates?.[0];
+ if(!p||String(p.pageid)!==pageId||norms(p.title||"")!==norms(name)||Object.hasOwn(p.pageprops||{},"disambiguation")||!point||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||dist(lat,lon,point.lat,point.lon)>.5||typeof p.pageimage!=="string")return {status:"unavailable"};
+ const photo=await photograph(p.pageimage,"640").catch(()=>null);
+ return photo?{status:"photo_only",title:name,photo,observedAt:new Date().toISOString()}:{status:"unavailable"};
+}
+
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -154,11 +166,11 @@ Deno.serve(async req=>{
  const headers={Authorization:authorization,apikey:key};const userResponse=await fetch(base+"/auth/v1/user",{headers,signal:AbortSignal.timeout(5000),redirect:"error"});if(!userResponse.ok)return reply({error:"Connexion requise"},401);const user=await userResponse.json();if(typeof user.id!=="string"||user.is_anonymous===true)return reply({error:"Compte non autorisé"},403);
  const accounts=await fetch(base+"/rest/v1/evasion_accounts?select=enabled",{headers,signal:AbortSignal.timeout(5000),redirect:"error"});if(!accounts.ok)return reply({error:"Compte non autorisé"},403);const rows=await accounts.json();if(!Array.isArray(rows)||rows.length!==1||rows[0].enabled!==true)return reply({error:"Compte non autorisé"},403);
  const raw=await req.text();if(raw.length>1024)return reply({error:"Requête trop longue"},400);
- const p=JSON.parse(raw),name=typeof p.name==="string"?p.name.trim():"",kind=p.kind,code=p.countryCode,lat=p.latitude,lon=p.longitude;
- if(!name||name.length>100||!/^[\p{L}\p{M}\p{N}\s.,'’()-]+$/u.test(name)||!["city","country"].includes(kind)||!/^[A-Z]{2}$/.test(code||"")||kind==="city"&&(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180))return reply({error:"Lieu invalide"},400);
- const id=JSON.stringify([norms(name),kind,code,kind==="city"?Math.round(lat*1000):null,kind==="city"?Math.round(lon*1000):null]),now=Date.now();const hit=cache.get(id);if(hit&&now-hit.at<86400000)return reply(hit.value);
+ const p=JSON.parse(raw),name=typeof p.name==="string"?p.name.trim():"",kind=p.kind,code=p.countryCode,lat=p.latitude,lon=p.longitude;const place=kind==="place";
+ if(!name||name.length>100||!/^[\p{L}\p{M}\p{N}\s.,'’()-]+$/u.test(name)||!["city","country","place"].includes(kind)||!place&&!/^[A-Z]{2}$/.test(code||"")||place&&(!["fr","en"].includes(p.language)||typeof p.pageId!=="string"||!/^\d{1,12}$/.test(p.pageId))||(kind==="city"||place)&&(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180))return reply({error:"Lieu invalide"},400);
+ const id=JSON.stringify([norms(name),kind,code,kind==="city"||place?Math.round(lat*1000):null,kind==="city"||place?Math.round(lon*1000):null,place?p.language+":"+p.pageId:null]),now=Date.now();const hit=cache.get(id);if(hit&&now-hit.at<86400000)return reply(hit.value);
  for(const [k,v] of last)if(now-v>60000)last.delete(k);if(now-(last.get(user.id)||0)<1500)return reply({status:"limited"});last.set(user.id,now);
- if(inflight.size>=4&&!inflight.has(id))return reply({status:"limited"});if(!inflight.has(id))inflight.set(id,lookup(name,kind,code,lat,lon).catch(()=>{console.warn("destination-brief-lookup-failed");return {status:"unavailable"}}).finally(()=>inflight.delete(id)));
+ if(inflight.size>=4&&!inflight.has(id))return reply({status:"limited"});if(!inflight.has(id))inflight.set(id,(place?placeArticlePhoto(name,lat,lon,p.language,p.pageId):lookup(name,kind,code,lat,lon)).catch(()=>{console.warn("destination-brief-lookup-failed");return {status:"unavailable"}}).finally(()=>inflight.delete(id)));
  const result=await inflight.get(id);if(["ok","photo_only"].includes(result?.status)&&result.photo){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
  }catch{return reply({status:"unavailable"})}
 });
