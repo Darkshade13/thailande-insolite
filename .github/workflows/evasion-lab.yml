@@ -42,6 +42,7 @@ jobs:
           node android/lab/designer-edge-test.cjs
           node android/lab/country-source-test.cjs
           node android/lab/hotel-fallback-test.cjs
+          node android/lab/wikidata-hotels-edge-test.cjs
           node android/lab/hotel-sandbox-test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
