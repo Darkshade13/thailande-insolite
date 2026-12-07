@@ -43,6 +43,7 @@ jobs:
           node android/lab/hotel-sandbox-test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
+          python android/lab/prepare_fonts.py
           python android/lab/prepare_public_photos.py
           test -s android/app/src/main/assets/lab/photos/las-vegas.jpg
           # Exact previously validated PDF viewer and its offline dependencies.
