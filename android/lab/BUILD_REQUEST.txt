@@ -1,2 +1,2 @@
-V21.1.0
-Add accommodation and activity designer after itinerary stage and for existing trips. Real geolocated OSM source, comfort and interest ranking, explicit selection, hotel dates and proposed full-day activities, pending reservations and budget links without overwrites, recoverable account-scoped partial import. Preserve prior confirmed behavior and stable. Run all old tests, new edge/model/browser tests and one public provider probe. No live prices, bookings or customer review claims.
+V21.1.1
+Resilient discovery endpoints, Wikipedia fallback, gastronomy, rationale, dated external hotel research, verified article place photos. Preserve V21.1.0 selection and budget links; run full QA and public provider probe. No false price or live availability claims. Samsung tests deferred.
