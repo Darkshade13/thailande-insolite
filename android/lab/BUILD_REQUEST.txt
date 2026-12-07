@@ -29,3 +29,4 @@ Contrôle de disponibilité des sources géographiques publiques et hôtelières
 APK cumulatif : villes par pays et recherche hôtelière renforcée avec contrôles des fournisseurs.
 Messages adaptés aux résultats partiels du fournisseur hôtelier.
 Vérification du secours hôtelier auprès de deux fournisseurs.
+Contrôle d’une source hôtelière indépendante autour de Bordeaux.
