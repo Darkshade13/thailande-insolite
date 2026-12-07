@@ -196,7 +196,7 @@
   note.textContent=hotels+" hébergement(s) · "+activities+" activité(s) sélectionné(s)";
   programme.replaceChildren();
   for(const [index,stage] of stages.entries()){
-   const choice=choices[index],block=make("section",undefined,"designer-stay-summary");
+   const choice=choices[index],block=make("section");block.className="designer-stay-summary";
    block.append(make("h4",stage.name+" · "+stage.nights+" nuit(s)"));
    if(stage.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
    else if(choice.hotel)block.append(make("p","Hébergement proposé · "+choice.hotel.title));
