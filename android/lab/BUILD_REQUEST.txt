@@ -16,3 +16,5 @@ Vérification météo de destination maintenue en arrière-plan.
 Relance des tests du résumé par séjour.
 Proposition initiale des étapes adaptées au rythme et à la durée.
 Vérifier l’affichage du résumé des séjours dans Chromium.
+
+APK cumulatif : modification du budget depuis l’itinéraire avant validation.
