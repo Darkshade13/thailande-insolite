@@ -1,2 +1,2 @@
-V21.1.3
-Long-press bulk trip selection, accessible toggle/select all/cancel, confirmed archive and restore with partial-failure recovery; independent conservative Wikipedia hotel fallback and real-source probes. Run all old tests plus actual library browser UI test. Preserve existing signing, data and stable. No confirmed live hotel inventory or prices.
+V21.1.4
+Reconciled designer budget allocations by stage and whole-stay hotel quote comparator; keep quote drafts during refresh, never write unconfirmed expenses; conservative wiki-only hotel suggestions require manual current-status verification and are not auto-selected. Run all old tests including bulk archive and new budget model/UI tests. Preserve signing and stable.
