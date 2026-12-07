@@ -42,3 +42,7 @@ Deux points d’accès Overpass fixes (respect des limites), recherche indépend
 ## V21.1.2 — programme automatique modifiable
 
 La création présélectionne des lieux sourcés par étape selon le confort, les envies, la diversité et la proximité à vol d’oiseau. Journées entières seulement, dates proposées sans heures ; arrivée/départ libres, idées supplémentaires non datées. Aperçu issu du même modèle que les brouillons enregistrés, modification/retrait libre, régénération explicite par étape. Voyages existants : aucune modification automatique, hôtels existants préservés, filtre des activités existantes. Aucun achat ni montant de réservation automatique. Tests modèle et interface, contrôle du build à venir.
+
+## V21.1.3 — sélection de voyages et secours hôtels
+
+V21.1.2 : tests et APK signé réussis (run 47841662113, artifact 16070186728) ; deux fournisseurs Overpass indisponibles lors de la sonde publique. V21.1.3 : appui long 550 ms, déplacement annule le geste, bouton accessible Sélectionner, compteur, tout sélectionner, confirmation d’archivage/restauration groupés via RPC existante, reprise après échec partiel sans suppression. Source Wikipédia étendue aux hôtels explicitement documentés, rejet des anciens hôtels et homonymes, sans prix ni étoiles inventés. Nouveau contrôle navigateur et sonde réelle Bordeaux/Las Vegas. Stable et données existantes inchangées ; validation Samsung différée.
