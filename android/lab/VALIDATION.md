@@ -34,3 +34,7 @@ Préparation : réconciliation des totaux affichés, marge distincte, estimation
 ## V21.1.0 — concepteur de séjour
 
 Cinquième étape de création et outil accessible dans les voyages existants : recherche combinée géolocalisée des hébergements et activités (OpenStreetMap), classement selon confort et intérêts, sélection explicite, hôtel daté par étape, visites proposées sur journées entières pour un nouveau voyage, choix non réservés. Rattachement aux lignes de budget libres sans écraser un montant saisi ; reprise locale après interruption. Service Lab evasion-experience-discovery v2 déployé, JWT et compte activé contrôlés. Aucun tarif/avis/disponibilité vérifié ; fournisseur cartographique limité. Tests serveur, modèle et interface avec données synthétiques, plus sonde fournisseur sans compte personnel. Conserver les contrôles Samsung différés des versions précédentes.
+
+## V21.1.1 — recommandations documentées
+
+Deux points d’accès Overpass fixes (respect des limites), recherche indépendante Wikipédia pour les visites, restaurants et marchés, raisons de classement et recherches externes de tarifs datés pour adultes, photo d'un lieu uniquement via article Wikipédia identifié et coordonnées concordantes. Les hôtels sans article associé ne reçoivent pas de photo approximative. Pas de prix ni d'avis récupérés directement ; les liens sont des recherches, pas des offres. Sonde V21.1.0 : fournisseur réel indisponible (503), tests simulés réussis. Les nouveaux tests et le déploiement restent à vérifier.
