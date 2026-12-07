@@ -27,3 +27,4 @@ APK cumulatif : hôtels recherchés et classés près des lieux d’intérêt du
 Contrôle de disponibilité des sources géographiques publiques et hôtelières.
 
 APK cumulatif : villes par pays et recherche hôtelière renforcée avec contrôles des fournisseurs.
+Messages adaptés aux résultats partiels du fournisseur hôtelier.
