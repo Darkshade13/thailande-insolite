@@ -1,4 +1,4 @@
-V21.1.9
+V21.1.10
 User requested APK; cumulative build of V21.1.8 editorial full-width unshaded photos, scenic covers, French dates, simplified library heading, bottom selection entry and deliberate credential-field tap biometric login only. Run complete regression, preserve signing, data and stable. No startup biometric prompt.
 
 Build de test visuel demandé : Fil de la journée repliable dans la proposition de voyage. Conserver la signature Android et le numéro 21.1.9 pour cet aperçu.
@@ -32,3 +32,5 @@ Vérification du secours hôtelier auprès de deux fournisseurs.
 Contrôle d’une source hôtelière indépendante autour de Bordeaux.
 
 APK cumulatif : hôtels documentés via Wikidata en complément des sources cartographiques.
+
+APK cumulatif demandé : palette marron doré et prune, typographie V19.19, sélection multiville à l’écran 3, résumé des séjours après les propositions et accès Android à la source hôtelière Wikidata.
