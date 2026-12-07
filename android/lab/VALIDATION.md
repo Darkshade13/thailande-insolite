@@ -66,3 +66,9 @@ Retour utilisateur : miniature carrée trop petite sur Mes voyages, inspirations
 ## V21.1.8 — cartes éditoriales et couvertures touristiques
 
 Référence utilisateur explicite : photo 16:9 pleine largeur en haut, sans texte ni voile, panneau d’information distinct en dessous avec titre doré et dates françaises. Suppression du doublon titre/destination, maintien appui long et archives. Trois couvertures Commons sélectionnées pour Florence, Dubaï et San Sebastián ; licence et auteur conservés, téléchargement de qualité à vérifier en CI. Cache automatique V2 (photos manuelles inchangées). Filtre général des sujets et classement des panoramas améliorés côté service ; heuristique de métadonnées, pas de reconnaissance visuelle ni de garantie esthétique. Tests de rendu et classement ajoutés. Service et compilation à vérifier. Stable inchangée.
+
+### Corrections cumulatives après V21.1.8 — compilation différée à la demande de l’utilisatrice
+
+- Mes voyages : titre principal suivi uniquement du sous-titre « Ton carnet personnel : retrouve tes escapades ou prépare la prochaine. » ; suppression du surtitre séparé.
+- Bouton Sélectionner et aide d’appui long placés sous la liste des voyages ; barre de sélection active conservée pour l’archivage/restauration après appui long.
+- Conserver les cartes éditoriales 16:9 non assombries, le panneau inférieur doré/prune, les dates françaises, le moteur photo, les choix manuels, le moteur de destinations et toutes les corrections précédentes. Test navigateur enrichi, non exécuté dans cette étape. Ne pas modifier BUILD_REQUEST.txt ni déclencher de nouveau build avant demande explicite.
