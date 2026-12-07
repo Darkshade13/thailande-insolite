@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
 const {stripTypeScriptTypes}=require("node:module");
 const source=fs.readFileSync(require("node:path").join(__dirname,"../../supabase/functions/evasion-destination-brief/index.ts"),"utf8");
-const ctx=vm.createContext({URL,Response,Request,Deno:{serve(){}},console});
+const ctx=vm.createContext({URL,URLSearchParams,Response,Request,AbortSignal,Uint8Array,btoa,Deno:{serve(){}},console});
 vm.runInContext(stripTypeScriptTypes(source),ctx);
 const original="https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/photo.jpg/960px-photo.jpg";
 const tracked=original+"?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail";
@@ -20,3 +20,14 @@ for(const value of [
  original.replace("https:","http:")
 ])assert.equal(ctx.safePhotoUrl(value),null,value);
 console.log("Destination photo URL regression tests OK");
+
+const cities=[["Tartu","EE","Estonia",58.378,26.729],["Plovdiv","BG","Bulgaria",42.135,24.745],["Mostar","BA","Bosnia and Herzegovina",43.344,17.807]];
+const photo=(name,country)=>({source:"flickr",provider:"flickr",mature:false,category:"photograph",title:name+", "+country+" — historic center",creator:"Test photographer",license:"by-sa",license_version:"4.0",license_url:"https://creativecommons.org/licenses/by-sa/4.0/",foreign_landing_url:"https://www.flickr.com/photos/test/12345/",url:"https://live.staticflickr.com/1234/12345_abc123.jpg",tags:[]});
+for(const [name,code,country] of cities){
+ const p=photo(name,country),result=ctx.openverseCandidate(p,name,code);assert(result,name);assert.equal(result.provider,"openverse");assert.equal(result.asset,"https://live.staticflickr.com/1234/12345_abc123_z.jpg");assert.equal(result.verification,"city-country-metadata");
+ for(const bad of [{...p,title:name+", Canada"},{...p,title:"New "+name+" airport, "+country},{...p,license:"by-nc"},{...p,license_url:"https://evil.example/"},{...p,foreign_landing_url:"https://www.flickr.com/photos/test/9999/"},{...p,url:"https://live.staticflickr.com.evil.example/1234/12345_abc123.jpg"},{...p,url:p.url+"?x=y"},{...p,mature:true},{...p,source:"wikimedia"}])assert.equal(ctx.openverseCandidate(bad,name,code),null,JSON.stringify(bad));
+}
+const bytes=new Uint8Array(120);bytes.set([255,216,255]);
+let calls=[];
+ctx.fetch=async (u,o)=>{const url=new URL(u);calls.push(url.hostname);assert.equal(o.redirect,"error");if(url.hostname==="fr.wikipedia.org")return Response.json({query:{pages:[{missing:true}]}});if(url.hostname==="api.openverse.org"){const q=url.searchParams.get("q");const city=cities.find(([name])=>q.startsWith(name+" "));return Response.json({results:city?[photo(city[0],city[2])]:[]})}if(url.hostname==="live.staticflickr.com")return new Response(bytes,{headers:{"Content-Type":"image/jpeg"}});throw Error("Unexpected host "+url.hostname)};
+(async()=>{for(const [name,code,,lat,lon] of cities){const result=await ctx.lookup(name,"city",code,lat,lon);assert.equal(result.status,"photo_only",name);assert.equal(result.photo.provider,"openverse");assert(result.photo.data.startsWith("data:image/jpeg;base64,"))}assert.equal((await ctx.lookup("Ville inconnue","city","FR",45,2)).status,"unavailable");assert(calls.includes("api.openverse.org"));console.log("PASS: Openverse fallback for Tartu, Plovdiv and Mostar with simulated provider responses; no false picture when unavailable")})().catch(e=>{console.error(e);process.exitCode=1});
