@@ -27,6 +27,13 @@ for(const [name,code,country] of cities){
  const p=photo(name,country),result=ctx.openverseCandidate(p,name,code);assert(result,name);assert.equal(result.provider,"openverse");assert.equal(result.asset,"https://live.staticflickr.com/1234/12345_abc123_z.jpg");assert.equal(result.verification,"city-country-metadata");
  for(const bad of [{...p,title:name+", Canada"},{...p,title:"New "+name+" airport, "+country},{...p,license:"by-nc"},{...p,license_url:"https://evil.example/"},{...p,foreign_landing_url:"https://www.flickr.com/photos/test/9999/"},{...p,url:"https://live.staticflickr.com.evil.example/1234/12345_abc123.jpg"},{...p,url:p.url+"?x=y"},{...p,mature:true},{...p,source:"wikimedia"}])assert.equal(ctx.openverseCandidate(bad,name,code),null,JSON.stringify(bad));
 }
+// Regression: a real live Openverse result had the correct Mostar location but showed a waitress.
+const mostar=photo("Mostar","Bosnia and Herzegovina");
+assert.equal(ctx.openverseCandidate({...mostar,title:"Waitress - Mostar - Bosnia and Herzegovina",tags:[{name:"street"}]},"Mostar","BA"),null);
+assert.equal(ctx.openverseCandidate({...mostar,title:"Mostar - Bosnia and Herzegovina"},"Mostar","BA"),null);
+assert(ctx.openverseCandidate({...mostar,title:"Mostar Old Town Panorama - Bosnia and Herzegovina"},"Mostar","BA"));
+assert(ctx.openverseCandidate({...mostar,title:"Mostar - Bosnia and Herzegovina",tags:[{name:"historic center"}]},"Mostar","BA"));
+console.log("PASS: real Mostar waitress regression; scenic metadata required");
 const bytes=new Uint8Array(120);bytes.set([255,216,255]);
 let calls=[];
 ctx.fetch=async (u,o)=>{const url=new URL(u);calls.push(url.hostname);assert.equal(o.redirect,"error");if(url.hostname==="fr.wikipedia.org")return Response.json({query:{pages:[{missing:true}]}});if(url.hostname==="api.openverse.org"){const q=url.searchParams.get("q");const city=cities.find(([name])=>q.startsWith(name+" "));return Response.json({results:city?[photo(city[0],city[2])]:[]})}if(url.hostname==="live.staticflickr.com")return new Response(bytes,{headers:{"Content-Type":"image/jpeg"}});throw Error("Unexpected host "+url.hostname)};
