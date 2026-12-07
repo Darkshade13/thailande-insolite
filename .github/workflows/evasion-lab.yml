@@ -110,6 +110,9 @@ jobs:
           for photo in marrakech lisbonne egypte espagne las-vegas; do
             unzip -p "$APK" "assets/lab/photos/$photo.jpg" | cmp - "android/app/src/main/assets/lab/photos/$photo.jpg"
           done
+          for font in Inter.ttf OFL-Inter.txt; do
+            unzip -p "$APK" "assets/lab/fonts/$font" | cmp - "android/app/src/main/assets/lab/fonts/$font"
+          done
           cp "$APK" dist/Evasion-Lab-V21.1.9.apk
           sha256sum dist/Evasion-Lab-V21.1.9.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
