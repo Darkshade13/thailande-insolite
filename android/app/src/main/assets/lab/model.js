@@ -857,7 +857,7 @@ function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now()){
  const base=normalizeDesigner(osm,loc,profile,now),extra=normalizeDiscoveredPlaces(wiki,loc,profile,now),wikiHotels=designerWikiHotels(wiki,loc,profile,now);
  const list=extra.map(p=>({...p,kind:"activity",type:"Site documenté",price:null,articleTitle:p.title,articleId:p.id,score:p.matched.length*10+2-p.distanceKm/5}));
  const activities=mergePlaceCandidates(base.activities,list).map(p=>({...p,kind:"activity",type:p.type||"Site documenté",price:null}));
- const hotels=base.hotels.slice();for(const p of wikiHotels){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||extra.length||hotels.length?"ok":base.status,partial:base.status!=="ok",hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
+ const hotels=base.hotels.slice();for(const p of wikiHotels){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||extra.length||hotels.length?"ok":base.status,partial:base.status!=="ok"||base.partial===true,hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
 }
 
 const designerHotelTypes={hotel:"Hôtel",resort:"Resort",guest_house:"Maison d’hôtes",hostel:"Auberge",apartment:"Appartement",motel:"Motel"};
@@ -874,7 +874,7 @@ function normalizeDesigner(raw,loc,profile={},now=Date.now()){
  const tags=[p.kind];if(p.tag==="viewpoint"||p.tag==="garden"||p.tag==="spa"||p.kind==="beach")tags.push("romance");if(p.tag==="zoo"||p.tag==="aquarium")tags.push("wildlife");const matched=tags.filter(x=>interests.includes(x));activities.push({...base,kind:"activity",type:category,description:category,tags,matched,osmDetails:osmExperienceDetails(p.details),score:matched.length*10-km/5,price:null});
  }
  const distinct=arr=>arr.sort((a,b)=>b.score-a.score||(a.kind==="hotel"?0:a.distanceKm-b.distanceKm)||a.title.localeCompare(b.title,"fr")).filter((a,i,r)=>r.findIndex(b=>searchText(a.title)===searchText(b.title)&&geoDistance(a,b)<.25)===i);
- return {status:"ok",hotels:distinct(hotels).slice(0,30),activities:distinct(activities).slice(0,18)};
+ return {status:"ok",partial:raw.partial===true,hotels:distinct(hotels).slice(0,30),activities:distinct(activities).slice(0,18)};
 }
 function designerActivityLimit(nights,pace){return Math.min(12,Math.max(1,nights)*({relaxed:1,balanced:2,intense:3,any:2}[pace]||2))}
 // A proposal is not a reservation. Keep arrival and departure free; don't invent opening hours or travel times.

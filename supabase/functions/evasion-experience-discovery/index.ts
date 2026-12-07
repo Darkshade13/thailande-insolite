@@ -38,19 +38,28 @@ Deno.serve(async req=>{
   requestTimes.push(now);inFlight=true;
   try{
    const query=kind==="designer"?'[out:json][timeout:12];nwr["tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$"]["name"](around:5000,'+lat+','+lon+');out center 70;nwr["tourism"~"^(museum|gallery|attraction|viewpoint|theme_park|aquarium|zoo)$"]["name"](around:5000,'+lat+','+lon+');out center 60;nwr["leisure"~"^(park|nature_reserve|garden|spa|water_park|adventure_park)$"]["name"](around:5000,'+lat+','+lon+');out center 45;nwr["amenity"~"^(restaurant|cafe|marketplace)$"]["name"](around:2500,'+lat+','+lon+');out center 30;nwr["natural"="beach"]["name"](around:5000,'+lat+','+lon+');out center 20;nwr["historic"~"^(castle|monument|archaeological_site|fort|memorial)$"]["name"](around:5000,'+lat+','+lon+');out center 40;':'[out:json][timeout:8];nwr["'+types[kind]+'"]["name"](around:3000,'+lat+','+lon+');out center 60;';
-   let data:any=null,endpoint:string|null=null;
+   let data:any=null,endpoint:string|null=null,partial=false,blocked=false;
    // Small private prototype: two fixed public endpoints, no repeated requests on rate limiting.
-   const endpoints=kind==="designer"?["https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"]:["https://overpass-api.de/api/interpreter"];
+   const endpoints=kind==="designer"?["https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter"]:["https://overpass-api.de/api/interpreter"];
    for(const base of endpoints){
     try{
      const url=new URL(base);
      const opts:RequestInit={headers:{"Accept":"application/json","User-Agent":"EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; private travel prototype)"},signal:AbortSignal.timeout(kind==="designer"?10000:12000),redirect:"error"};
      if(kind==="designer"){url.search=new URLSearchParams({data:query}).toString()}else{opts.method="POST";opts.headers={...opts.headers,"Content-Type":"application/x-www-form-urlencoded"};opts.body=new URLSearchParams({data:query})}
      const upstream=await fetch(url,opts);
-     if(!upstream.ok){console.warn("experience-provider-http",url.hostname,upstream.status);if([401,403,429].includes(upstream.status))break;continue}
+     if(!upstream.ok){console.warn("experience-provider-http",url.hostname,upstream.status);if([401,403,429].includes(upstream.status)){blocked=true;break}continue}
      const result=await upstream.json();if(result.remark||!Array.isArray(result.elements)){console.warn("experience-provider-incomplete",url.hostname);continue}
      data=result;endpoint=url.hostname;break;
     }catch{console.warn("experience-provider-unavailable",new URL(base).hostname)}
+   }
+   if(!data&&kind==="designer"&&!blocked){
+    try{
+     const url=new URL("https://overpass.kumi.systems/api/interpreter");
+     const hotelQuery='[out:json][timeout:8];nwr["tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$"]["name"](around:5000,'+lat+','+lon+');out center 70;';
+     url.search=new URLSearchParams({data:hotelQuery}).toString();
+     const response=await fetch(url,{headers:{"Accept":"application/json","User-Agent":"EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; travel discovery)"},signal:AbortSignal.timeout(10000),redirect:"error"});
+     if(response.ok){const result=await response.json();if(!result.remark&&Array.isArray(result.elements)){data=result;endpoint=url.hostname;partial=true}}
+    }catch{console.warn("experience-provider-hotel-fallback-unavailable")}
    }
    if(!data)return reply({status:"unavailable",source:"OpenStreetMap",places:[]});
    const places=[];for(const e of data.elements.slice(0,kind==="designer"?265:60)){const t=e.tags||{},a=e.type==="node"?e.lat:e.center?.lat,b=e.type==="node"?e.lon:e.center?.lon;if(!["node","way","relation"].includes(e.type)||!Number.isSafeInteger(e.id)||e.id<=0||typeof t.name!=="string"||!t.name.trim()||["private","no","customers_only"].includes(t.access)||t.disused==="yes"||t.abandoned==="yes"||t.construction||t["disused:amenity"]||t["abandoned:amenity"]||!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)continue;
@@ -59,7 +68,7 @@ Deno.serve(async req=>{
    if(group==="hotel"&&["disused:tourism","abandoned:tourism","construction:tourism"].some(k=>t[k]))continue;
    const details:Record<string,string>={};for(const k of ["opening_hours","fee","reservation","outdoor_seating","heritage","wheelchair","takeaway"]){if(typeof t[k]==="string"&&t[k].trim())details[k]=t[k].slice(0,160);}
    places.push({id:e.type+"/"+e.id,title:(typeof t["name:fr"]==="string"&&t["name:fr"].trim()?t["name:fr"]:t.name).slice(0,160),latitude:a,longitude:b,tag,kind:group,details,stars:group==="hotel"&&/^[1-5]$/.test(t.stars||"")?Number(t.stars):null,pool:group==="hotel"&&t.swimming_pool==="yes",spa:group==="hotel"&&t.spa==="yes",cuisine:typeof t.cuisine==="string"?t.cuisine.slice(0,120):null,sourceUrl:"https://www.openstreetmap.org/"+e.type+"/"+e.id});}
-   const result={status:"ok",source:"OpenStreetMap",provider:endpoint,latitude:lat,longitude:lon,radiusMeters:kind==="designer"?5000:3000,kind,observedAt:new Date().toISOString(),places};if(cache.size>=40)cache.clear();cache.set(keyCache,{time:now,body:result});return reply(result);
+   const result={status:"ok",source:"OpenStreetMap",provider:endpoint,latitude:lat,longitude:lon,radiusMeters:kind==="designer"?5000:3000,kind,partial,observedAt:new Date().toISOString(),places};if(cache.size>=40)cache.clear();cache.set(keyCache,{time:now,body:result});return reply(result);
   }finally{inFlight=false}
  }catch{return reply({status:"unavailable",source:"OpenStreetMap",places:[]},503)}
 });
