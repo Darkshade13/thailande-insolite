@@ -1,2 +1,2 @@
-V21.1.2
-Automatic editable stay proposal: rank sourced hotels and diverse activities, avoid repeating places across stages, respect rhythm and reserve travel days; actual draft-driven day-by-day preview, preserve manual deselection on refresh; existing journeys unchanged until explicit selection. Preserve prior corrections and signing. Run all old tests plus automatic designer tests. Samsung validation deferred.
+V21.1.3
+Long-press bulk trip selection, accessible toggle/select all/cancel, confirmed archive and restore with partial-failure recovery; independent conservative Wikipedia hotel fallback and real-source probes. Run all old tests plus actual library browser UI test. Preserve existing signing, data and stable. No confirmed live hotel inventory or prices.
