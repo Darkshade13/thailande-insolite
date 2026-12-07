@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Smoke test of a real, signed Lab APK in Android; no personal account or credentials.
+set -euo pipefail
+APK="$1"
+OUT="$2"
+mkdir -p "$OUT"
+PKG=com.evasion.lab
+ACTIVITY="$PKG/fr.evasion.carnet.MainActivity"
+adb wait-for-device
+adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
+adb shell getprop ro.build.version.sdk >> "$OUT/android-version.txt"
+adb install -r "$APK"
+adb shell dumpsys package "$PKG" | grep -E 'versionCode=|versionName=' > "$OUT/package-version.txt"
+adb shell logcat -b crash -c
+adb shell input keyevent 82 || true
+
+open_and_check() {
+  local label="$1"
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$ACTIVITY" | tee "$OUT/$label-start.txt"
+  grep -q 'Status: ok' "$OUT/$label-start.txt"
+  local found=0
+  for attempt in $(seq 1 12); do
+    adb shell rm -f /sdcard/evasion-window.xml
+    adb shell uiautomator dump /sdcard/evasion-window.xml >/dev/null 2>&1 || true
+    if adb pull /sdcard/evasion-window.xml "$OUT/$label-ui.xml" >/dev/null 2>&1; then
+      if python3 - "$OUT/$label-ui.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+    text = " ".join((n.get("text", "") + " " + n.get("content-desc", "")) for n in root.iter())
+    assert "Se connecter" in text and ("Adresse e-mail" in text or "Mot de passe" in text)
+except (AssertionError, OSError, ET.ParseError):
+    sys.exit(1)
+PY
+      then found=1; break; fi
+    fi
+    sleep 2
+  done
+  adb exec-out screencap -p > "$OUT/$label-screen.png"
+  adb shell pidof "$PKG" | tee "$OUT/$label-pid.txt"
+  test -s "$OUT/$label-pid.txt"
+  if [ "$found" != 1 ]; then
+    echo "::error::Lab login UI not found in Android accessibility tree"
+    return 1
+  fi
+}
+open_and_check first-open
+open_and_check cold-reopen
+adb shell logcat -b crash -d > "$OUT/crash-log.txt"
+if grep -Fq "Process: $PKG" "$OUT/crash-log.txt"; then
+  echo "::error::Lab Android process crashed"
+  exit 1
+fi
+echo "PASS: signed Lab installed, real Android WebView login UI visible, cold reopen successful, no detected app crash. No authenticated feature or biometric sensor validation."
