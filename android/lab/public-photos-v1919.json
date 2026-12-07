@@ -95,5 +95,18 @@
       "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Pang_Nga_bay.jpg/330px-Pang_Nga_bay.jpg",
       "https://upload.wikimedia.org/wikipedia/commons/1/1d/Pang_Nga_bay.jpg"
     ]
+  },
+  "las vegas": {
+    "name": "Bellagio, Las Vegas",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Bellagio_Las_Vegas.jpg/1280px-Bellagio_Las_Vegas.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Bellagio_Las_Vegas.jpg",
+    "author": "Clément Bardot",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "local": "photos/las-vegas.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Bellagio_Las_Vegas.jpg/1280px-Bellagio_Las_Vegas.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/2/2a/Bellagio_Las_Vegas.jpg"
+    ]
   }
 }
