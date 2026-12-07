@@ -38,3 +38,7 @@ Cinquième étape de création et outil accessible dans les voyages existants : 
 ## V21.1.1 — recommandations documentées
 
 Deux points d’accès Overpass fixes (respect des limites), recherche indépendante Wikipédia pour les visites, restaurants et marchés, raisons de classement et recherches externes de tarifs datés pour adultes, photo d'un lieu uniquement via article Wikipédia identifié et coordonnées concordantes. Les hôtels sans article associé ne reçoivent pas de photo approximative. Pas de prix ni d'avis récupérés directement ; les liens sont des recherches, pas des offres. Sonde V21.1.0 : fournisseur réel indisponible (503), tests simulés réussis. Les nouveaux tests et le déploiement restent à vérifier.
+
+## V21.1.2 — programme automatique modifiable
+
+La création présélectionne des lieux sourcés par étape selon le confort, les envies, la diversité et la proximité à vol d’oiseau. Journées entières seulement, dates proposées sans heures ; arrivée/départ libres, idées supplémentaires non datées. Aperçu issu du même modèle que les brouillons enregistrés, modification/retrait libre, régénération explicite par étape. Voyages existants : aucune modification automatique, hôtels existants préservés, filtre des activités existantes. Aucun achat ni montant de réservation automatique. Tests modèle et interface, contrôle du build à venir.
