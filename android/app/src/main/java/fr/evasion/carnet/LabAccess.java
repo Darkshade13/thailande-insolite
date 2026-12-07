@@ -49,7 +49,7 @@ final class LabAccess {
  }
  @android.annotation.TargetApi(30)
  private void handleAndroid11(Activity c,String raw,Callback cb){String id="";try{JSONObject request=new JSONObject(raw);id=request.getString("id");if(!uuid(id))throw new java.io.IOException();String op=request.getString("op");String active=prefs(c).getString("active",null);
- if("status".equals(op)){JSONObject out=result(id,true,"ok");out.put("supported",supported(c));out.put("enabled",uuid(active));cb.done(out);return;}
+ if("status".equals(op)){JSONObject out=result(id,true,"ok");out.put("supported",supported(c));out.put("enabled",uuid(active)&&prefs(c).contains("record:"+active));out.put("ready",c.hasWindowFocus()&&!c.isFinishing()&&!c.isDestroyed());cb.done(out);return;}
  if("deactivate".equals(op)){stop();prefs(c).edit().remove("active").apply();cb.done(result(id,true,"disabled"));return;}
  if(!supported(c)){cb.done(result(id,false,"unsupported"));return;}
  if("rotate".equals(op)){String account=request.optString("account"),fresh=request.optString("refresh");if(!uuid(account)||!token(fresh)||lease==null||!lease.equals(request.optString("lease"))||!account.equals(leaseAccount)||System.currentTimeMillis()>leaseUntil){cb.done(result(id,false,"expired"));return;}try{JSONObject value=read(c,account);if(value==null)throw new java.io.IOException();value.put("refresh",fresh);write(c,account,value);revokeLease();cb.done(result(id,true,"ok"));}catch(Exception e){revokeLease();prefs(c).edit().remove("active").apply();cb.done(result(id,false,"reenroll"));}return;}
