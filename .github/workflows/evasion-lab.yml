@@ -71,7 +71,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Evasion-Lab-V21.1.10-photo-render-QA
+          name: Evasion-Lab-V21.1.11-photo-render-QA
           path: |
             ${{ runner.temp }}/evasion-photo-render.png
             ${{ runner.temp }}/evasion-library-render.png
@@ -108,7 +108,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
-          grep -Fq "package: name='com.evasion.lab' versionCode='21110' versionName='21.1.10-lab'" /tmp/lab-badging.txt
+          grep -Fq "package: name='com.evasion.lab' versionCode='21111' versionName='21.1.11-lab'" /tmp/lab-badging.txt
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
@@ -118,12 +118,12 @@ jobs:
           for font in Inter.ttf OFL-Inter.txt; do
             unzip -p "$APK" "assets/lab/fonts/$font" | cmp - "android/app/src/main/assets/lab/fonts/$font"
           done
-          cp "$APK" dist/Evasion-Lab-V21.1.10.apk
-          sha256sum dist/Evasion-Lab-V21.1.10.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V21.1.11.apk
+          sha256sum dist/Evasion-Lab-V21.1.11.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V21.1.10
+          name: Evasion-Lab-V21.1.11
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -139,7 +139,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.10.apk | cmp - dist/Evasion-Lab-V21.1.10.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.11.apk | cmp - dist/Evasion-Lab-V21.1.11.apk; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
