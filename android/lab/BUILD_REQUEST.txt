@@ -1,2 +1,2 @@
-V21.1.6
-Per-stage accommodation wishes and evidence-aware hotel ranking, strict automatic selection for documented criteria, targeted public research links, retained manual selections and draft quotes, and unconfirmed criteria notes. Reuse existing mapped pool/spa/accessibility evidence without inferring room-level private pool, villa, beach, breakfast or family room. Full regression plus new model and browser assertions. No provider activation, production prices or changes to stable.
+V21.1.7
+Fix user-reported trip library thumbnail and proximity bias: full-bleed photo cards with legible overlay, retained long press and archive selection, duration-dependent diverse inspiration with indicative budget and explicit destination exceptions. Run full regression and new card geometry + multi-duration ranking tests. Preserve stable, data, and prior behavior.
