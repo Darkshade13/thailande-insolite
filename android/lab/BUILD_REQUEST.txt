@@ -5,3 +5,5 @@ Build de test visuel demandé : Fil de la journée repliable dans la proposition
 
 Nouvel aperçu cumulatif : cartes du Fil de la journée V19.19, volets de suggestions repliés et sélection de la Finlande.
 Relance après correction du sélecteur Chromium des volets.
+
+APK cumulatif : Fil de la journée dans le planning des voyages enregistrés et navigation visible entre les dates.
