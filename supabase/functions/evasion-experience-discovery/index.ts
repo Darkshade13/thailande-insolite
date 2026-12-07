@@ -53,13 +53,15 @@ Deno.serve(async req=>{
     }catch{console.warn("experience-provider-unavailable",new URL(base).hostname)}
    }
    if(!data&&kind==="designer"&&!blocked){
-    try{
-     const url=new URL("https://overpass.kumi.systems/api/interpreter");
-     const hotelQuery='[out:json][timeout:8];nwr["tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$"]["name"](around:5000,'+lat+','+lon+');out center 70;';
-     url.search=new URLSearchParams({data:hotelQuery}).toString();
-     const response=await fetch(url,{headers:{"Accept":"application/json","User-Agent":"EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; travel discovery)"},signal:AbortSignal.timeout(10000),redirect:"error"});
-     if(response.ok){const result=await response.json();if(!result.remark&&Array.isArray(result.elements)){data=result;endpoint=url.hostname;partial=true}}
-    }catch{console.warn("experience-provider-hotel-fallback-unavailable")}
+    const hotelQuery='[out:json][timeout:8];nwr["tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$"]["name"](around:5000,'+lat+','+lon+');out center 70;';
+    for(const base of ["https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"]){
+     try{
+      const url=new URL(base);url.search=new URLSearchParams({data:hotelQuery}).toString();
+      const response=await fetch(url,{headers:{"Accept":"application/json","User-Agent":"EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; travel discovery)"},signal:AbortSignal.timeout(10000),redirect:"error"});
+      if([401,403,429].includes(response.status))break;
+      if(response.ok){const result=await response.json();if(!result.remark&&Array.isArray(result.elements)){data=result;endpoint=url.hostname;partial=true;break}}
+     }catch{console.warn("experience-provider-hotel-fallback-unavailable",new URL(base).hostname)}
+    }
    }
    if(!data)return reply({status:"unavailable",source:"OpenStreetMap",places:[]});
    const places=[];for(const e of data.elements.slice(0,kind==="designer"?265:60)){const t=e.tags||{},a=e.type==="node"?e.lat:e.center?.lat,b=e.type==="node"?e.lon:e.center?.lon;if(!["node","way","relation"].includes(e.type)||!Number.isSafeInteger(e.id)||e.id<=0||typeof t.name!=="string"||!t.name.trim()||["private","no","customers_only"].includes(t.access)||t.disused==="yes"||t.abandoned==="yes"||t.construction||t["disused:amenity"]||t["abandoned:amenity"]||!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)continue;
