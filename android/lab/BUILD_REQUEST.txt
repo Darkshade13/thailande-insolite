@@ -1,2 +1,2 @@
-V21.0.1-photos
-Signed Lab-only device check. No Supabase deployment.
+V21.0.2-photos
+Bundle four licensed destination covers and verify their exact bytes inside the signed APK.
