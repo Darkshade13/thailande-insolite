@@ -4,3 +4,4 @@ User requested APK; cumulative build of V21.1.8 editorial full-width unshaded ph
 Build de test visuel demandé : Fil de la journée repliable dans la proposition de voyage. Conserver la signature Android et le numéro 21.1.9 pour cet aperçu.
 
 Nouvel aperçu cumulatif : cartes du Fil de la journée V19.19, volets de suggestions repliés et sélection de la Finlande.
+Relance après correction du sélecteur Chromium des volets.

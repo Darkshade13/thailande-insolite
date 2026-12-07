@@ -12,8 +12,8 @@ const hotelOptions=page.locator(".designer-options").filter({has:page.getByText(
 const activityOptions=page.locator(".designer-options").filter({has:page.getByText("Activités et visites",{exact:true})});
 assert.equal(await hotelOptions.evaluate(el=>el.open),false);
 assert.equal(await activityOptions.evaluate(el=>el.open),false);
-await hotelOptions.locator("summary").click();
-await activityOptions.locator("summary").click();
+await hotelOptions.locator(":scope > summary").click();
+await activityOptions.locator(":scope > summary").click();
 const day=page.locator(".designer-day").filter({has:page.getByText("Horaires à confirmer",{exact:true})}).first();
 assert.equal(await day.evaluate(el=>el.open),false);
 await day.locator("summary").click();
