@@ -810,7 +810,7 @@ function designerWikiHotels(raw,loc,profile={},now=Date.now()){
  const desc=searchText(p.description),km=geoDistance(loc,p),key=searchText(p.title);
  if(km===null||km>5.1||seen.has(key)||!/\b(hotel|resort|maison d.hotes|guest house|hostel|auberge de jeunesse)\b/.test(desc)||/\b(ancien|ancienne|former|historic site|monument historique|demoli|demolished|closed|ferme|abandoned|defunct|proposed|projet|hotel de ville|town hall|city hall|hotel particulier|hotel dieu|hospital|hospitalier|chain|chaine|entreprise|company|brand|film|roman|liste|list|museum|musee|converted|reconverti)\b/.test(desc+" "+key))continue;
  seen.add(key);const type=/\b(hostel|auberge de jeunesse)\b/.test(desc)?"Auberge":/\bresort\b/.test(desc)?"Resort":"Hôtel";if(type==="Auberge"&&["premium","luxury"].includes(profile.comfort))continue;
- out.push({id:raw.language+":"+p.id,title:p.title,articleTitle:p.title,latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,source:"Wikipedia",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false,kind:"hotel",type,stars:null,pool:false,spa:false,score:-km/5,description:p.description,price:null});
+ out.push({id:raw.language+":"+p.id,title:p.title,articleTitle:p.title,latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,source:"Wikipedia",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false,kind:"hotel",type,stars:null,pool:false,spa:false,score:-km/5,description:p.description,price:null,needsCurrentCheck:true});
  }return out.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"fr")).slice(0,8);
 }
 function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now()){
@@ -862,14 +862,14 @@ function designerBudget(stages,profile={},returnToFirst=true){
 }
 function designerQuoteAssessment(raw,stageBudget){
  if(raw==null||raw==="")return {status:"unknown",amount:null};
- const amount=typeof raw==="number"?raw:Number(String(raw).trim().replace(",","."));
+ if(typeof raw!=="number"&&(typeof raw!=="string"||!/^\d+(?:[.,]\d{1,2})?$/.test(raw.trim())))return {status:"unknown",amount:null};const amount=typeof raw==="number"?raw:Number(raw.trim().replace(",","."));
  if(!Number.isFinite(amount)||amount<0||amount>1000000||!stageBudget||!Number.isFinite(stageBudget.hotel))return {status:"unknown",amount:null};
  return {status:amount>stageBudget.hotel?"over":"within",amount,delta:Math.round((stageBudget.hotel-amount)*100)/100};
 }
 function designerAutoChoice(stage,found,profile={},excluded=[]){
  const valid=p=>p&&geoPoint(p)&&typeof p.title==="string"&&p.title.length<=160&&placeEvidence(p).length;
  const hotels=(found?.hotels||[]).filter(valid).filter(p=>p.kind==="hotel"&&(!["premium","luxury"].includes(profile.comfort)||p.type!=="Auberge"));
- const hotel=stage.existingHotel?null:hotels[0]||null,pace=({relaxed:1,balanced:2,intense:3,any:2})[profile.pace]||2;
+ const hotel=stage.existingHotel?null:hotels.find(p=>p.needsCurrentCheck!==true)||null,pace=({relaxed:1,balanced:2,intense:3,any:2})[profile.pace]||2;
  const dated=validDate(stage.arrival)&&validDate(stage.departure)&&stage.departure>stage.arrival,full=dated?Math.max(0,days(stage.arrival,stage.departure)-1):Math.max(0,(stage.nights||1)-1);
  const max=Math.min(designerActivityLimit(stage.nights||1,profile.pace),Math.max(1,full*pace));
  const used=p=>excluded.some(x=>x.id===p.id||searchText(x.title)===searchText(p.title)&&geoDistance(x,p)!==null&&geoDistance(x,p)<=.25);
