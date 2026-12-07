@@ -219,3 +219,18 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.deepEqual(result.stops[0].matched,["culture","food"]);
  console.log("PASS: nights follow documented interests and preserve total duration");
 }
+
+{
+ const loc=M.exactCity({name:"Bordeaux"}),now=Date.parse("2026-12-07T12:00:00Z");
+ const place=(id,kind,tag,title,lat)=>({id:"node/"+id,sourceUrl:"https://www.openstreetmap.org/node/"+id,kind,tag,title,latitude:lat,longitude:loc.longitude});
+ const raw={status:"ok",source:"OpenStreetMap",kind:"designer",radiusMeters:5000,latitude:loc.latitude,longitude:loc.longitude,observedAt:new Date(now).toISOString(),places:[
+  place(1,"hotel","hotel","Près du centre",loc.latitude),
+  place(2,"hotel","hotel","Près du musée",loc.latitude+0.03),
+  place(3,"culture","museum","Musée choisi",loc.latitude+0.03)]};
+ const profile={pace:"balanced",comfort:"standard",interests:["culture"]},found=M.normalizeDesigner(raw,loc,profile,now);
+ const ranked=M.rankDesignerHotels(found.hotels,[],found.activities);
+ assert.equal(ranked[0].title,"Près du musée");
+ assert.equal(M.designerAutoChoice({...loc,nights:3},found,profile).hotel.title,"Près du musée");
+ assert(M.designerReasons(ranked[0],{...profile,nearbyActivities:found.activities}).some(x=>x.includes("Musée choisi")));
+ console.log("PASS: hotels ranked near relevant activities rather than town center");
+}

@@ -835,7 +835,7 @@ function designerReasons(p,profile={}){
  if(p.spa&&interests.some(x=>["romance","wellness"].includes(x)))reasons.push("Spa indiqué, adapté à une escapade détente");
  if(p.pool&&interests.some(x=>["romance","family","beach","wellness"].includes(x)))reasons.push("Piscine indiquée");
  }else if(p.matched?.length)reasons.push("Correspond à tes envies : "+p.matched.map(x=>interestLabels[x]).filter(Boolean).join(", "));
- if(p.distanceKm<=1)reasons.push("À proximité du centre de l’étape");
+ if(p.kind==="hotel"&&Array.isArray(profile.nearbyActivities)){const distances=profile.nearbyActivities.map(x=>({x,km:geoDistance(p,x)})).filter(x=>x.km!==null).sort((a,b)=>a.km-b.km);if(distances.length)reasons.push("À "+Math.round(distances[0].km*10)/10+" km à vol d’oiseau de "+distances[0].x.title)}
  return reasons.length?reasons:["Lieu répertorié dans une source géographique ; adéquation à vérifier"];
 }
 // Conservative independent hotel fallback: only articles explicitly describing an operating accommodation.
@@ -846,14 +846,14 @@ function designerWikiHotels(raw,loc,profile={},now=Date.now()){
  const desc=searchText(p.description),km=geoDistance(loc,p),key=searchText(p.title);
  if(km===null||km>5.1||seen.has(key)||!/\b(hotel|resort|maison d.hotes|guest house|hostel|auberge de jeunesse)\b/.test(desc)||/\b(ancien|ancienne|former|historic site|monument historique|demoli|demolished|closed|ferme|abandoned|defunct|proposed|projet|hotel de ville|town hall|city hall|hotel particulier|hotel dieu|hospital|hospitalier|chain|chaine|entreprise|company|brand|film|roman|liste|list|museum|musee|converted|reconverti)\b/.test(desc+" "+key))continue;
  seen.add(key);const type=/\b(hostel|auberge de jeunesse)\b/.test(desc)?"Auberge":/\bresort\b/.test(desc)?"Resort":"Hôtel";if(type==="Auberge"&&["premium","luxury"].includes(profile.comfort))continue;
- out.push({id:raw.language+":"+p.id,title:p.title,articleTitle:p.title,latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,source:"Wikipedia",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false,kind:"hotel",type,stars:null,pool:false,spa:false,score:-km/5,description:p.description,price:null,needsCurrentCheck:true});
+ out.push({id:raw.language+":"+p.id,title:p.title,articleTitle:p.title,latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,source:"Wikipedia",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false,kind:"hotel",type,stars:null,pool:false,spa:false,score:0,description:p.description,price:null,needsCurrentCheck:true});
  }return out.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"fr")).slice(0,8);
 }
 function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now()){
  const base=normalizeDesigner(osm,loc,profile,now),extra=normalizeDiscoveredPlaces(wiki,loc,profile,now),wikiHotels=designerWikiHotels(wiki,loc,profile,now);
  const list=extra.map(p=>({...p,kind:"activity",type:"Site documenté",price:null,articleTitle:p.title,articleId:p.id,score:p.matched.length*10+2-p.distanceKm/5}));
  const activities=mergePlaceCandidates(base.activities,list).map(p=>({...p,kind:"activity",type:p.type||"Site documenté",price:null}));
- const hotels=base.hotels.slice();for(const p of wikiHotels){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||extra.length||hotels.length?"ok":base.status,partial:base.status!=="ok",hotels:hotels.slice(0,8),activities:activities.slice(0,18)};
+ const hotels=base.hotels.slice();for(const p of wikiHotels){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||extra.length||hotels.length?"ok":base.status,partial:base.status!=="ok",hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
 }
 
 const designerHotelTypes={hotel:"Hôtel",resort:"Resort",guest_house:"Maison d’hôtes",hostel:"Auberge",apartment:"Appartement",motel:"Motel"};
@@ -865,12 +865,12 @@ function normalizeDesigner(raw,loc,profile={},now=Date.now()){
  const seen=new Set(),hotels=[],activities=[],historic={castle:"Château",monument:"Monument",archaeological_site:"Site archéologique",fort:"Fort",memorial:"Mémorial"};
  for(const p of raw.places.slice(0,265)){if(!p||typeof p.id!=="string"||!/^(node|way|relation)\/\d+$/.test(p.id)||typeof p.title!=="string"||!p.title.trim()||p.title.length>160||!geoPoint(p)||p.sourceUrl!=="https://www.openstreetmap.org/"+p.id)continue;const km=geoDistance(loc,p);if(km===null||km>5.1||seen.has(p.id))continue;seen.add(p.id);
  const base={id:"osm:"+p.id,title:p.title.trim(),latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,source:"OpenStreetMap",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false};
- if(p.kind==="hotel"){if(!Object.hasOwn(designerHotelTypes,p.tag))continue;const stars=Number.isInteger(p.stars)&&p.stars>=1&&p.stars<=5?p.stars:null;const score=(stars===null?0:8-3*Math.abs(stars-target))+(p.tag==="resort"&&interests.includes("romance")?3:0)+(p.spa&&interests.some(x=>["romance","wellness"].includes(x))?3:0)+(p.pool&&interests.some(x=>["romance","family","beach","wellness"].includes(x))?2:0)-(p.tag==="hostel"&&["premium","luxury"].includes(comfort)?8:0)-(km/5);hotels.push({...base,kind:"hotel",type:designerHotelTypes[p.tag],stars,pool:p.pool===true,spa:p.spa===true,accessibility:["yes","no","limited"].includes(p.details?.wheelchair)?p.details.wheelchair:null,score,description:designerHotelTypes[p.tag],price:null});continue}
+ if(p.kind==="hotel"){if(!Object.hasOwn(designerHotelTypes,p.tag))continue;const stars=Number.isInteger(p.stars)&&p.stars>=1&&p.stars<=5?p.stars:null;const score=(stars===null?0:8-3*Math.abs(stars-target))+(p.tag==="resort"&&interests.includes("romance")?3:0)+(p.spa&&interests.some(x=>["romance","wellness"].includes(x))?3:0)+(p.pool&&interests.some(x=>["romance","family","beach","wellness"].includes(x))?2:0)-(p.tag==="hostel"&&["premium","luxury"].includes(comfort)?8:0);hotels.push({...base,kind:"hotel",type:designerHotelTypes[p.tag],stars,pool:p.pool===true,spa:p.spa===true,accessibility:["yes","no","limited"].includes(p.details?.wheelchair)?p.details.wheelchair:null,score,description:designerHotelTypes[p.tag],price:null});continue}
  const category=Object.hasOwn(experienceTags,p.kind)&&Object.hasOwn(experienceTags[p.kind],p.tag)?experienceTags[p.kind][p.tag]:p.kind==="culture"&&Object.hasOwn(historic,p.tag)?historic[p.tag]:null;if(!category)continue;
  const tags=[p.kind];if(p.tag==="viewpoint"||p.tag==="garden"||p.tag==="spa"||p.kind==="beach")tags.push("romance");if(p.tag==="zoo"||p.tag==="aquarium")tags.push("wildlife");const matched=tags.filter(x=>interests.includes(x));activities.push({...base,kind:"activity",type:category,description:category,tags,matched,osmDetails:osmExperienceDetails(p.details),score:matched.length*10-km/5,price:null});
  }
- const distinct=arr=>arr.sort((a,b)=>b.score-a.score||a.distanceKm-b.distanceKm||a.title.localeCompare(b.title,"fr")).filter((a,i,r)=>r.findIndex(b=>searchText(a.title)===searchText(b.title)&&geoDistance(a,b)<.25)===i);
- return {status:"ok",hotels:distinct(hotels).slice(0,8),activities:distinct(activities).slice(0,18)};
+ const distinct=arr=>arr.sort((a,b)=>b.score-a.score||(a.kind==="hotel"?0:a.distanceKm-b.distanceKm)||a.title.localeCompare(b.title,"fr")).filter((a,i,r)=>r.findIndex(b=>searchText(a.title)===searchText(b.title)&&geoDistance(a,b)<.25)===i);
+ return {status:"ok",hotels:distinct(hotels).slice(0,30),activities:distinct(activities).slice(0,18)};
 }
 function designerActivityLimit(nights,pace){return Math.min(12,Math.max(1,nights)*({relaxed:1,balanced:2,intense:3,any:2}[pace]||2))}
 // A proposal is not a reservation. Keep arrival and departure free; don't invent opening hours or travel times.
@@ -917,12 +917,17 @@ function designerHotelFit(hotel,raw){
  (value===true?matched:value===false?unmet:unknown).push(k);
  }return {keys,matched,unknown,unmet,allKnown:keys.length===matched.length};
 }
-function rankDesignerHotels(hotels,raw){const keys=designerCriteriaKeys(raw);return (Array.isArray(hotels)?hotels:[]).map((hotel,i)=>({hotel,i,fit:designerHotelFit(hotel,keys)})).sort((a,b)=>a.fit.unmet.length-b.fit.unmet.length||b.fit.matched.length-a.fit.matched.length||a.i-b.i).map(x=>x.hotel)}
+function rankDesignerHotels(hotels,raw,activities=[]){
+ const keys=designerCriteriaKeys(raw),places=(Array.isArray(activities)?activities:[]).filter(geoPoint);
+ return (Array.isArray(hotels)?hotels:[]).map((hotel,i)=>{
+  const distances=places.map(place=>geoDistance(hotel,place)).filter(Number.isFinite);
+  return {hotel,i,fit:designerHotelFit(hotel,keys),distance:distances.length?distances.reduce((x,y)=>x+y,0)/distances.length:null};
+ }).sort((a,b)=>a.fit.unmet.length-b.fit.unmet.length||b.fit.matched.length-a.fit.matched.length||(a.distance!==null&&b.distance!==null?a.distance-b.distance:0)||a.i-b.i).map(x=>x.hotel);
+}
 function designerCriteriaLink(stage,hotel,raw){const keys=designerCriteriaKeys(raw);if(!keys.length||!stage?.name)return null;const q=[hotel?.title||"hébergements",cityBase(stage.name),...keys.map(k=>designerHotelCriteria[k])].join(" ").slice(0,300);return "https://www.google.com/search?"+new URLSearchParams({q}).toString()}
 function designerAutoChoice(stage,found,profile={},excluded=[]){
  const valid=p=>p&&geoPoint(p)&&typeof p.title==="string"&&p.title.length<=160&&placeEvidence(p).length;
- const criteria=designerCriteriaKeys(profile.hotelCriteria),hotels=rankDesignerHotels((found?.hotels||[]).filter(valid).filter(p=>p.kind==="hotel"&&(!["premium","luxury"].includes(profile.comfort)||p.type!=="Auberge")),criteria);
- const hotel=stage.existingHotel?null:hotels.find(p=>p.needsCurrentCheck!==true&&(!criteria.length||profile.requireHotelCriteria===false||designerHotelFit(p,criteria).allKnown))||null,pace=({relaxed:1,balanced:2,intense:3,any:2})[profile.pace]||2;
+ const criteria=designerCriteriaKeys(profile.hotelCriteria),pace=({relaxed:1,balanced:2,intense:3,any:2})[profile.pace]||2;
  const dated=validDate(stage.arrival)&&validDate(stage.departure)&&stage.departure>stage.arrival,full=dated?Math.max(0,days(stage.arrival,stage.departure)-1):Math.max(0,(stage.nights||1)-1);
  const max=Math.min(designerActivityLimit(stage.nights||1,profile.pace),Math.max(1,full*pace));
  const used=p=>excluded.some(x=>x.id===p.id||searchText(x.title)===searchText(p.title)&&geoDistance(x,p)!==null&&geoDistance(x,p)<=.25);
@@ -931,7 +936,7 @@ function designerAutoChoice(stage,found,profile={},excluded=[]){
  while(picked.length<max&&candidates.length){
   const pos=picked.length%pace,group=pos?picked.slice(-pos):[],score=p=>{
    const match=(p.matched||[]).length,novel=(p.tags||[]).filter(x=>interests.includes(x)&&!covered.has(x)).length;
-   const near=group.length?group.reduce((sum,x)=>sum+geoDistance(x,p),0)/group.length:Math.min(10,geoDistance(hotel||stage,p)??p.distanceKm??10);
+   const near=group.length?group.reduce((sum,x)=>sum+geoDistance(x,p),0)/group.length:0;
    const documented=placeEvidence(p).length>1?2:0,meal=p.tags?.some(x=>["food","shopping"].includes(x));
    return match*8+novel*5+documented-Math.min(near,20)*1.5-(meal&&!interests.some(x=>["food","shopping"].includes(x))?6:0);
   };
@@ -939,6 +944,8 @@ function designerAutoChoice(stage,found,profile={},excluded=[]){
   if(picked.some(x=>x.id===p.id||searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25))continue;
   picked.push(p);for(const tag of p.tags||[])covered.add(tag);
  }
+ const hotels=rankDesignerHotels((found?.hotels||[]).filter(valid).filter(p=>p.kind==="hotel"&&(!["premium","luxury"].includes(profile.comfort)||p.type!=="Auberge")),criteria,picked);
+ const hotel=stage.existingHotel?null:hotels.find(p=>p.needsCurrentCheck!==true&&(!criteria.length||profile.requireHotelCriteria===false||designerHotelFit(p,criteria).allKnown))||null;
  return {hotel,activities:picked,initialized:true};
 }
 function designerProgramme(stages,choices,profile={}){
