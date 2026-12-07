@@ -121,30 +121,30 @@ body>header{grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:84px;pad
 .journey-card-editorial .journey-cover{grid-column:1/-1;position:relative;display:grid;place-items:center;aspect-ratio:16/9;width:100%;height:auto;min-height:0;align-self:start;border:0;border-radius:0;background:var(--hero);overflow:hidden}
 .journey-card-editorial .journey-cover.has-photo img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;border-radius:0;filter:none}
 .journey-card-editorial .journey-card-copy{grid-column:1;grid-row:2;min-width:0;padding:16px 16px 17px}
-.journey-card-editorial .journey-card-copy strong{display:block;color:var(--gold);font:650 clamp(20px,5.4vw,25px)/1.2 var(--font-ui);overflow-wrap:anywhere}
+.journey-card-editorial .journey-card-copy strong{display:block;color:var(--gold);font:500 clamp(20px,5.4vw,25px)/1.2 var(--font-editorial);overflow-wrap:anywhere}
 .journey-card-editorial .journey-card-copy p{margin:8px 0 0;color:var(--ink)}.journey-card-editorial .journey-card-copy small{display:block;margin-top:8px;color:var(--muted)}
 .journey-card-editorial>.ui-glyph{grid-column:2;grid-row:2;margin-right:16px;color:var(--gold)}
 .journey-card-editorial .trip-select-mark{position:absolute;top:12px;right:12px;z-index:2;background:rgba(38,25,24,.7);border-color:#e0c49d}
 .journey-card-editorial.trip-selected .trip-select-mark{background:var(--gold);color:#251b19}
 .journey-card-editorial.trip-selected{outline:2px solid var(--gold);outline-offset:-3px}
 
-/* Consistent typographic hierarchy; keep the approved logo and all imagery untouched. */
+/* V19.19 typographic hierarchy; preserve the approved logo, layout and imagery. */
 body,button,input,select,textarea{font-family:var(--font-ui)}
-h1,h2,h3,h4,.trip-title,.journey-card-copy strong,.home-cover-copy h1,.home-phase h2,.home-greeting h2{font-family:var(--font-ui)}
-h1{font-weight:600;letter-spacing:-.025em}
-h2,h3,h4{font-weight:600;letter-spacing:-.012em}
-.editorial-heading h1{font-weight:600;font-size:clamp(27px,7vw,32px);line-height:1.2;letter-spacing:-.035em;margin:0 0 8px}
+h1,h2,h3,h4,.trip-title,.journey-card-copy strong,.home-cover-copy h1,.home-phase h2,.home-greeting h2{font-family:var(--font-editorial)}
+h1{font-weight:500;letter-spacing:normal}
+h2,h3,h4{font-weight:500;letter-spacing:normal}
+.editorial-heading h1{font-weight:500;font-size:clamp(27px,7vw,32px);line-height:1.2;letter-spacing:normal;margin:0 0 8px}
 .editorial-heading p{font-weight:400;font-size:14px;line-height:1.55;letter-spacing:0;margin:0}
-.journey-card-editorial .journey-card-copy strong{font-weight:600;letter-spacing:-.025em}
+.journey-card-editorial .journey-card-copy strong{font-weight:500;letter-spacing:normal}
 .journey-card-editorial .journey-card-copy small{font-weight:400;font-variant-numeric:tabular-nums}
-.home-cover-copy h1,.home-greeting h2,.home-phase h2,.home-discovery-heading h2{font-weight:600}
+.home-cover-copy h1,.home-greeting h2,.home-phase h2,.home-discovery-heading h2{font-weight:500}
 button,summary{font-family:var(--font-ui)}
 .budget-advice>strong,.budget-currency-block>strong,.fx-heading h2{font-variant-numeric:tabular-nums}
 
 .designer-programme .designer-day{border-top:0;border-left:0;padding:0;background:transparent}
 .designer-programme .designer-day>summary{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink)}
 /* V19.19: a day heading and separate, neutral cards for events without a time. */
-.designer-day-title{font-family:Georgia,serif;font-size:clamp(18px,4.7vw,23px);font-weight:400;margin:12px 0 6px}
+.designer-day-title{font-family:var(--font-editorial);font-size:clamp(18px,4.7vw,23px);font-weight:400;margin:12px 0 6px}
 .designer-unscheduled-title{font-size:14px;font-weight:650;margin:16px 0 10px}
 .designer-unscheduled{list-style:none;padding:0;margin:0}
 .designer-unscheduled-card{margin:0 0 8px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--inner);color:var(--ink);overflow-wrap:anywhere}
