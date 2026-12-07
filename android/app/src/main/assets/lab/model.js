@@ -269,11 +269,15 @@ function normalizeEvents(payload,location,p){
  return payload.events.slice(0,30).filter(e=>{if(!e||typeof e.id!=="string"||!e.id||seen.has(e.id)||typeof e.title!=="string"||!e.title.trim()||!validDate(e.date)||e.date<start||e.date>end||e.countryCode!==location.countryCode||searchText(e.city)!==searchText(location.name)||["cancelled","postponed","rescheduled"].includes(e.status))return false;try{const u=new URL(e.sourceUrl);if(u.protocol!=="https:"||u.username||u.password)return false}catch{return false}seen.add(e.id);return true}).map(e=>({id:e.id,title:e.title,date:e.date,city:e.city,countryCode:e.countryCode,venue:String(e.venue||""),sourceUrl:e.sourceUrl,source:payload.source,observedAt:payload.observedAt,status:e.status}));
 }
 // Draft only. Catalog interest tags are hints, not verified route or availability data.
-function itinerarySuggestions(first,p,nights){
+function itinerarySuggestions(first,p,nights,additionalCities=[]){
  const min=({relaxed:4,balanced:3,intense:2,any:3})[p.pace]||3;
  if(!first?.country||nights<min*2)return [];
  const count=Math.min(3,Math.max(0,Math.floor(nights/min)-1));
- return destinationCatalog.filter(d=>searchText(d.country)===searchText(first.country)&&searchText(d.name)!==searchText(first.name)).map(d=>({...d,score:d.tags.filter(t=>p.interests.includes(t)).length})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"fr")).slice(0,count);
+ const combined=[...destinationCatalog,...(Array.isArray(additionalCities)?additionalCities:[])];
+ return combined.filter(d=>d&&searchText(d.country)===searchText(first.country)&&searchText(d.name)!==searchText(first.name))
+  .filter((d,i,rows)=>rows.findIndex(x=>cityIdentity(x.name)===cityIdentity(d.name)&&x.countryCode===d.countryCode)===i)
+  .map(d=>({...d,score:(d.tags||[]).filter(t=>p.interests.includes(t)).length}))
+  .sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"fr")).slice(0,count);
 }
 function itineraryDraft(period,profile,stops,legs=[],event=null){
  if(!period||!Number.isInteger(period.nights)||period.nights<1||period.nights>365||!Array.isArray(stops)||stops.length<1||stops.length>6)throw Error("Vérifie les étapes et la durée.");

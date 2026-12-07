@@ -24,7 +24,34 @@ Deno.serve(async req=>{
   const accounts=await accountResponse.json();
   if(!Array.isArray(accounts)||accounts.length!==1||accounts[0].enabled!==true)return reply({error:"Compte non autorisé"},403);
   const raw=await req.text();if(raw.length>1024)return reply({error:"Requête trop longue"},400);
-  const body=JSON.parse(raw),q=typeof body.query==="string"?body.query.trim():"";
+  const body=JSON.parse(raw);
+  if(body.countryCode!==undefined){
+   const code=body.countryCode;
+   if(typeof code!=="string"||!/^[A-Z]{2}$/.test(code)||!currency[code])return reply({error:"Pays indisponible"},400);
+   const now=Date.now();for(const [id,t] of last)if(now-t>60000)last.delete(id);
+   if(now-(last.get(user.id)||0)<1500)return reply({error:"Réessaie dans un instant"},429);last.set(user.id,now);
+   const query='SELECT ?city ?cityLabel ?population ?capital WHERE { ?country wdt:P297 "'+code+'". { { ?country wdt:P36 ?city. BIND(1 AS ?capital) } UNION { ?city wdt:P17 ?country; wdt:P31 wd:Q515. BIND(0 AS ?capital) } } OPTIONAL { ?city wdt:P1082 ?population. } SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } ORDER BY DESC(?capital) DESC(?population) LIMIT 30';
+   const source=new URL("https://query.wikidata.org/sparql");
+   source.search=new URLSearchParams({query,format:"json"}).toString();
+   const res=await fetch(source,{headers:{Accept:"application/sparql-results+json","User-Agent":"EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; travel destination search)"},signal:AbortSignal.timeout(25000),redirect:"error"});
+   if(!res.ok)return reply({error:"Recherche de villes momentanément indisponible"},503);
+   const json=await res.json(),bindings=Array.isArray(json?.results?.bindings)?json.results.bindings:[];
+   const names=[...new Set(bindings.map((row:any)=>typeof row?.cityLabel?.value==="string"?row.cityLabel.value.trim():"").filter((name:string)=>name.length>=2&&name.length<=100&&!/^Q[0-9]+$/.test(name)))].slice(0,8);
+   const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+   const matches=await Promise.all(names.map(async(name:string)=>{
+    try{
+     const u=new URL("https://geocoding-api.open-meteo.com/v1/search");
+     u.search=new URLSearchParams({name,count:"10",language:"fr",format:"json"}).toString();
+     const response=await fetch(u,{signal:AbortSignal.timeout(8000),redirect:"error"});
+     if(!response.ok)return null;
+     const data=await response.json(),rows=Array.isArray(data.results)?data.results:[];
+     const city=rows.find((x:any)=>x.country_code===code&&typeof x.name==="string"&&normalize(x.name)===normalize(name)&&typeof x.timezone==="string"&&Number.isFinite(x.latitude)&&Number.isFinite(x.longitude));
+     return city?{id:String(city.id),name:city.name,country:city.country||"",countryCode:code,region:city.admin1||"",timezone:city.timezone,currency:currency[code],latitude:city.latitude,longitude:city.longitude}:null;
+    }catch{return null}
+   }));
+   return reply({results:matches.filter(Boolean),source:"GeoNames via Open-Meteo",countrySource:"Wikidata",observedAt:new Date().toISOString()});
+  }
+  const q=typeof body.query==="string"?body.query.trim():"";
   if(q.length<2||q.length>100||!/^[\p{L}\p{M}\p{N}\s.,'’()-]+$/u.test(q))return reply({error:"Nom de destination invalide"},400);
   const now=Date.now();for(const [id,t] of last)if(now-t>60000)last.delete(id);
   if(now-(last.get(user.id)||0)<1500)return reply({error:"Réessaie dans un instant"},429);last.set(user.id,now);
