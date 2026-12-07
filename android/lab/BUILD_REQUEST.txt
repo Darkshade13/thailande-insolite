@@ -30,3 +30,5 @@ APK cumulatif : villes par pays et recherche hôtelière renforcée avec contrô
 Messages adaptés aux résultats partiels du fournisseur hôtelier.
 Vérification du secours hôtelier auprès de deux fournisseurs.
 Contrôle d’une source hôtelière indépendante autour de Bordeaux.
+
+APK cumulatif : hôtels documentés via Wikidata en complément des sources cartographiques.
