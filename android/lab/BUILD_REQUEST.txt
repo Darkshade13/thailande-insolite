@@ -14,3 +14,4 @@ APK cumulatif : budget indicatif par étape avant validation et ouverture du pre
 APK cumulatif : choix de destination simplifié, reconnaissance des pays et résumé des propositions par séjour.
 Vérification météo de destination maintenue en arrière-plan.
 Relance des tests du résumé par séjour.
+Proposition initiale des étapes adaptées au rythme et à la durée.
