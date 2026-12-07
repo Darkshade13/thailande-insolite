@@ -190,49 +190,23 @@
  function designerPanel(parent,stages,profile,guard,choices){parent.replaceChildren();parent.append(make("h3",profile.autoDesigner?"Ton séjour sur mesure":"Choisis tes hôtels et activités"),make("p",profile.autoDesigner?"Évasion prépare une première proposition. Tu peux modifier ou retirer chaque choix avant de créer ton voyage.":"Des lieux réels, adaptés à tes envies et à ton rythme. Sélectionne ce qui te plaît ; les réservations resteront à confirmer."),make("small","Sources : OpenStreetMap (ODbL) et Wikipédia (CC BY-SA). Classement indicatif ; ni avis clients, ni disponibilités, ni tarifs en direct."));const note=make("p");note.setAttribute("role","status");parent.append(note);
  const budget=profile.autoDesigner?M.designerBudget(stages,profile,profile.returnToFirst!==false):null,money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(n);
  if(budget){const panel=make("details");panel.className="panel designer-budget";panel.open=true;panel.append(make("summary","Enveloppe du séjour · "+money(budget.total)),make("p",(budget.specified?"Budget que tu as fixé":"Budget indicatif proposé")+" pour tous les voyageurs."),make("p","Transports, transferts et imprévus : "+money(budget.fixed)),make("p","Disponible sur place : "+money(budget.available)));if(budget.fit==="below")panel.append(make("strong","Budget inférieur à la fourchette indicative minimale ("+money(budget.estimateLow)+"). Vérifie les tarifs ou ajuste le séjour."));else if(budget.fit==="tight")panel.append(make("small","Budget serré : compare les devis avant de retenir un hôtel."));panel.append(make("small","Répartition de préparation, pas des tarifs observés. Repas et activités sont des objectifs de dépenses ; aucun montant n’est enregistré automatiquement."));parent.append(panel)}
- const preview=make("details");preview.className="panel designer-programme";preview.open=true;parent.append(preview);const programme=make("div");preview.append(make("summary","Ton séjour, jour par jour"),programme);
- const programmeDate=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
+ const preview=make("section");preview.className="panel designer-programme";parent.append(preview);const programme=make("div");preview.append(make("h3","Ton voyage par séjour"),programme);
  function summary(){
   const hotels=choices.filter(x=>x.hotel).length,activities=choices.reduce((n,x)=>n+x.activities.length,0);
   note.textContent=hotels+" hébergement(s) · "+activities+" activité(s) sélectionné(s)";
-  const expanded=new Map(Array.from(programme.querySelectorAll("details"),item=>[item.dataset.programmeKey,item.open]));
-  programme.replaceChildren(make("small","Proposition modifiable · aucune réservation effectuée · horaires et trajets locaux à vérifier."));
-  for(const s of M.designerProgramme(stages,choices,profile)){
-   const block=make("details");
-   block.dataset.programmeKey=String(s.stageIndex);
-   block.open=expanded.get(block.dataset.programmeKey)??s.stageIndex===0;
-   block.append(make("summary",s.name),make("p",s.existingHotel?"Hébergement déjà enregistré, conservé.":s.hotel?"Hébergement proposé : "+s.hotel.title:"Hébergement à choisir."));
-   for(const d of s.days){
-    const line=make("details");
-    line.className="designer-day";
-    line.dataset.programmeKey=s.stageIndex+":"+d.date;
-    line.open=expanded.get(line.dataset.programmeKey)??(s.stageIndex===0&&d===s.days[0]);
-    const heading=make("summary");
-    heading.append(make("span",programmeDate.format(new Date(d.date+"T12:00:00Z"))));
-    const chevron=make("span","⌄","designer-day-chevron");
-    chevron.setAttribute("aria-hidden","true");
-    heading.append(chevron);
-    line.append(heading);
-    line.append(make("h4","Fil de la journée","designer-day-title"));
-    if(d.type==="arrival")line.append(make("p","Arrivée / installation · temps libre"));
-    else if(d.type==="departure")line.append(make("p","Départ / transfert · temps libre"));
-    else if(!d.activities.length)line.append(make("p","Journée libre, à personnaliser"));
-    if(d.activities.length){
-     line.append(make("h5","Horaires à confirmer","designer-unscheduled-title"));
-     const list=make("ul",undefined,"designer-unscheduled");
-     for(const a of d.activities){
-      const card=make("li",undefined,"designer-unscheduled-card");
-      card.append(make("strong",a.title),make("small","Activité · horaire à confirmer"));
-      list.append(card);
-     }
-     line.append(list);
-    }
-    block.append(line);
-   }
-   if(s.unscheduled.length){
-    block.append(make("strong","À placer dans le planning"));
-    for(const a of s.unscheduled)block.append(make("p",a.title));
-   }
+  programme.replaceChildren();
+  for(const [index,stage] of stages.entries()){
+   const choice=choices[index],block=make("section",undefined,"designer-stay-summary");
+   block.append(make("h4",stage.name+" · "+stage.nights+" nuit(s)"));
+   if(stage.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
+   else if(choice.hotel)block.append(make("p","Hébergement proposé · "+choice.hotel.title));
+   else block.append(make("p","Hébergement à choisir."));
+   if(choice.activities.length){
+    block.append(make("strong","Activités proposées"));
+    const list=make("ul");
+    for(const activity of choice.activities)list.append(make("li",activity.title));
+    block.append(list);
+   }else block.append(make("p","Activités à choisir."));
    programme.append(block);
   }
  }
