@@ -58,6 +58,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/evasion-browser" --no-save --ignore-scripts playwright@1.51.1
           node "$RUNNER_TEMP/evasion-browser/node_modules/playwright/cli.js" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" PHOTO_QA_SCREENSHOT="$RUNNER_TEMP/evasion-photo-render.png" node android/lab/photo-render-test.cjs
+          NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/startup-weather-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
