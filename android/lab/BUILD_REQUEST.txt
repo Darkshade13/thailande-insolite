@@ -20,3 +20,4 @@ Vérifier l’affichage du résumé des séjours dans Chromium.
 APK cumulatif : modification du budget depuis l’itinéraire avant validation.
 
 APK cumulatif : plusieurs villes, répartition des nuits, recherches manuelles et sources dans le compte.
+Vérification de la saisie multiligne des villes.

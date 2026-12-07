@@ -34,7 +34,7 @@ await page.evaluate(()=>{const form=document.createElement("form");form.id="mult
 await page.addScriptTag({content:appSource.slice(fieldsStart,fieldsEnd)+"\nwindow.multiRead=buildTripFields(document.querySelector('#multi-test'));"});
 const form=page.locator("#multi-test");
 await form.getByLabel("Où rêves-tu de partir ?").fill("Tokyo");
-await form.getByLabel("Autres villes à inclure dans ce voyage (facultatif)").fill("Kyoto\\nOsaka");
+await form.getByLabel("Autres villes à inclure dans ce voyage (facultatif)").fill("Kyoto\nOsaka");
 await form.getByRole("button",{name:"Par mois"}).click();
 await form.getByLabel("Premier mois possible").fill("2099-01");
 await form.getByLabel("Dernier mois possible").fill("2099-02");
