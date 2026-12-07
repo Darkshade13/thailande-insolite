@@ -208,13 +208,20 @@
     line.dataset.programmeKey=s.stageIndex+":"+d.date;
     line.open=expanded.get(line.dataset.programmeKey)??false;
     line.append(make("summary",programmeDate.format(new Date(d.date+"T12:00:00Z"))));
-    const timeline=make("ol",undefined,"designer-day-timeline");
-    timeline.setAttribute("aria-label","Fil de la journée");
-    if(d.type==="arrival")timeline.append(make("li","Arrivée / installation · temps libre"));
-    else if(d.type==="departure")timeline.append(make("li","Départ / transfert · temps libre"));
-    else if(!d.activities.length)timeline.append(make("li","Journée libre, à personnaliser"));
-    for(const a of d.activities)timeline.append(make("li",a.title+" · heure à confirmer"));
-    line.append(timeline);
+    line.append(make("h4","Fil de la journée","designer-day-title"));
+    if(d.type==="arrival")line.append(make("p","Arrivée / installation · temps libre"));
+    else if(d.type==="departure")line.append(make("p","Départ / transfert · temps libre"));
+    else if(!d.activities.length)line.append(make("p","Journée libre, à personnaliser"));
+    if(d.activities.length){
+     line.append(make("h5","Horaires à confirmer","designer-unscheduled-title"));
+     const list=make("ul",undefined,"designer-unscheduled");
+     for(const a of d.activities){
+      const card=make("li",undefined,"designer-unscheduled-card");
+      card.append(make("strong",a.title),make("small","Activité · horaire à confirmer"));
+      list.append(card);
+     }
+     line.append(list);
+    }
     block.append(line);
    }
    if(s.unscheduled.length){

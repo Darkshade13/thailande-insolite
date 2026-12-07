@@ -142,6 +142,10 @@ button,summary{font-family:var(--font-ui)}
 .budget-advice>strong,.budget-currency-block>strong,.fx-heading h2{font-variant-numeric:tabular-nums}
 
 .designer-programme .designer-day{border-top:0;border-left:0;padding:0;background:transparent}
-.designer-programme .designer-day>summary{padding:9px 10px;border:1px solid var(--blueline);border-radius:8px;background:var(--bluefield);color:var(--blueink)}
-.designer-day-timeline{margin:8px 0 0 12px;padding:0 0 0 12px;border-left:2px solid var(--gold);list-style:none}
-.designer-day-timeline li{padding:4px 0;color:var(--ink)}
+.designer-programme .designer-day>summary{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink)}
+/* V19.19: a day heading and separate, neutral cards for events without a time. */
+.designer-day-title{font-family:Georgia,serif;font-size:clamp(18px,4.7vw,23px);font-weight:400;margin:12px 0 6px}
+.designer-unscheduled-title{font-size:14px;font-weight:650;margin:16px 0 10px}
+.designer-unscheduled{list-style:none;padding:0;margin:0}
+.designer-unscheduled-card{margin:0 0 8px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--inner);color:var(--ink);overflow-wrap:anywhere}
+.designer-unscheduled-card>small{font-size:11px;margin:5px 0 0}
