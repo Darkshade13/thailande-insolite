@@ -1,2 +1,4 @@
 V21.0.3-photos
 Preserve Wikimedia repair 6c7aa193; independent licensed Openverse/Flickr fallback, manual photo selection, account/destination-scoped local storage, three off-catalog browser QA cases and live source probe. Lab-only build.
+
+Retry QA on Ubuntu 24.04 with Chromium system dependencies; no production changes.
