@@ -97,6 +97,10 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   if(!title||!author||!phrase(title,name)||/\b(flag|map|logo|portrait|selfie|airport|drapeau|carte|aeroport|poster|illustration|collage)\b/.test(words(title)))return null;
   const countries=[...new Set(["en","fr"].map(locale=>{try{return new Intl.DisplayNames([locale],{type:"region",fallback:"none"}).of(code)||""}catch{return ""}}))].filter(Boolean);
   const tags=Array.isArray(item.tags)?item.tags.map((t:any)=>words(String(t?.name||""))):[];
+  // A correct city name is not enough: reject people/product/event subjects and require a scenic cue.
+  const nonScenic=/\b(waitress|waiter|bartender|person|people|woman|women|man|men|child|children|portrait|selfie|model|fashion|wedding|concert|festival|food|meal|drink|beer|coffee|restaurant|shop|product|car|bus|train|serveuse|serveur|femme|homme|enfant|mariage|nourriture|voiture|autoportrait)\b/;
+  const scenic=/\b(cityscape|skyline|panorama|panoramic|view|old town|historic center|historic centre|town square|street|architecture|building|bridge|mosque|church|cathedral|temple|castle|palace|fortress|monument|river|waterfall|mountain|landscape|coast|beach|harbour|harbor|park|garden|city center|city centre|landmark|downtown|scenery|vue|paysage|panoramique|vieille ville|centre historique|place|rue|pont|mosquee|eglise|cathedrale|chateau|palais|forteresse|riviere|montagne|plage|jardin|monumento|paisaje|panoramica|ciudad vieja|stadtansicht|altstadt|landschaft|stari most)\b/;
+  if(nonScenic.test(words(title))||!scenic.test([words(title),...tags].join(" ")))return null;
   const countryWords=(s:string)=>words(s).replace(/\b(and|et)\b/g," ").replace(/\s+/g," ").trim();if(!countries.some(c=>(" "+countryWords(title)+" ").includes(" "+countryWords(c)+" ")||tags.some(t=>countryWords(t)===countryWords(c))))return null;
   const asset=flickrAsset(String(item.url||""));if(!asset)return null;
   let landing:URL;try{landing=new URL(item.foreign_landing_url)}catch{return null}
