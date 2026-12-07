@@ -120,7 +120,7 @@ const trip={...dpTrip,timezone:"Asia/Tokyo"},now=Date.parse("2027-04-09T16:00:00
 }
 
 {
-const events=[{id:"h",kind:"hotel",title:"Hôtel",day:"2027-04-10",end_day:"2027-04-14",destination_id:"a",confidence:"confirmed"},{id:"t",kind:"transport",title:"Trajet",day:"2027-04-13",end_day:"2027-04-14",local_time:"19:35"}];const view=M.planningDayView(dpStages,events,"2027-04-14");assert.equal(view.entries.length,2);assert.equal(view.departure.length,1);assert.equal(view.overnight.length,0);assert.equal(view.entries.find(x=>x.event.id==="t").time,null);assert.equal(M.hotelCardData(dpTrip,dpStages,events[0],[],[]).nights,4);assert.equal(M.hotelCardData(dpTrip,dpStages,events[1],[],[]),null);console.log("PASS: day continuity, checkout distinction, hotel facts without invented hours");
+const events=[{id:"h",kind:"hotel",title:"Hôtel",day:"2027-04-10",end_day:"2027-04-14",destination_id:"a",confidence:"confirmed"},{id:"t",kind:"transport",title:"Trajet",day:"2027-04-13",end_day:"2027-04-14",local_time:"19:35"}];const view=M.planningDayView(dpStages,events,"2027-04-14");assert.equal(view.entries.length,2);assert.equal(view.departure.length,1);assert.equal(view.overnight.length,0);assert.equal(view.entries.find(x=>x.event.id==="t").time,null);for(const local_time of ["19:35","19:35:00"])assert.equal(M.planningDayView(dpStages,[{...events[1],local_time}],"2027-04-13").entries[0].time,"19:35");assert.equal(M.hotelCardData(dpTrip,dpStages,events[0],[],[]).nights,4);assert.equal(M.hotelCardData(dpTrip,dpStages,events[1],[],[]),null);console.log("PASS: day continuity, checkout distinction, hotel facts without invented hours");
 }
 
 {
