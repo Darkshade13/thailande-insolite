@@ -21,6 +21,8 @@ public class MainActivity extends Activity {
  private LinearLayout root;
  private void applyTheme(boolean dark){int color=Color.parseColor(dark?"#49363F":"#FFFAF6");int bottom=Color.parseColor(dark?"#352930":"#F4EDE7");if(root!=null)root.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(bottom);if(Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}if(Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(dark?0:mask,mask);}}else{int flags=dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(!dark&&Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;getWindow().getDecorView().setSystemUiVisibility(flags);}}
 
+ private void notifyNativeReady(){if(web!=null&&HOME.equals(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event(\'evasion-native-ready\'))",null);}
+ @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus)notifyNativeReady();}
  private static final String HOME="https://appassets.androidplatform.net/assets/lab/index.html";
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
