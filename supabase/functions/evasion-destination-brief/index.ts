@@ -26,7 +26,7 @@ function safePhotoUrl(value:string){
 async function photoFetch(value:string){let u=safePhotoUrl(value);for(let n=0;u&&n<3;n++){const r=await fetch(u,{headers:{"User-Agent":ua,"Accept":"image/jpeg"},signal:AbortSignal.timeout(5000),redirect:"manual"});if(r.status>=300&&r.status<400){const next=r.headers.get("location");await r.body?.cancel();u=next?safePhotoUrl(new URL(next,u).href):null;continue}return r}return null}
 async function photograph(file:string,width="960"){
  if(!/\.(jpe?g)$/i.test(file)||/\b(flag|coat of arms|map|logo|carte|drapeau|blason)\b/i.test(file))return null;
- const data=await api("commons.wikimedia.org",{action:"query",titles:"File:"+file,prop:"imageinfo",iiprop:"url|mime|extmetadata|size",iiurlwidth:width,iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl"});
+ const data=await api("commons.wikimedia.org",{action:"query",titles:"File:"+file,prop:"imageinfo",iiprop:"url|mime|extmetadata|size",iiurlwidth:width,iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl|Categories"});
  const page=data.query?.pages?.[0],info=page?.imageinfo?.[0];if(!info||info.mime!=="image/jpeg")return null;
  const license=safeText(info.extmetadata?.LicenseShortName?.value,80),author=safeText(info.extmetadata?.Artist?.value,220),licenseUrl=String(info.extmetadata?.LicenseUrl?.value||"");
  if(!author||!/^CC (BY|BY-SA) [234]\.0$/.test(license)&&license!=="CC0"&&license!=="Public domain"){console.warn("destination-photo-license-rejected");return null}
@@ -35,7 +35,7 @@ async function photograph(file:string,width="960"){
  const r=await photoFetch(url.href);if(!r?.ok||!r.headers.get("content-type")?.startsWith("image/jpeg")){console.warn("destination-photo-http",r?.status||0);return null}
  const reader=r.body?.getReader();if(!reader)return null;const chunks:Uint8Array[]=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>900000){await reader.cancel();return null}chunks.push(value)}}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
- let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {width:Number(info.thumbwidth||info.width)||0,height:Number(info.thumbheight||info.height)||0,name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
+ let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {qualityMark:/\b(?:Quality images|Featured pictures)\b/i.test(String(info.extmetadata?.Categories?.value||"")),width:Number(info.thumbwidth||info.width)||0,height:Number(info.thumbheight||info.height)||0,name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
 }
 async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lon:number){
  const params={action:"query",prop:"extracts|pageimages|coordinates|pageprops",titles:name,redirects:"1",exintro:"1",explaintext:"1",exchars:"650",piprop:"name",pilicense:"free",coprimary:"primary",ppprop:"wikibase_item|disambiguation"};
@@ -69,12 +69,12 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   }catch{return []}
  })();
  const first=primary?await photograph(primary,"960").catch(()=>null):null;
- const scenicScore=(p:any)=>{if(!p)return -1;const w=Number(p.width)||0,h=Number(p.height)||0,ratio=h?w/h:0;return (w>=900?5:w>=600?3:1)+(ratio>=1.35?6:ratio>=1?3:0)+(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(p.name)?3:0)};
+ const scenicScore=(p:any)=>{if(!p)return -1;const w=Number(p.width)||0,h=Number(p.height)||0,ratio=h?w/h:0;return (p.qualityMark?8:0)+(w>=900?5:w>=600?3:1)+(ratio>=1.35?6:ratio>=1?3:0)+(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(p.name)?3:0)};
  let photo=first;
  // Preserve a valid primary; seek a sharper landscape cover when it is small or portrait-oriented.
- if(!photo||scenicScore(photo)<10){
+ if(!photo||!photo.qualityMark&&scenicScore(photo)<15){
   const files=await alternatives;
-  const found=await Promise.all(files.slice(0,3).map(file=>photograph(file,"960").catch(()=>null)));
+  const ranked=files.slice().sort((a,b)=>Number(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(b))-Number(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(a)));const found=await Promise.all(ranked.slice(0,3).map(file=>photograph(file,"960").catch(()=>null)));
   photo=[photo,...found].filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null;
   if(!photo){const small=await Promise.all([...(primary?[primary]:[]),...files].map(file=>photograph(file,"500").catch(()=>null)));photo=small.filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null}
  }
