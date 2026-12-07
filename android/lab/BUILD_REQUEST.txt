@@ -23,3 +23,5 @@ APK cumulatif : plusieurs villes, répartition des nuits, recherches manuelles e
 Vérification de la saisie multiligne des villes.
 
 APK cumulatif : hôtels recherchés et classés près des lieux d’intérêt du séjour.
+
+Contrôle de disponibilité des sources géographiques publiques et hôtelières.

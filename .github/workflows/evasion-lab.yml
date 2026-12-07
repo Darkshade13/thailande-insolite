@@ -76,6 +76,7 @@ jobs:
       - name: Probe actual online photo providers (availability may vary)
         continue-on-error: true
         run: |
+          timeout 80s node android/lab/geographic-provider-probe.cjs
           timeout 160s node android/lab/photo-live-probe.cjs
           DESIGNER_LIVE_PROBE=1 timeout 40s node android/lab/designer-edge-test.cjs
           timeout 30s node android/lab/designer-wiki-live-probe.cjs
