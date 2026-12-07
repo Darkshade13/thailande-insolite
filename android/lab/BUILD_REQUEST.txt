@@ -1,4 +1,2 @@
-V21.0.5
-Preserve confirmed travel-duration, same-city stops and gateway behavior. Render validated JPEG through local blob URLs under Android CSP; store bounded account-specific verified-photo cache; bundle licensed high-quality Bellagio cover; auto weather on upcoming trips and flexible dates, historical fallback; wait for native window focus and offer explicit biometric enrollment. Verify full QA and signed archive. Stable untouched.
-
-Deduplicate seasonal calls at the server's 3-second interval; verify real UI functions with simulated native focus and weather responses before APK compilation.
+V21.0.6
+Budget: coherent whole-party component totals; separate reserve; itinerary-specific transfer and gateway costs; no same-city duplicate transport. Preserve V21.0.5 fixes, signing identity, existing data and stable. Run all existing automated QA plus budget regression matrix. User's Samsung tests remain deferred.
