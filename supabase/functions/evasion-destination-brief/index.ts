@@ -35,7 +35,7 @@ async function photograph(file:string,width="960"){
  const r=await photoFetch(url.href);if(!r?.ok||!r.headers.get("content-type")?.startsWith("image/jpeg")){console.warn("destination-photo-http",r?.status||0);return null}
  const reader=r.body?.getReader();if(!reader)return null;const chunks:Uint8Array[]=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>900000){await reader.cancel();return null}chunks.push(value)}}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
- let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
+ let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {width:Number(info.thumbwidth||info.width)||0,height:Number(info.thumbheight||info.height)||0,name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
 }
 async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lon:number){
  const params={action:"query",prop:"extracts|pageimages|coordinates|pageprops",titles:name,redirects:"1",exintro:"1",explaintext:"1",exchars:"650",piprop:"name",pilicense:"free",coprimary:"primary",ppprop:"wikibase_item|disambiguation"};
@@ -69,11 +69,14 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   }catch{return []}
  })();
  const first=primary?await photograph(primary,"960").catch(()=>null):null;
+ const scenicScore=(p:any)=>{if(!p)return -1;const w=Number(p.width)||0,h=Number(p.height)||0,ratio=h?w/h:0;return (w>=900?5:w>=600?3:1)+(ratio>=1.35?6:ratio>=1?3:0)+(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(p.name)?3:0)};
  let photo=first;
- if(!photo){
+ // Preserve a valid primary; seek a sharper landscape cover when it is small or portrait-oriented.
+ if(!photo||scenicScore(photo)<10){
   const files=await alternatives;
-  const found=await Promise.all([...(primary?[primary]:[]),...files].map(file=>photograph(file,"500").catch(()=>null)));
-  photo=found.find(Boolean)||null;
+  const found=await Promise.all(files.slice(0,3).map(file=>photograph(file,"960").catch(()=>null)));
+  photo=[photo,...found].filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null;
+  if(!photo){const small=await Promise.all([...(primary?[primary]:[]),...files].map(file=>photograph(file,"500").catch(()=>null)));photo=small.filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null}
  }
  console.info("destination-brief-result",photo?"photo-ok":"photo-unavailable");
  return {status:"ok",title,intro,source,sourceLicense:"CC BY-SA",photo,observedAt:new Date().toISOString()}
@@ -120,10 +123,10 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   const response=await fetch(u,{headers:{"User-Agent":ua,"Accept":"application/json"},redirect:"error",signal:AbortSignal.timeout(4500)});
   if(!response.ok){console.warn("destination-openverse-http",response.status);return null}
   const items=(await response.json())?.results;
-  const candidates=(Array.isArray(items)?items:[]).map((item:any)=>openverseCandidate(item,name,code)).filter(Boolean).slice(0,3);
+  const candidates=(Array.isArray(items)?items:[]).map((item:any)=>{const p=openverseCandidate(item,name,code);if(!p)return null;const width=Number(item.width)||0,height=Number(item.height)||0;return {...p,quality:(width>=1000?4:0)+(height&&width/height>=1.35?5:0)+(/\b(panorama|skyline|cityscape|view|old town|historic center)\b/i.test(p.name)?3:0)}}).filter(Boolean).sort((a:any,b:any)=>b.quality-a.quality).slice(0,3);
   const photos=await Promise.all(candidates.map(async (candidate:any)=>{
-   try{const {asset,...meta}=candidate;const r=await fetch(asset,{headers:{"User-Agent":ua,"Accept":"image/jpeg"},redirect:"error",signal:AbortSignal.timeout(4500)});
-    if(!r.ok||!r.headers.get("content-type")?.startsWith("image/jpeg"))return null;
+   try{const {asset,quality,...meta}=candidate;const options={headers:{"User-Agent":ua,"Accept":"image/jpeg"},redirect:"error" as const,signal:AbortSignal.timeout(4500)};let r=await fetch(asset.replace(/_z\.jpg$/,"_b.jpg"),options).catch(()=>null);if(!r?.ok||!r.headers.get("content-type")?.startsWith("image/jpeg")||Number(r.headers.get("content-length"))>900000){await r?.body?.cancel();r=await fetch(asset,{...options,signal:AbortSignal.timeout(4500)})}
+    if(!r?.ok||!r.headers.get("content-type")?.startsWith("image/jpeg"))return null;
     const reader=r.body?.getReader();if(!reader)return null;const chunks:Uint8Array[]=[];let size=0;
     try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>900000){await reader.cancel();return null}chunks.push(value)}}}finally{reader.releaseLock()}
     const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}
