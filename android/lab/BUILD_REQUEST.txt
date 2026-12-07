@@ -1,2 +1,2 @@
-V21.1.1
-Resilient discovery endpoints, Wikipedia fallback, gastronomy, rationale, dated external hotel research, verified article place photos. Preserve V21.1.0 selection and budget links; run full QA and public provider probe. No false price or live availability claims. Samsung tests deferred.
+V21.1.2
+Automatic editable stay proposal: rank sourced hotels and diverse activities, avoid repeating places across stages, respect rhythm and reserve travel days; actual draft-driven day-by-day preview, preserve manual deselection on refresh; existing journeys unchanged until explicit selection. Preserve prior corrections and signing. Run all old tests plus automatic designer tests. Samsung validation deferred.
