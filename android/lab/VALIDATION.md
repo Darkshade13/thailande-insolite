@@ -22,3 +22,11 @@ Utilisateur indisponible pour tester : ne pas demander de nouveau test maintenan
 ## Suite
 
 Exécuter des vérifications sur l'APK signé avec un émulateur Android sans compte personnel. Distinguer les résultats de démarrage/rendu WebView, les tests simulés des services et les validations réelles sur Samsung. Ne jamais injecter des identifiants ou des données de voyage réelles dans les tests CI.
+
+## Android réel simulé (API 35)
+
+Run 47833510820 terminé avec succès : installation de l’APK signé V21.0.5, écran de connexion WebView, deux démarrages à froid, aucun crash détecté. Artefact de preuve 16064269456. Aucun compte personnel utilisé. Ne valide pas l’empreinte physique ou les écrans authentifiés.
+
+## V21.0.6 — budget
+
+Préparation : réconciliation des totaux affichés, marge distincte, estimation de l'itinéraire après répartition des nuits, coût des transferts entre villes et du retour éventuel, sans doubler une étape dans la même ville. Hypothèses indicatives uniquement, aucune modification du budget saisi ni des dépenses existantes.
