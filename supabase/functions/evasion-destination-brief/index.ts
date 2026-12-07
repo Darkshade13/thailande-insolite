@@ -97,7 +97,7 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   if(!title||!author||!phrase(title,name)||/\b(flag|map|logo|portrait|selfie|airport|drapeau|carte|aeroport|poster|illustration|collage)\b/.test(words(title)))return null;
   const countries=[...new Set(["en","fr"].map(locale=>{try{return new Intl.DisplayNames([locale],{type:"region",fallback:"none"}).of(code)||""}catch{return ""}}))].filter(Boolean);
   const tags=Array.isArray(item.tags)?item.tags.map((t:any)=>words(String(t?.name||""))):[];
-  if(!countries.some(c=>phrase(title,c)||tags.includes(words(c))))return null;
+  const countryWords=(s:string)=>words(s).replace(/\b(and|et)\b/g," ").replace(/\s+/g," ").trim();if(!countries.some(c=>(" "+countryWords(title)+" ").includes(" "+countryWords(c)+" ")||tags.some(t=>countryWords(t)===countryWords(c))))return null;
   const asset=flickrAsset(String(item.url||""));if(!asset)return null;
   let landing:URL;try{landing=new URL(item.foreign_landing_url)}catch{return null}
   if(landing.protocol!=="https:"||!["www.flickr.com","flickr.com"].includes(landing.hostname)||landing.port||landing.username||landing.password||landing.search||landing.hash||!new RegExp("^/photos/[a-zA-Z0-9_@.-]+/"+asset.id+"/?$").test(landing.pathname))return null;
@@ -112,7 +112,7 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
  async function independentPhoto(name:string,code:string){
   const u=new URL("https://api.openverse.org/v1/images/");
   const country=new Intl.DisplayNames(["en"],{type:"region",fallback:"none"}).of(code);if(!country)return null;
-  u.search=new URLSearchParams({q:name+" "+country,source:"flickr",license:"by,by-sa,cc0,pdm",page_size:"20",mature:"false"}).toString();
+  u.search=new URLSearchParams({q:name+" "+country.replace(/&/g,"and"),source:"flickr",license:"by,by-sa,cc0,pdm",page_size:"20",mature:"false"}).toString();
   const response=await fetch(u,{headers:{"User-Agent":ua,"Accept":"application/json"},redirect:"error",signal:AbortSignal.timeout(4500)});
   if(!response.ok){console.warn("destination-openverse-http",response.status);return null}
   const items=(await response.json())?.results;
