@@ -59,7 +59,7 @@ function buildPreferenceFields(f,readTrip,lookup){
  diagnostic.append(btn("Adapter mes choix",()=>{budget.focus();budget.scrollIntoView({block:"center"})}),btn("Conserver mes choix",()=>{kept=key;diagnostic.hidden=true}));
  }
  for(const c of [origin,adults,children,budget,currency,pace,comfort,priority]){c.addEventListener("input",()=>{kept=null;assess()});c.addEventListener("change",()=>{kept=null;assess()})}
- read.refresh=()=>{assess();assessEvent()};read.setDestination=value=>{selectedDestination=value||null;kept=null;assess()};read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
+ read.setOrigin=value=>{originLocation=value||null;assess()};read.refresh=()=>{assess();assessEvent()};read.setDestination=value=>{selectedDestination=value||null;kept=null;assess()};read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
 }
 function reservationDateControls(parent,trip,start,end,time,initial,editing){
  const b=M.tripDateBounds(trip);if(!b)return ()=>{};
