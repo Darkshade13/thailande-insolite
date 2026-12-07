@@ -1,2 +1,4 @@
 V21.1.9
 User requested APK; cumulative build of V21.1.8 editorial full-width unshaded photos, scenic covers, French dates, simplified library heading, bottom selection entry and deliberate credential-field tap biometric login only. Run complete regression, preserve signing, data and stable. No startup biometric prompt.
+
+Build de test visuel demandé : Fil de la journée repliable dans la proposition de voyage. Conserver la signature Android et le numéro 21.1.9 pour cet aperçu.
