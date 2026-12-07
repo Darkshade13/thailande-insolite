@@ -1,4 +1,2 @@
-V21.0.4
-User feedback: travel duration screening, more realistic transparent budget, same-city stages, hide redundant gateway choice, automatic weather and biometric prompt, Las Vegas identity and photo quality ranking. Preserve Lab signing, data and stable version. Run all previous QA and live photo probe including Las Vegas.
-
-Retry after correcting new regression expectation: transfer between separate same-city accommodations remains unverified.
+V21.0.5
+Preserve confirmed travel-duration, same-city stops and gateway behavior. Render validated JPEG through local blob URLs under Android CSP; store bounded account-specific verified-photo cache; bundle licensed high-quality Bellagio cover; auto weather on upcoming trips and flexible dates, historical fallback; wait for native window focus and offer explicit biometric enrollment. Verify full QA and signed archive. Stable untouched.
