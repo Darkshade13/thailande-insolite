@@ -209,3 +209,13 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  read.setBudget("","USD");assert.equal(read().budget,"");assert.equal(read().budget_currency,"USD");
  console.log("PASS: itinerary budget updates the saved preferences and rejects invalid values without changing them");
 }
+
+{
+ const period=M.period("exact","2027-04-10","2027-04-22");
+ const stages=[{name:"Tokyo",country:"Japon",tags:["culture","food"]},{name:"Kyoto",country:"Japon",tags:[]}];
+ const result=M.itineraryDraft(period,{pace:"balanced",interests:["culture","food"]},stages);
+ assert(result.stops[0].nights>result.stops[1].nights);
+ assert.equal(result.stops.reduce((sum,stage)=>sum+stage.nights,0),12);
+ assert.deepEqual(result.stops[0].matched,["culture","food"]);
+ console.log("PASS: nights follow documented interests and preserve total duration");
+}
