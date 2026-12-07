@@ -40,6 +40,8 @@ jobs:
           node android/lab/test.cjs
           node android/lab/destination-photo-test.cjs
           node android/lab/designer-edge-test.cjs
+          node android/lab/country-source-test.cjs
+          node android/lab/hotel-fallback-test.cjs
           node android/lab/hotel-sandbox-test.cjs
           python -m pip install --disable-pip-version-check pillow==11.3.0
           python android/lab/prepare_assets.py
@@ -63,6 +65,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" PHOTO_QA_SCREENSHOT="$RUNNER_TEMP/evasion-photo-render.png" node android/lab/photo-render-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/startup-weather-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/designer-render-test.cjs
+          NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/country-render-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" LIBRARY_QA_SCREENSHOT="$RUNNER_TEMP/evasion-library-render.png" node android/lab/trip-selection-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()

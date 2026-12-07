@@ -25,3 +25,5 @@ Vérification de la saisie multiligne des villes.
 APK cumulatif : hôtels recherchés et classés près des lieux d’intérêt du séjour.
 
 Contrôle de disponibilité des sources géographiques publiques et hôtelières.
+
+APK cumulatif : villes par pays et recherche hôtelière renforcée avec contrôles des fournisseurs.
