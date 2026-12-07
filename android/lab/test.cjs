@@ -193,3 +193,19 @@ const link=new URL(M.designerCriteriaLink(stage,hotel,["privatePool"]));assert.e
 
 for(const [city,asset] of [["San Sebastián","san-sebastian"],["Florence","florence"],["Dubaï","dubai"]]){const photo=M.destinationPhoto(city);assert(photo&&photo.local==="photos/"+asset+".jpg");assert(photo.file.startsWith("https://commons.wikimedia.org/wiki/File:"));assert(photo.author&&photo.licenseUrl)}
 console.log("PASS: curated scenic cover aliases for all three user-reported cities");
+
+{
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/lab/app.js"),"utf8");
+ const start=source.indexOf(" read.setBudget=(amount,unit)=>{"),end=source.indexOf("\n read.setOrigin=",start);
+ assert(start>=0&&end>start);
+ const initial={adults:2,children:0,budget:1000,budget_currency:"EUR",origin:"Toulouse",pace:"balanced",comfort:"standard",priority:"balanced",interests:[],notes:""};
+ const budget={value:"1000"},currency={value:"EUR"},read=()=>({...initial,budget:budget.value,budget_currency:currency.value});
+ const context={read,budget,currency,M,kept:"previous",assess:()=>{}};
+ vm.runInNewContext(source.slice(start,end),context);
+ assert.equal(read.setBudget("1750.50","eur").budget,1750.5);
+ assert.equal(read().budget,"1750.5");assert.equal(read().budget_currency,"EUR");
+ assert.throws(()=>read.setBudget("-1","EUR"));assert.equal(read().budget,"1750.5");
+ read.setBudget("","USD");assert.equal(read().budget,"");assert.equal(read().budget_currency,"USD");
+ console.log("PASS: itinerary budget updates the saved preferences and rejects invalid values without changing them");
+}
