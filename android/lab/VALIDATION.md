@@ -30,3 +30,7 @@ Run 47833510820 terminé avec succès : installation de l’APK signé V21.0.5, 
 ## V21.0.6 — budget
 
 Préparation : réconciliation des totaux affichés, marge distincte, estimation de l'itinéraire après répartition des nuits, coût des transferts entre villes et du retour éventuel, sans doubler une étape dans la même ville. Hypothèses indicatives uniquement, aucune modification du budget saisi ni des dépenses existantes.
+
+## V21.1.0 — concepteur de séjour
+
+Cinquième étape de création et outil accessible dans les voyages existants : recherche combinée géolocalisée des hébergements et activités (OpenStreetMap), classement selon confort et intérêts, sélection explicite, hôtel daté par étape, visites proposées sur journées entières pour un nouveau voyage, choix non réservés. Rattachement aux lignes de budget libres sans écraser un montant saisi ; reprise locale après interruption. Service Lab evasion-experience-discovery v2 déployé, JWT et compte activé contrôlés. Aucun tarif/avis/disponibilité vérifié ; fournisseur cartographique limité. Tests serveur, modèle et interface avec données synthétiques, plus sonde fournisseur sans compte personnel. Conserver les contrôles Samsung différés des versions précédentes.
