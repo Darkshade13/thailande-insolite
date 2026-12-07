@@ -18,3 +18,5 @@ Proposition initiale des étapes adaptées au rythme et à la durée.
 Vérifier l’affichage du résumé des séjours dans Chromium.
 
 APK cumulatif : modification du budget depuis l’itinéraire avant validation.
+
+APK cumulatif : plusieurs villes, répartition des nuits, recherches manuelles et sources dans le compte.
