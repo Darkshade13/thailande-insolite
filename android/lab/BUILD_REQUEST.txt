@@ -1,2 +1,2 @@
-V21.0.6
-Budget: coherent whole-party component totals; separate reserve; itinerary-specific transfer and gateway costs; no same-city duplicate transport. Preserve V21.0.5 fixes, signing identity, existing data and stable. Run all existing automated QA plus budget regression matrix. User's Samsung tests remain deferred.
+V21.1.0
+Add accommodation and activity designer after itinerary stage and for existing trips. Real geolocated OSM source, comfort and interest ranking, explicit selection, hotel dates and proposed full-day activities, pending reservations and budget links without overwrites, recoverable account-scoped partial import. Preserve prior confirmed behavior and stable. Run all old tests, new edge/model/browser tests and one public provider probe. No live prices, bookings or customer review claims.
