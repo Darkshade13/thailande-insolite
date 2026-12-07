@@ -1,2 +1,4 @@
 V21.0.4
 User feedback: travel duration screening, more realistic transparent budget, same-city stages, hide redundant gateway choice, automatic weather and biometric prompt, Las Vegas identity and photo quality ranking. Preserve Lab signing, data and stable version. Run all previous QA and live photo probe including Las Vegas.
+
+Retry after correcting new regression expectation: transfer between separate same-city accommodations remains unverified.
