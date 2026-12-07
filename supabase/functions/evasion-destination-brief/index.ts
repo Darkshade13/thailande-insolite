@@ -13,17 +13,45 @@ async function api(host:string,params:Record<string,string>){
  const r=await fetch(url,{headers:{"User-Agent":ua,"Accept":"application/json"},signal:AbortSignal.timeout(6000),redirect:"error"});
  if(!r.ok)throw Error("source");return await r.json()
 }
+function verifiedPhotoUrl(value:string,base?:URL){
+ try{const u=new URL(value,base);return u.protocol==="https:"&&["upload.wikimedia.org","thumb.wikimedia.org"].includes(u.hostname)&&!u.port&&u.pathname.startsWith("/wikipedia/commons/")&&!u.search&&!u.hash&&!u.username&&!u.password?u:null}catch{return null}
+}
+async function fetchPublicJpeg(candidates:string[]){
+ const limit=900000, signal=AbortSignal.timeout(11000);
+ for(const candidate of candidates){
+  let url=verifiedPhotoUrl(candidate);if(!url)continue;
+  try{
+   for(let redirects=0;redirects<=2;redirects++){
+    const r=await fetch(url,{headers:{"User-Agent":ua,"Accept":"image/jpeg"},signal,redirect:"manual"});
+    if([301,302,303,307,308].includes(r.status)){
+     const location=r.headers.get("location");
+     await r.body?.cancel();
+     const next=location&&verifiedPhotoUrl(location,url);
+     if(!next||redirects===2)break;url=next;continue;
+    }
+    const length=Number(r.headers.get("content-length")||0);
+    if(!r.ok||r.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="image/jpeg"||length>limit){await r.body?.cancel();break}
+    const reader=r.body?.getReader();if(!reader)break;
+    const chunks:Uint8Array[]=[];let size=0;
+    try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>limit){await reader.cancel();break}chunks.push(value)}}}finally{reader.releaseLock()}
+    if(size<100||size>limit)break;
+    const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}
+    if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes[size-2]===255&&bytes[size-1]===217)return bytes;
+    break;
+   }
+  }catch{if(signal.aborted)return null}
+ }
+ return null
+}
 async function photograph(file:string){
  if(!/\.(jpe?g)$/i.test(file)||/\b(flag|coat of arms|map|logo|carte|drapeau|blason)\b/i.test(file))return null;
- const data=await api("commons.wikimedia.org",{action:"query",titles:"File:"+file,prop:"imageinfo",iiprop:"url|mime|extmetadata|size",iiurlwidth:"960",iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl"});
+ const data=await api("commons.wikimedia.org",{action:"query",titles:"File:"+file,prop:"imageinfo",iiprop:"url|mime|extmetadata|size",iiurlwidth:"500",iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl"});
  const page=data.query?.pages?.[0],info=page?.imageinfo?.[0];if(!info||info.mime!=="image/jpeg")return null;
  const license=safeText(info.extmetadata?.LicenseShortName?.value,80),author=safeText(info.extmetadata?.Artist?.value,220),licenseUrl=String(info.extmetadata?.LicenseUrl?.value||"");
  if(!author||!/^CC (BY|BY-SA) [234]\.0$/.test(license)&&license!=="CC0"&&license!=="Public domain")return null;
  if(license!=="Public domain"&&!/^https?:\/\/creativecommons\.org\/(licenses\/(by|by-sa)\/[234]\.0\/?|publicdomain\/(zero|mark)\/1\.0\/?)$/.test(licenseUrl))return null;
- const url=new URL(info.thumburl||info.url);if(url.protocol!=="https:"||url.hostname!=="upload.wikimedia.org"||url.port||!url.pathname.startsWith("/wikipedia/commons/")||url.search||url.hash||url.username||url.password)return null;
- const r=await fetch(url,{headers:{"User-Agent":ua,"Accept":"image/jpeg"},signal:AbortSignal.timeout(7000),redirect:"error"});if(!r.ok||!r.headers.get("content-type")?.startsWith("image/jpeg"))return null;
- const reader=r.body?.getReader();if(!reader)return null;const chunks:Uint8Array[]=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>900000){await reader.cancel();return null}chunks.push(value)}}}finally{reader.releaseLock()}
- const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
+ const candidates=[info.thumburl,info.url].filter((value):value is string=>typeof value==="string"&&value.length>0);
+ const bytes=await fetchPublicJpeg([...new Set(candidates)]);if(!bytes)return null;
  let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
 }
 async function lookup(name:string,kind:string,code:string,lat:number,lon:number){
@@ -54,6 +82,6 @@ Deno.serve(async req=>{
  const id=JSON.stringify([norms(name),kind,code,kind==="city"?Math.round(lat*1000):null,kind==="city"?Math.round(lon*1000):null]),now=Date.now();const hit=cache.get(id);if(hit&&now-hit.at<86400000)return reply(hit.value);
  for(const [k,v] of last)if(now-v>60000)last.delete(k);if(now-(last.get(user.id)||0)<1500)return reply({status:"limited"});last.set(user.id,now);
  if(inflight.size>=4&&!inflight.has(id))return reply({status:"limited"});if(!inflight.has(id))inflight.set(id,lookup(name,kind,code,lat,lon).catch(()=>({status:"unavailable"})).finally(()=>inflight.delete(id)));
- const result=await inflight.get(id);if(result?.status==="ok"){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
+ const result=await inflight.get(id);if(result?.status==="ok"&&result.photo){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
  }catch{return reply({status:"unavailable"})}
 });
