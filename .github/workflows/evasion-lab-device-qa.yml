@@ -5,11 +5,11 @@ on:
       build_run:
         description: Signed Lab build run ID
         required: true
-        default: '47826683844'
+        default: '47944331465'
       artifact_name:
         description: Signed Lab APK artifact name
         required: true
-        default: Evasion-Lab-V21.0.5
+        default: Evasion-Lab-V21.1.11
   push:
     branches: [fix/lab-photos-v21]
     paths: ['.github/workflows/evasion-lab-device-qa.yml']
@@ -31,8 +31,8 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name || 'Evasion-Lab-V21.0.5' }}
-          run-id: ${{ inputs.build_run || '47826683844' }}
+          name: ${{ inputs.artifact_name || 'Evasion-Lab-V21.1.11' }}
+          run-id: ${{ inputs.build_run || '47944331465' }}
           github-token: ${{ github.token }}
           path: signed-lab
       - name: Verify the exact signed artifact
