@@ -37,6 +37,8 @@ async function photograph(file:string,width="960"){
  const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}if(size<100||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return null;
  let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return {qualityMark:/\b(?:Quality images|Featured pictures)\b/i.test(String(info.extmetadata?.Categories?.value||"")),width:Number(info.thumbwidth||info.width)||0,height:Number(info.thumbheight||info.height)||0,name:safeText(page.title?.replace(/^File:/,""),240),author,license,licenseUrl:licenseUrl||"https://creativecommons.org/publicdomain/mark/1.0/",file:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(page.title.replace(/ /g,"_")),data:"data:image/jpeg;base64,"+btoa(binary)}
 }
+// Cover suitability uses conservative metadata heuristics; not a visual classifier.
+function scenicCoverScore(p:any){if(!p)return -1;const title=norms(String(p.name||"")),w=Number(p.width)||0,h=Number(p.height)||0,ratio=h?w/h:0;if(/\b(fishing nets?|fish traps?|lobster pots?|filets?|casiers?|nasses?|fishing gear|close up|detail|portrait|selfie|flag|logo|map|collage|satellite|aerial map|airport|station|train|bus|food|restaurant|shop|interior|museum object|statue detail|street sign|fishing equipment|peche|redes de pesca|nasas)\b/.test(title))return -1;if(w<640||h<360||ratio<1.2||ratio>3)return -1;const scenic=/\b(panorama|panoramic|skyline|cityscape|view|vista|vue|panoramique|landscape|paysage|bay|baie|beach|plage|coast|coastline|old town|historic center|historic centre|cathedral|duomo|mountain|lake|waterfall|castle|palace|bridge|temple|sunset|sunrise|atardecer|coucher du soleil)\b/.test(title);return (scenic?18:0)+(p.qualityMark?8:0)+(w>=900?5:3)+(ratio>=1.35&&ratio<=2.4?5:2)}
 async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lon:number){
  const params={action:"query",prop:"extracts|pageimages|coordinates|pageprops",titles:name,redirects:"1",exintro:"1",explaintext:"1",exchars:"650",piprop:"name",pilicense:"free",coprimary:"primary",ppprop:"wikibase_item|disambiguation"};
  let page=(await api("fr.wikipedia.org",params)).query?.pages?.[0];
@@ -65,19 +67,21 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
    const candidates=(images.query?.pages?.[0]?.images||[])
     .map((x:any)=>String(x.title||"").replace(/^(File|Fichier):/i,""))
     .filter((x:string)=>x!==primary&&isPhoto(x)&&!/(airport|aeroport|aeroporto|earthquake|tremblement)/i.test(x)&&names.some(n=>(" "+norms(x)+" ").includes(" "+n+" ")));
-   return [...new Set<string>([...p18,...candidates])].filter(x=>x!==primary).slice(0,5);
+   return [...new Set<string>([...p18,...candidates])].filter(x=>x!==primary).sort((a,b)=>scenicCoverScore({name:b,width:960,height:540})-scenicCoverScore({name:a,width:960,height:540})).slice(0,8);
   }catch{return []}
  })();
  const first=primary?await photograph(primary,"960").catch(()=>null):null;
- const scenicScore=(p:any)=>{if(!p)return -1;const w=Number(p.width)||0,h=Number(p.height)||0,ratio=h?w/h:0;return (p.qualityMark?8:0)+(w>=900?5:w>=600?3:1)+(ratio>=1.35?6:ratio>=1?3:0)+(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(p.name)?3:0)};
- let photo=first;
- // Preserve a valid primary; seek a sharper landscape cover when it is small or portrait-oriented.
- if(!photo||!photo.qualityMark&&scenicScore(photo)<15){
+ const scenicScore=scenicCoverScore;
+ let photo=first&&scenicScore(first)>=0?first:null;
+ // Compare the verified article's scenic alternatives even if its lead photograph is high resolution.
+ if(!photo||scenicScore(photo)<28){
   const files=await alternatives;
-  const ranked=files.slice().sort((a,b)=>Number(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(b))-Number(/\b(panorama|skyline|view|cityscape|old town|vue|panoramique)\b/i.test(a)));const found=await Promise.all(ranked.slice(0,3).map(file=>photograph(file,"960").catch(()=>null)));
-  photo=[photo,...found].filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null;
-  if(!photo){const small=await Promise.all([...(primary?[primary]:[]),...files].map(file=>photograph(file,"500").catch(()=>null)));photo=small.filter(Boolean).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null}
+  const ranked=files.slice().sort((a,b)=>scenicCoverScore({name:b,width:960,height:540})-scenicCoverScore({name:a,width:960,height:540}));
+  const found=await Promise.all(ranked.filter(file=>scenicCoverScore({name:file,width:960,height:540})>=0).slice(0,4).map(file=>photograph(file,"960").catch(()=>null)));
+  photo=[photo,...found].filter(p=>p&&scenicScore(p)>=0).sort((a,b)=>scenicScore(b)-scenicScore(a))[0]||null;
  }
+ // Weak city covers should fall through to the independent source rather than reuse an arbitrary detail.
+ if(kind==="city"&&photo&&scenicScore(photo)<18)photo=null;
  console.info("destination-brief-result",photo?"photo-ok":"photo-unavailable");
  return {status:"ok",title,intro,source,sourceLicense:"CC BY-SA",photo,observedAt:new Date().toISOString()}
 }
@@ -103,7 +107,7 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   // A correct city name is not enough: reject people/product/event subjects and require a scenic cue.
   const nonScenic=/\b(waitress|waiter|bartender|person|people|woman|women|man|men|child|children|portrait|selfie|model|fashion|wedding|concert|festival|food|meal|drink|beer|coffee|restaurant|shop|product|car|bus|train|serveuse|serveur|femme|homme|enfant|mariage|nourriture|voiture|autoportrait)\b/;
   const scenic=/\b(cityscape|skyline|panorama|panoramic|view|old town|historic center|historic centre|town square|street|architecture|building|bridge|mosque|church|cathedral|temple|castle|palace|fortress|monument|river|waterfall|mountain|landscape|coast|beach|harbour|harbor|park|garden|city center|city centre|landmark|downtown|scenery|vue|paysage|panoramique|vieille ville|centre historique|place|rue|pont|mosquee|eglise|cathedrale|chateau|palais|forteresse|riviere|montagne|plage|jardin|monumento|paisaje|panoramica|ciudad vieja|stadtansicht|altstadt|landschaft|stari most)\b/;
-  if(nonScenic.test(words(title))||!scenic.test([words(title),...tags].join(" ")))return null;
+  if(scenicCoverScore({name:title,width:960,height:540})<0||nonScenic.test(words(title))||!scenic.test([words(title),...tags].join(" ")))return null;
   const countryWords=(s:string)=>words(s).replace(/\b(and|et)\b/g," ").replace(/\s+/g," ").trim();if(!countries.some(c=>(" "+countryWords(title)+" ").includes(" "+countryWords(c)+" ")||tags.some(t=>countryWords(t)===countryWords(c))))return null;
   const asset=flickrAsset(String(item.url||""));if(!asset)return null;
   let landing:URL;try{landing=new URL(item.foreign_landing_url)}catch{return null}
