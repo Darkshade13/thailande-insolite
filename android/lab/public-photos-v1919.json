@@ -108,5 +108,47 @@
       "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Bellagio_Las_Vegas.jpg/1280px-Bellagio_Las_Vegas.jpg",
       "https://upload.wikimedia.org/wikipedia/commons/2/2a/Bellagio_Las_Vegas.jpg"
     ]
+  },
+  "san sebastian": {
+    "name": "Baie de La Concha · San Sebastián",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg/1280px-Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg",
+    "author": "Javier Pérez Montes",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "local": "photos/san-sebastian.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg/1280px-Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg/960px-Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/2/2d/Vista_-_Playa_de_la_Concha_-_San_Sebastian_01.jpg"
+    ]
+  },
+  "florence": {
+    "name": "Florence · Duomo au coucher du soleil",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg/1280px-Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg",
+    "author": "Mario Roberto Duran Ortiz (Mariordo)",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "local": "photos/florence.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg/1280px-Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg/960px-Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/8/84/Florence_Duomo_from_Piazzale_Michelangelo_04_2024_6980.jpg"
+    ]
+  },
+  "dubai": {
+    "name": "Dubaï · Skyline au coucher du soleil",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Dubai_skyline_at_sunset.jpg/1280px-Dubai_skyline_at_sunset.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Dubai_skyline_at_sunset.jpg",
+    "author": "Murtblackberry",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "local": "photos/dubai.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Dubai_skyline_at_sunset.jpg/1280px-Dubai_skyline_at_sunset.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Dubai_skyline_at_sunset.jpg/960px-Dubai_skyline_at_sunset.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/d/d6/Dubai_skyline_at_sunset.jpg"
+    ]
   }
 }
