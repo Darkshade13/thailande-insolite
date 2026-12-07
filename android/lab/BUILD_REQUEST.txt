@@ -1,2 +1,2 @@
-V21.0
-Release candidate: bounded photo loading, retry fallback and regression test. Keep Lab identity, PDF viewer, signing, production isolation and archive verification.
+V21.0.1-photos
+Signed Lab-only device check. No Supabase deployment.
