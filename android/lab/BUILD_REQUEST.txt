@@ -1,2 +1,2 @@
-V21.1.5
-Add strictly read-only optional Nuitée/LiteAPI sandbox connector, disabled until explicit server-side activation and sandbox key. No production keys, charges, payments, reservations or expense writes. Explicitly label all test results; exact dates, one room for up to two adults, currency EUR and explicit nationality. Validate authentication, disabled status, input, exact provider response and rate limits with mocked tests. Preserve stable, existing journeys and prior CI.
+V21.1.6
+Per-stage accommodation wishes and evidence-aware hotel ranking, strict automatic selection for documented criteria, targeted public research links, retained manual selections and draft quotes, and unconfirmed criteria notes. Reuse existing mapped pool/spa/accessibility evidence without inferring room-level private pool, villa, beach, breakfast or family room. Full regression plus new model and browser assertions. No provider activation, production prices or changes to stable.
