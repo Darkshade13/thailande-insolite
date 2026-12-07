@@ -1,2 +1,4 @@
 V21.1.8
 Match user's editorial screenshot: full-width bright 16:9 photo, separate warm information panel, gold title, French dates, preserve long press. Curated licensed landscape covers for Florence, Dubai and San Sebastian; invalidate automatic photo cache only; improve general cover metadata ranking, reject irrelevant subjects, keep manual photos. Run full regression and library screenshot. Stable untouched.
+
+Retest after adapting cache-version assertions; preserve manual photo storage.
