@@ -10,3 +10,5 @@ APK cumulatif : Fil de la journée dans le planning des voyages enregistrés et 
 Vérifier le classement des heures enregistrées avec ou sans secondes.
 
 APK cumulatif : budget indicatif par étape avant validation et ouverture du premier jour dans l’aperçu.
+
+APK cumulatif : choix de destination simplifié, reconnaissance des pays et résumé des propositions par séjour.
