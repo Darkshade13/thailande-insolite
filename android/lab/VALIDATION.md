@@ -74,3 +74,7 @@ Référence utilisateur explicite : photo 16:9 pleine largeur en haut, sans text
 - Conserver les cartes éditoriales 16:9 non assombries, le panneau inférieur doré/prune, les dates françaises, le moteur photo, les choix manuels, le moteur de destinations et toutes les corrections précédentes. Test navigateur enrichi, non exécuté dans cette étape. Ne pas modifier BUILD_REQUEST.txt ni déclencher de nouveau build avant demande explicite.
 
 - Connexion : suppression du déclenchement biométrique à l’ouverture ; demande d’empreinte exclusivement après clic volontaire sur le champ adresse e-mail ou mot de passe, si l’accès est activé et le téléphone prêt. Aucun déclenchement sur focus, retour au premier plan ou événement natif. Après annulation, saisie manuelle possible sans relance durant le même affichage. Pas de changement du stockage sécurisé ni de l’accès hors connexion. Tests de régression adaptés, non exécutés ; pas de nouveau build.
+
+## V21.1.9 — compilation cumulative autorisée
+
+L’utilisatrice a demandé l’APK. V21.1.8 compilée avec succès (run 47875970291, artefact 16083684418). V21.1.9 intègre en plus les deux corrections accumulées : en-tête simplifié et Sélectionner sous les voyages ; biométrie déclenchée uniquement au clic sur e-mail ou mot de passe, annulation permettant la saisie manuelle. Toutes les corrections précédentes conservées ; stable inchangée. Tests et compilation à vérifier.
