@@ -155,3 +155,8 @@ button,summary{font-family:var(--font-ui)}
 #onlinePanel .planning-day-timed .planning-entry summary,#onlinePanel .planning-day-timed .planning-entry small{color:var(--blueink)}
 #onlinePanel .planning-day-untimed .planning-entry{background:var(--inner);border-color:var(--line);color:var(--ink)}
 #onlinePanel .planning-day-untimed .planning-entry summary,#onlinePanel .planning-day-untimed .planning-entry small{color:var(--ink)}
+
+.designer-programme .designer-day>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.designer-programme .designer-day>summary::-webkit-details-marker{display:none}
+.designer-day-chevron{font-size:20px;line-height:1;flex-shrink:0}
+.designer-day[open]>summary>.designer-day-chevron{transform:rotate(180deg)}

@@ -206,8 +206,13 @@
     const line=make("details");
     line.className="designer-day";
     line.dataset.programmeKey=s.stageIndex+":"+d.date;
-    line.open=expanded.get(line.dataset.programmeKey)??false;
-    line.append(make("summary",programmeDate.format(new Date(d.date+"T12:00:00Z"))));
+    line.open=expanded.get(line.dataset.programmeKey)??(s.stageIndex===0&&d===s.days[0]);
+    const heading=make("summary");
+    heading.append(make("span",programmeDate.format(new Date(d.date+"T12:00:00Z"))));
+    const chevron=make("span","⌄","designer-day-chevron");
+    chevron.setAttribute("aria-hidden","true");
+    heading.append(chevron);
+    line.append(heading);
     line.append(make("h4","Fil de la journée","designer-day-title"));
     if(d.type==="arrival")line.append(make("p","Arrivée / installation · temps libre"));
     else if(d.type==="departure")line.append(make("p","Départ / transfert · temps libre"));
