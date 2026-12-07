@@ -64,7 +64,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Evasion-Lab-V21.1.0-photo-render-QA
+          name: Evasion-Lab-V21.1.1-photo-render-QA
           path: ${{ runner.temp }}/evasion-photo-render.png
           if-no-files-found: ignore
           retention-days: 7
@@ -104,12 +104,12 @@ jobs:
           for photo in marrakech lisbonne egypte espagne las-vegas; do
             unzip -p "$APK" "assets/lab/photos/$photo.jpg" | cmp - "android/app/src/main/assets/lab/photos/$photo.jpg"
           done
-          cp "$APK" dist/Evasion-Lab-V21.1.0.apk
-          sha256sum dist/Evasion-Lab-V21.1.0.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V21.1.1.apk
+          sha256sum dist/Evasion-Lab-V21.1.1.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V21.1.0
+          name: Evasion-Lab-V21.1.1
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -125,7 +125,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.0.apk | cmp - dist/Evasion-Lab-V21.1.0.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.1.apk | cmp - dist/Evasion-Lab-V21.1.1.apk; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
