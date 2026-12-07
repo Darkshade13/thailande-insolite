@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
   java.util.Set<String> allowed=new java.util.HashSet<>(java.util.Arrays.asList("ss","checkin","checkout","group_adults","group_children","no_rooms"));
   if(!u.getQueryParameterNames().equals(allowed))return false;
   for(String k:allowed)if(u.getQueryParameters(k).size()!=1)return false;
-  return u.getQueryParameter("ss").length()<=400&&u.getQueryParameter("checkin").matches("\\d{4}-\\d{2}-\\d{2}")&&u.getQueryParameter("checkout").matches("\\d{4}-\\d{2}-\\d{2}")&&u.getQueryParameter("group_adults").matches("[1-9]|1[0-9]|20")&&"0".equals(u.getQueryParameter("group_children"))&&"1".equals(u.getQueryParameter("no_rooms"));
+  return u.getQueryParameter("ss").length()<=400&&u.getQueryParameter("checkin").matches("\\d{4}-\\d{2}-\\d{2}")&&u.getQueryParameter("checkout").matches("\\d{4}-\\d{2}-\\d{2}")&&u.getQueryParameter("group_adults").matches("[1-9]|1[0-9]|20")&&"0".equals(u.getQueryParameter("group_children"))&&u.getQueryParameter("no_rooms").matches("[1-9]|10");
  }
  // Exact public search endpoints, never external content inside the authenticated WebView.
  private static boolean isExcursionSearch(Uri u){
