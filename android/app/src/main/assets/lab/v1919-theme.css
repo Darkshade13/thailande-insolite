@@ -251,3 +251,8 @@ body>header img{width:min(43vw,180px);max-height:54px}
 #fxDialog .fx-amounts :is(input,output){font-variant-numeric:tabular-nums}
 @media(max-width:350px){#onlinePanel>h1:first-child{font-size:26px}#onlinePanel .home-split-cover .home-cover-copy{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){#onlinePanel .day-rail{scroll-behavior:auto}#onlinePanel .trip-nav-tab{transition:none}}
+
+/* A single matching hotel should use the entire row, not half an empty grid. */
+#onlinePanel .hotel-grid>.hotel-tile:only-child{
+ grid-column:1/-1;aspect-ratio:16/9;min-height:145px;max-height:250px
+}

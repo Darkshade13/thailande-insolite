@@ -4,7 +4,7 @@ const root=path.join(__dirname,"../app/src/main/assets/lab"),start="2027-04-15",
 const trip={id:"11111111-1111-4111-8111-111111111111",title:"Un printemps à Lisbonne",destination:"Lisbonne",date_mode:"exact",start_date:start,end_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const stage={id:"stage",name:"Lisbonne",position:0,arrival_date:start,departure_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const events=[{id:"hotel",kind:"hotel",title:"Hôtel de test",day:start,end_day:end,destination_id:stage.id,confidence:"confirmed"},{id:"visit",kind:"activity",title:"Visite du musée",day:start,local_time:"13:30",destination_id:stage.id,confidence:"confirmed"}];
-const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async()=>({status:"ok",places:[]})};';
+const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
  for(const [theme,width] of [["light",320],["dark",393]]){
@@ -49,7 +49,21 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await check("planning",".planning-day-heading h2");
   assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 1 / 4");
   await nav("Hôtels");await check("hotels",".hotel-tile");
-  await nav("Explorer");await check("explorer",".explorer-tabs");
+  const hotelGrid=page.locator(".hotel-grid"),hotel=hotelGrid.locator(".hotel-tile");
+  assert(Math.abs((await hotelGrid.boundingBox()).width-(await hotel.boundingBox()).width)<2,"single hotel fills the row");
+  const hotelName=page.getByRole("searchbox",{name:"Rechercher un hôtel"});
+  await hotelName.fill("Sans correspondance");assert.equal(await hotel.count(),0);
+  await hotelName.fill("");await hotel.waitFor();
+  await nav("Explorer");await check("explorer",".explorer-map-canvas");
+  const map=page.locator(".explorer-map-shell"),filters=page.locator(".explorer-controls");
+  assert((await map.boundingBox()).y<(await filters.boundingBox()).y,"map before filters");
+  await map.getByRole("button",{name:"Zoom avant",exact:true}).click();
+  await page.getByRole("button",{name:"Pour vous",exact:true}).click();
+  await page.getByRole("button",{name:"Localiser",exact:true}).click();
+  await page.locator(".explorer-detail").getByRole("heading",{name:"Musée de test"}).waitFor();
+  await page.getByRole("button",{name:"♡ Ajouter aux favoris",exact:true}).click();
+  await page.getByRole("button",{name:"Favoris & proximité",exact:true}).click();
+  await page.locator(".explorer-list").getByText("♥ Musée de test",{exact:true}).waitFor();
   await more("Budget");await check("budget",".budget-category-bar");
   await more("Documents");await check("documents",".documents-panel");
   await more("Transports");await check("transports",".transport-metrics");
