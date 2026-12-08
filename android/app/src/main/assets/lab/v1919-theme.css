@@ -177,3 +177,77 @@ button,summary{font-family:var(--font-ui)}
 #onlinePanel .planning-navigation .day-tile:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 #onlinePanel .planning-day-pager{justify-content:space-between;margin:3px 0 9px}
 #onlinePanel .planning-day-empty{padding:10px 12px;margin:6px 0 12px;border-left:3px solid var(--gold);border-radius:6px;background:var(--inner)}
+
+/* V19.19 visual harmonization, adapted to the approved warm Lab palette.
+   Layout and presentation only: preserve the map, photos, and all current actions. */
+:root{
+ --ev-screen-card:16px;--ev-screen-control:12px;--ev-screen-cover:20px;
+ --ev-card-shadow:0 4px 16px #50372b10;--ev-focus-ring:var(--gold);
+}
+:root[data-theme=dark]{--ev-card-shadow:0 5px 16px #130a1038}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--ev-card-shadow:0 5px 16px #130a1038}}
+body>header{min-height:64px;padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+body>header img{width:min(43vw,180px);max-height:54px}
+#tripBottomNav .trip-nav-tab{min-height:48px}
+#tripBottomNav .trip-nav-tab[aria-current=page]{box-shadow:inset 0 -3px var(--navaccent)}
+#tripBottomNav .trip-nav-extras{background:var(--panel);border-color:var(--line);border-radius:var(--ev-screen-card)}
+:is(#accessScreen,#onlineScreen,#tripBottomNav,#fxDialog) :is(button,input,select,textarea,summary,a):focus-visible{
+ outline:2px solid var(--ev-focus-ring);outline-offset:2px
+}
+#accessScreen .access-card{border-radius:var(--ev-screen-cover);box-shadow:var(--ev-card-shadow);background:var(--panel)}
+#accessScreen .access-card h1{font-size:clamp(26px,7vw,34px);line-height:1.15}
+#accessScreen .access-card label{color:var(--ink);font-weight:620}
+#accessScreen .access-card :is(input:not([type=checkbox]),button){min-height:44px;border-radius:var(--ev-screen-control)}
+#onlinePanel,#accessScreen{min-width:0}
+#onlinePanel>h1:first-child{margin:0 0 14px;font-size:clamp(27px,7.5vw,36px);line-height:1.13}
+#onlinePanel>h1:first-child:after{content:"";display:block;width:40px;height:2px;margin-top:8px;background:var(--metal)}
+#onlinePanel :is(.panel,.journey-card,.hotel-tile){border-radius:var(--ev-screen-card);box-shadow:var(--ev-card-shadow)}
+#onlinePanel :is(.panel,.journey-card) :is(h2,h3){line-height:1.2}
+#onlinePanel :is(input:not([type=checkbox],[type=radio]),select,textarea){
+ min-height:44px;max-width:100%;border-radius:var(--ev-screen-control);background:var(--field);color:var(--ink)
+}
+#onlinePanel button:not(.day-tile,.journey-card,.hotel-tile,.cal-day,.budget-category-chip){border-radius:var(--ev-screen-control)}
+#onlinePanel :is(.home-shortcuts,.home-more,.destination-intro,.planning-filters)>summary{
+ min-height:40px;padding-block:4px;line-height:1.35;font-weight:630;align-content:center
+}
+#onlinePanel .journey-card.journey-card-editorial{border-radius:var(--ev-screen-cover)}
+#onlinePanel .home-split-cover{border-radius:var(--ev-screen-cover);box-shadow:var(--ev-card-shadow)}
+#onlinePanel .home-split-cover .home-cover-copy{padding:14px 16px 16px;background:var(--panel);color:var(--ink)}
+#onlinePanel .home-split-cover .home-cover-copy h1{font-size:clamp(28px,8vw,40px);line-height:1.12}
+#onlinePanel .home-greeting h2{line-height:1.18}
+#onlinePanel .home-next-hotel{background:var(--inner);border-color:var(--line);border-inline-start:3px solid var(--gold);text-align:left}
+#onlinePanel .home-next-hotel :is(svg,div>small:first-child){color:var(--gold)}
+#onlinePanel .home-stops>h3{font-size:22px;margin:14px 0 8px}
+#onlinePanel .home-stop-card{border:1px solid var(--line);border-radius:var(--ev-screen-card);background:var(--panel);overflow:hidden}
+#onlinePanel .home-stop-card .home-immersion{border:0;border-radius:0;box-shadow:none}
+#onlinePanel .home-stop-card>button{margin:8px!important}
+#onlinePanel .planning-tabs{gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--inner)}
+#onlinePanel .planning-tabs button{min-height:44px;padding:6px 4px;border:1px solid transparent;font-size:13px;line-height:1.2}
+#onlinePanel .planning-tabs button[aria-pressed=false]{background:transparent;color:var(--ink)}
+#onlinePanel .planning-tabs button[aria-pressed=true]{border-color:var(--gold)}
+#onlinePanel .planning-filters:not([open]){padding:3px 11px;background:transparent;box-shadow:none}
+#onlinePanel .planning-day-cover{min-height:clamp(116px,32vw,164px);border-radius:var(--ev-screen-cover)}
+#onlinePanel .planning-timeline-row{column-gap:9px}
+#onlinePanel .planning-timeline-time{font-weight:700;color:var(--gold)}
+#onlinePanel .planning-entry>summary{min-height:44px;align-content:center}
+#onlinePanel .hotel-search{background:var(--inner);border-radius:var(--ev-screen-control)}
+#onlinePanel .hotel-tile{min-height:clamp(176px,50vw,234px)}
+#onlinePanel .hotel-tile-copy strong{font:600 clamp(18px,5.6vw,25px)/1.16 var(--font-editorial)}
+#onlinePanel .hotel-mark{border-radius:999px}
+#onlinePanel .explorer-map-shell{padding:5px;border-color:var(--gold);overflow:hidden}
+#onlinePanel .explorer-tabs{padding:4px;background:var(--inner);border:1px solid var(--line);border-radius:14px}
+#onlinePanel .explorer-tabs button{min-height:44px;font-size:12px}
+#onlinePanel .explorer-tabs button[aria-pressed=true]{border-color:var(--gold)}
+#onlinePanel :is(.explorer-detail,.explorer-result-card){border-inline-start:3px solid var(--gold)}
+#onlinePanel .budget-summary-lines{border:1px solid var(--line);background:var(--inner);border-radius:var(--ev-screen-card);padding:10px 12px}
+#onlinePanel .budget-line b{font-variant-numeric:tabular-nums}
+#onlinePanel .budget-category-chip{min-height:44px}
+#onlinePanel .documents-panel :is(.document-upload,.document-page){background:var(--inner);border-radius:var(--ev-screen-control)}
+#onlinePanel :is(.vault-panel,.documents-panel) summary{min-height:44px;align-content:center}
+#onlinePanel :is(.wizard-progress,.transport-metrics){gap:7px}
+#onlinePanel :is(.wizard-stage,.designer-programme,.designer-budget){border-radius:var(--ev-screen-card)}
+#onlinePanel .wizard-actions button{min-height:44px}
+#fxDialog{border-radius:var(--ev-screen-cover);background:var(--panel);color:var(--ink)}
+#fxDialog .fx-amounts :is(input,output){font-variant-numeric:tabular-nums}
+@media(max-width:350px){#onlinePanel>h1:first-child{font-size:26px}#onlinePanel .home-split-cover .home-cover-copy{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){#onlinePanel .day-rail{scroll-behavior:auto}#onlinePanel .trip-nav-tab{transition:none}}

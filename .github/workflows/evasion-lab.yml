@@ -70,6 +70,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" LIBRARY_QA_SCREENSHOT="$RUNNER_TEMP/evasion-library-render.png" node android/lab/trip-selection-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/planning-day-render-test.cjs
           QA_FLEX=1 QA_CAPTURE="$RUNNER_TEMP/evasion-flex-planning.png" NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/planning-day-render-test.cjs
+          NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/visual-shell-render-test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
