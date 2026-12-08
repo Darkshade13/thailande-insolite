@@ -36,6 +36,11 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await page.locator(".journey-card").first().click();
   await page.locator(".home-split-cover.photo-ready img").first().waitFor({timeout:5000});
   await check("accueil",".home-split-cover");
+  const home=await page.locator("#onlinePanel").evaluate(panel=>{
+   const cover=panel.querySelector(".home-split-cover"),greeting=panel.querySelector(".home-greeting h2"),network=panel.querySelector(".home-greeting .network-switch"),switcher=panel.querySelector(".home-trip-switch");
+   return {first:cover===panel.firstElementChild,coverBottom:cover.getBoundingClientRect().bottom,greetTop:greeting.getBoundingClientRect().top,greetRight:greeting.getBoundingClientRect().right,networkLeft:network.getBoundingClientRect().left,greetBottom:greeting.getBoundingClientRect().bottom,switchTop:switcher.getBoundingClientRect().top};
+  });
+  assert(home.first&&home.greetTop>=home.coverBottom&&home.networkLeft>home.greetRight&&home.switchTop>=home.greetBottom,"cover first, greeting left, network right, trip switch below");
   await page.locator("#fxBubble").click();
   await check("convertisseur","#fxDialog[open]");
   assert.equal(await page.locator("#fxDialog .fx-amounts input").count(),2);
