@@ -26,7 +26,24 @@ const fake={
    sourceUrl:"https://www.gov.uk/foreign-travel-advice/"+slug,
    ...(alerts.length?{reason:"Fixture only: FCDO advises against travel due to a simulated alert."}:{})};
  },
- seasonalContext:async()=>null,destinationBrief:async()=>null,
+ seasonalContext:async()=>null,
+ destinationBrief:async({name})=>{
+  const descriptions={
+   Tokyo:["Tokyo réunit des quartiers commerçants et des sites historiques.","#643745"],
+   Alicante:["Alicante est une ville côtière ouverte sur la Méditerranée.","#185b7f"]
+  };
+  if(!Object.hasOwn(descriptions,name))return null;
+  (window.testBriefCalls??=[]).push(name);
+  const [sentence,color]=descriptions[name],canvas=document.createElement("canvas");
+  canvas.width=320;canvas.height=180;
+  const context=canvas.getContext("2d");
+  context.fillStyle=color;context.fillRect(0,0,320,180);
+  return {status:"ok",title:name,intro:sentence+" Cette seconde phrase appartient à la présentation complète.",
+   source:"https://fr.wikipedia.org/wiki/"+name,sourceLicense:"CC BY-SA",
+   photo:{name:"Image de test de "+name,author:"Auteur de test",license:"CC BY-SA 4.0",
+    licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/",
+    file:"https://commons.wikimedia.org/wiki/File:Test_"+name+".jpg",data:canvas.toDataURL("image/jpeg")}};
+ },
  roadRoute:async(from,to)=>{
   (window.testRoadCalls??=[]).push([from.latitude,to.latitude]);
   const short=from.latitude===3.45&&to.latitude===2.44;
@@ -147,7 +164,21 @@ const fake={
   assert.equal(await stay.getAttribute("aria-pressed"),"true");
   await proposals.click();
   assert.equal(await city.inputValue(),"Tokyo");
-  const tokyoCard=page.locator("section.panel").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})}).last();
+  const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
+  const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
+  await tokyoCard.getByText("À envisager pour faire du shopping, en accord avec tes envies.",{exact:true}).waitFor();
+  await tokyoCard.getByRole("img",{name:"Image de test de Tokyo",exact:true}).waitFor();
+  await tokyoCard.getByText("Tokyo réunit des quartiers commerçants et des sites historiques.",{exact:true}).waitFor();
+  assert.equal(await tokyoCard.getByText(/Cette seconde phrase/).count(),0);
+  assert.equal(await tokyoCard.getByRole("link",{name:"Wikipédia · CC BY-SA"}).getAttribute("href"),"https://fr.wikipedia.org/wiki/Tokyo");
+  await alicanteCard.scrollIntoViewIfNeeded();
+  await alicanteCard.getByRole("img",{name:"Image de test de Alicante",exact:true}).waitFor();
+  await alicanteCard.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:true}).waitFor();
+  assert((await alicanteCard.locator(".destination-interest").textContent()).includes("profiter des plages"));
+  assert.equal(await alicanteCard.getByRole("button",{name:"Choisir Alicante",exact:true}).getAttribute("aria-pressed"),"false");
+  assert(await alicanteCard.getByText("Crédit photo",{exact:true}).isVisible());
+  assert.deepEqual(await page.evaluate(()=>window.testBriefCalls.slice().sort()),["Alicante","Tokyo"]);
+  console.log("PASS: suggestions show their own photos, credits, short introductions and activity highlights before selection.");
   await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).waitFor();
   assert(await tokyoCard.getByText(/Motif publié par le FCDO.*simulated alert/).isVisible());
   assert.equal(await tokyoCard.getByRole("link",{name:"Lire l’avis officiel",exact:true}).getAttribute("href"),

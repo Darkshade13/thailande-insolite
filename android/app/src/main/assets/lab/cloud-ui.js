@@ -29,7 +29,45 @@
  function savePublicPhoto(p,photo){const account=auth.localAccountId(),identity=M.photoIdentity(p),id=account&&identity?account+":"+identity:null;if(!id||!photo?.data||photo.manual)return;const value={...photo,provider:photo.provider==="wikimedia"?undefined:photo.provider};publicPhotoMemory.set(id,photo);while(publicPhotoMemory.size>16)publicPhotoMemory.delete(publicPhotoMemory.keys().next().value);try{const raw=JSON.parse(localStorage.getItem("evasion-public-photo-cache-v2:"+account)||"[]");const rows=[{id,at:Date.now(),photo:value},...(Array.isArray(raw)?raw:[]).filter(x=>x.id!==id&&Date.now()-x.at<30*86400000)].slice(0,8);while(rows.length>1&&JSON.stringify(rows).length>1800000)rows.pop();localStorage.setItem("evasion-public-photo-cache-v2:"+account,JSON.stringify(rows))}catch{}}
 
  async function getPhoto(name,context,onlineOnly=false){const account=auth.localAccountId(),direct=M.destinationBriefRequest(name,context),staticPhoto=!onlineOnly&&M.destinationPhoto(name);let manual=readManual(manualKey(account,direct,name,context))||readManual(manualKey(account,null,name,context));if(manual)return manual;if(staticPhoto)return staticPhoto;const place=direct||await photoPlace(name,context);if(account!==auth.localAccountId())return null;manual=readManual(manualKey(account,place,name,context));if(manual)return manual;const cached=savedPublicPhoto(place);if(cached&&!onlineOnly)return cached;const photo=(await guide(name,context))?.photo||null;if(account!==auth.localAccountId())return null;if(photo)savePublicPhoto(place,photo);return photo||cached}
- function photoCard(name,context=null){if(!name)return null;const figure=make("figure");figure.className="lab-photo";let request=0;function load(onlineOnly=false){const token=++request;figure.replaceChildren(make("small","Recherche de la photographie…"));const current=()=>figure.isConnected&&request===token;function failed(){if(!current())return;figure.replaceChildren(make("small",navigator.onLine?"Photo non disponible auprès de la source.":"Connexion Internet indisponible."),button("Réessayer la photo",()=>load(navigator.onLine)));manualActions(figure,name,context,current,load)}getPhoto(name,context,onlineOnly).then(p=>{if(!current())return;if(!p){failed();return}const img=make("img");img.alt=p.name;img.loading="lazy";const credit=photoCredit(p);figure.replaceChildren(img,credit);loadPhoto(img,p,()=>{if(current())manualActions(p.manual?figure:credit,name,context,current,load,p)},()=>{if(!current())return;if(!onlineOnly&&!p.data&&navigator.onLine){load(true);return}failed()})}).catch(failed)}load();return figure}
+ function photoCard(name,context=null,{compact=false}={}){
+  if(!name)return null;
+  const figure=make("figure");
+  figure.className=compact?"destination-suggestion-photo":"lab-photo";
+  let request=0;
+  function load(onlineOnly=false){
+   const token=++request;
+   figure.replaceChildren(make("small","Recherche de la photographie…"));
+   const current=()=>figure.isConnected&&request===token;
+   function failed(){
+    if(!current())return;
+    const message=compact
+     ? navigator.onLine?"Photo représentative indisponible.":"Photo indisponible hors connexion."
+     : navigator.onLine?"Photo non disponible auprès de la source.":"Connexion Internet indisponible.";
+    figure.replaceChildren(make("small",message));
+    if(!compact){
+     figure.append(button("Réessayer la photo",()=>load(navigator.onLine)));
+     manualActions(figure,name,context,current,load);
+    }
+   }
+   getPhoto(name,context,onlineOnly).then(photo=>{
+    if(!current())return;
+    if(!photo){failed();return}
+    const img=make("img");
+    img.alt=photo.name;
+    const credit=photoCredit(photo);
+    figure.replaceChildren(img,credit);
+    loadPhoto(img,photo,()=>{
+     if(current()&&!compact)manualActions(photo.manual?figure:credit,name,context,current,load,photo);
+    },()=>{
+     if(!current())return;
+     if(!onlineOnly&&!photo.data&&navigator.onLine){load(true);return}
+     failed();
+    });
+   }).catch(failed);
+  }
+  load();
+  return figure;
+ }
  function immersiveCover(name,title,subtitle,kicker,context=null){const box=make("section");box.className="home-immersion";const copy=make("div");copy.className="home-cover-copy";copy.append(make("small",kicker),make("h1",title),make("p",subtitle));box.append(copy);const fallback=make("small");fallback.className="photo-missing";if(!name)return box;copy.append(fallback);let request=0;function load(onlineOnly=false){const token=++request;for(const old of box.querySelectorAll("img,.home-photo-credit"))old.remove();box.classList.remove("photo-ready","light-photo");fallback.replaceChildren(make("span","Recherche de la photographie…"));if(!fallback.isConnected)copy.append(fallback);const current=()=>box.isConnected&&request===token;function failed(){if(!current())return;fallback.replaceChildren(make("span",navigator.onLine?"Photo vérifiée indisponible":"Hors connexion"),button("Réessayer",()=>load(navigator.onLine)));manualActions(fallback,name,context,current,load)}getPhoto(name,context,onlineOnly).then(p=>{if(!current())return;if(!p){failed();return}const img=make("img");img.alt=p.name;box.prepend(img);const credit=photoCredit(p);credit.className="home-photo-credit";credit.hidden=true;box.append(credit);loadPhoto(img,p,()=>{if(!current())return;box.classList.add("photo-ready");credit.hidden=false;fallback.remove();if(p.manual){fallback.replaceChildren();copy.append(fallback);manualActions(fallback,name,context,current,load,p)}else manualActions(credit,name,context,current,load,p);try{const cv=make("canvas");cv.width=24;cv.height=24;const ctx=cv.getContext("2d");ctx.drawImage(img,0,0,24,24);const data=ctx.getImageData(0,14,24,10).data;let lum=0;for(let i=0;i<data.length;i+=4)lum+=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];if(lum/(data.length/4)>165)box.classList.add("light-photo")}catch{}},()=>{if(!current())return;img.remove();credit.remove();box.classList.remove("photo-ready","light-photo");if(!onlineOnly&&!p.data&&navigator.onLine){load(true);return}failed()})}).catch(failed)}load();return box}
 
  const weatherCache=new Map(),seasonalPending=new Map();let seasonalQueue=Promise.resolve(),seasonalLast=0;
@@ -316,7 +354,7 @@
   let stage=1,selected=null,attempt=null,submitting=false,zone,currency,city,chosenEvent=null,draft=null,routeMetadata=[],routeFirst=null,adviceGate=null,designerChoices=[],designerSignature="";
   const adviceByCountry=new Map(),confirmedAdvice=new Set();
   let adviceQueue=Promise.resolve(),lastAdviceRequest=0;
-  let refreshSelectedAdvice=()=>{};
+  let refreshSelectedAdvice=()=>{},cityCardObserver=null;
   const adviceKey=advice=>JSON.stringify([advice.country,advice.level,advice.updatedAt]);
   function adviceFor(place){
    const country=M.advisoryCountry(place);
@@ -413,6 +451,7 @@
   prefs.append(stayChoice);
   const nextPrefs=button("Voir les propositions",async()=>{if(nextPrefs.disabled)return;if(!stayMode){msg.textContent="Choisis le type de séjour avant de voir les propositions.";stayOptions[0][1].focus();return}nextPrefs.disabled=true;const turn=version;try{const v=read(),p=readPreferences();p.trip_nights=v.period.nights;if(!M.originLocation(p)&&p.origin){msg.textContent="Identification du point de départ…";const rows=M.normalizeLocationResults(await auth.searchLocations(p.origin));const origin=M.exactCity({name:p.origin},rows);if(origin)p.origin_location=origin}if(turn!==version||!nextPrefs.isConnected||stage!==2)return;if(v.destinationMode==="open"&&!M.originLocation(p))throw Error("Sélectionne précisément ta ville de départ pour obtenir des destinations adaptées à la durée du séjour.");selected=null;selection=[];requestedStops=[];chosenEvent=null;if(p.origin_location)readPreferences.setOrigin(p.origin_location);readPreferences.setDestination(null);drawReview(v,p);show(3)}catch(e){if(nextPrefs.isConnected)msg.textContent=e.message}finally{nextPrefs.disabled=false}});nextPrefs.className="primary wizard-next";prefs.append(nextPrefs,button("Retour · destination et dates",()=>show(1)));
   function drawReview(v,p){
+   cityCardObserver?.disconnect();
    review.replaceChildren();
    const singleStay=stayMode==="stay",nights=v.period.nights;
    const requestedCountry=v.destinationMode==="known"
@@ -446,6 +485,46 @@
     }
    };
    let seasonDelay=0,selectionEpoch=0;
+   const highlights={
+    nature:"explorer les paysages et la nature",
+    beach:"profiter des plages",
+    culture:"découvrir le patrimoine",
+    food:"goûter aux spécialités locales",
+    adventure:"chercher des activités de plein air",
+    wellness:"prévoir des moments de détente",
+    shopping:"faire du shopping",
+    nightlife:"sortir en soirée",
+    events:"chercher des événements",
+    romance:"organiser une escapade romantique",
+    family:"chercher des sorties en famille",
+    wildlife:"prévoir des sorties d’observation de la faune"
+   };
+   const list=new Intl.ListFormat("fr-FR");
+   function cityInterest(city){
+    const tags=(city.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
+    const matched=tags.filter(tag=>p.interests.includes(tag));
+    const selected=(matched.length?matched:tags).slice(0,3).map(tag=>highlights[tag]);
+    if(!selected.length)return "";
+    return "À envisager pour "+list.format(selected)+(matched.length?", en accord avec tes envies.":".");
+   }
+   function shortIntroduction(intro){
+    const sentence=intro.match(/^.{20,}?[.!?](?=\s|$)/u)?.[0]||intro;
+    if(sentence.length<=180)return sentence;
+    const end=sentence.lastIndexOf(" ",177);
+    return sentence.slice(0,end>90?end:177).trimEnd()+"…";
+   }
+   const visibleCards=new WeakMap();
+   const observer=new IntersectionObserver(entries=>{
+    if(!review.isConnected){observer.disconnect();return}
+    if(stage!==3)return;
+    for(const entry of entries){
+     if(!entry.isIntersecting)continue;
+     observer.unobserve(entry.target);
+     visibleCards.get(entry.target)?.();
+    }
+   },{rootMargin:"160px"});
+   cityCardObserver=observer;
+
    const picks=make("div");picks.className="selected-city-list";picks.setAttribute("aria-label","Villes retenues");
    function syncSelection(){
     picks.replaceChildren();
@@ -480,7 +559,22 @@
    function select(d){selected=d;city.value=d.name;zone.value=d.timezone;currency.value=d.currency;chosen.hidden=false;readPreferences.setDestination(d);const token=++selectionEpoch;selectedDetails.replaceChildren();const photo=photoCard(d.name,d);if(photo)selectedDetails.append(photo);const weatherBackground=make("div");weatherBackground.hidden=true;selectedDetails.append(weatherBackground);const forecastStart=v.period.mode==="exact"||v.period.mode==="flex"?v.period.start:v.period.earliestDeparture,forecastEnd=v.period.mode==="exact"||v.period.mode==="flex"?v.period.end:v.period.latestReturn;if(forecastStart&&forecastEnd)automaticWeather(weatherBackground,d,forecastStart,M.shift(forecastEnd,1),()=>token===selectionEpoch&&stage===3,true);guide(d.name,d).then(g=>{if(g?.intro&&g.source&&token===selectionEpoch&&selectedDetails.isConnected&&stage===3){selectedDetails.append(make("p",g.intro),make("small","Source : Wikipédia · CC BY-SA"));externalLink(selectedDetails,"Présentation de la destination",g.source)}});seasonActions.get(d)?.();msg.textContent=d.timezone&&d.currency?d.name+" sélectionné.":"Lieu à confirmer dans les propositions."}
    // Fare research and comfort comparisons are internal; show only requested trip choices.
    if(p.event_wish?.date){const options=M.eventDateOptions(v.period,p.event_wish);if(options.status==="outside"||options.status==="travel-day"){const n=make("p",options.status==="outside"?"Ton événement souhaité est hors de la période sélectionnée.":"Ton événement souhaité tombe sur une journée de transport.");review.append(n,button("Revoir les dates",()=>show(1)))}}
-   function addCard(d,parent){const fit=M.travelFit(M.originLocation(p),d,v.period.nights);const item=make("section"),notice=make("div");item.className="panel";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),make("p",d.matched?.length?"Correspond à : "+d.matched.map(x=>M.interestLabels[x]).join(", "):d.catalog?"À explorer selon tes autres critères.":"Ville à découvrir."),b,notice);
+   function addCard(d,parent){const fit=M.travelFit(M.originLocation(p),d,v.period.nights);const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
+    const interest=cityInterest(d),intro=make("div");
+    intro.className="destination-introduction";
+    const note=make("p",interest||"Présentation de la ville à vérifier.");note.className="destination-interest";
+    item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),note,intro,b,notice);
+    visibleCards.set(item,async()=>{
+     const account=auth.localAccountId();
+     item.prepend(photoCard(d.name,d,{compact:true}));
+     const info=await guide(d.name,d);
+     if(!item.isConnected||auth.localAccountId()!==account||!info?.intro||!info.source)return;
+     if(!interest)note.remove();
+     const credit=make("small");
+     externalLink(credit,"Wikipédia · CC BY-SA",info.source);
+     intro.append(make("p",shortIntroduction(info.intro)),credit);
+    });
+    observer.observe(item);
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
      const check=()=>{if(item.isConnected&&stage===3)void seasonalFor(d).catch(()=>{})};
      seasonActions.set(d,check);setTimeout(check,seasonDelay++*3200);
