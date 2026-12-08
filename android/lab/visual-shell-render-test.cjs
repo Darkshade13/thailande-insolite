@@ -4,7 +4,7 @@ const root=path.join(__dirname,"../app/src/main/assets/lab"),start="2027-04-15",
 const trip={id:"11111111-1111-4111-8111-111111111111",title:"Un printemps à Lisbonne",destination:"Lisbonne",date_mode:"exact",start_date:start,end_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const stage={id:"stage",name:"Lisbonne",position:0,arrival_date:start,departure_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const events=[{id:"hotel",kind:"hotel",title:"Hôtel de test",day:start,end_day:end,destination_id:stage.id,confidence:"confirmed"},{id:"visit",kind:"activity",title:"Visite du musée",day:start,local_time:"13:30",destination_id:stage.id,confidence:"confirmed"}];
-const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
+const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[{id:"expense-a",title:"Hôtel de test",category:"hotel",destination_id:"stage",amount:220,paid_amount:80,currency:"EUR",event_id:"hotel"},{id:"expense-b",title:"Musée de test",category:"activity",destination_id:"stage",amount:30,paid_amount:0,currency:"EUR",source_id:null}],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
  for(const [theme,width] of [["light",320],["dark",393]]){
@@ -65,6 +65,16 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await page.getByRole("button",{name:"Favoris & proximité",exact:true}).click();
   await page.locator(".explorer-list").getByText("♥ Musée de test",{exact:true}).waitFor();
   await more("Budget");await check("budget",".budget-category-bar");
+  const global=page.locator(".budget-summary-new").filter({has:page.getByRole("heading",{name:"Budget global",exact:true})});
+  const manage=page.getByText("Gérer le budget",{exact:true});
+  assert((await global.boundingBox()).y<(await manage.boundingBox()).y,"recorded totals before management");
+  const amounts=global.locator(".budget-line b");
+  assert.deepEqual(await amounts.allTextContents(),["80 EUR","170 EUR","0 EUR"]);
+  await page.locator(".budget-category-bar").getByRole("button",{name:"Hôtels",exact:true}).click();
+  assert.deepEqual(await amounts.allTextContents(),["80 EUR","170 EUR","0 EUR"]);
+  const filtered=page.locator(".budget-summary-new").filter({has:page.getByRole("heading",{name:"Sous-total filtré",exact:true})});
+  assert.deepEqual(await filtered.locator(".budget-line b").allTextContents(),["80 EUR","140 EUR","0 EUR"]);
+  await manage.click();await page.getByRole("button",{name:"Compléter le budget automatique",exact:true}).waitFor();
   await more("Documents");await check("documents",".documents-panel");
   await more("Transports");await check("transports",".transport-metrics");
   await more("Checklist");await check("checklist","#onlinePanel .panel");
