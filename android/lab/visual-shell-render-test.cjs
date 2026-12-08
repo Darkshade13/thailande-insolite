@@ -127,6 +127,18 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await page.locator("#headerAccount").click();
   await check("compte","#onlinePanel h1");
   assert.equal(await page.locator("#onlinePanel h1").textContent(),"Mon compte");
+  assert.deepEqual(await page.locator("#onlinePanel section>h2").allTextContents(),["Mes préférences","Voyage actif","Accès sécurisé"]);
+  const accountNav=page.locator(".account-navigation"),accountPrefs=page.locator(".account-preferences");
+  assert((await accountNav.boundingBox()).y<(await accountPrefs.boundingBox()).y);
+  const themeChoice=accountPrefs.getByLabel("Apparence");
+  await themeChoice.selectOption(theme);assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
+  await accountPrefs.getByLabel("Pseudo").fill("Nouveau pseudo");
+  await accountPrefs.getByRole("button",{name:"Enregistrer mes préférences"}).click();
+  await accountPrefs.getByText("Préférences enregistrées sur cet appareil.").waitFor();
+  await page.getByText("Sources et informations juridiques",{exact:true}).click();
+  await page.locator(".account-legal").getByRole("link",{name:/OpenStreetMap/}).waitFor();
+  await accountNav.getByRole("button",{name:"Mes voyages",exact:true}).click();
+  await page.locator(".journey-card").first().waitFor();
   await page.close();
  }
  console.log("PASS: screen layouts across core Lab flows at 320px light and 393px dark.");

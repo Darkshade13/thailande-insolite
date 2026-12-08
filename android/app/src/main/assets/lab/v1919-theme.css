@@ -263,3 +263,9 @@ body>header img{width:min(43vw,180px);max-height:54px}
 #onlinePanel .vault-panel .checklist-tasks label{align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ev-screen-control);background:var(--inner)}
 #onlinePanel .vault-panel .checklist-tasks .checklist-progress{font-size:13px;color:var(--muted)}
 #onlinePanel .vault-panel .checklist-completed{padding:0 10px}
+
+#onlinePanel .account-navigation{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#onlinePanel .account-navigation button{margin:0;min-height:44px}
+#onlinePanel .account-trip-settings button{width:100%;min-height:44px}
+#onlinePanel .account-security.panel{margin-top:0}
+#onlinePanel .account-legal>summary{min-height:44px;align-content:center}
