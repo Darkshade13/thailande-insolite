@@ -256,3 +256,6 @@ body>header img{width:min(43vw,180px);max-height:54px}
 #onlinePanel .hotel-grid>.hotel-tile:only-child{
  grid-column:1/-1;aspect-ratio:16/9;min-height:145px;max-height:250px
 }
+
+.documents-panel .document-upload-feedback:empty,.documents-panel>p:empty{margin:0;padding:0}
+.documents-panel .ev170-private-entry>button{min-height:44px}

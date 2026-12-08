@@ -4,14 +4,18 @@ const root=path.join(__dirname,"../app/src/main/assets/lab"),start="2027-04-15",
 const trip={id:"11111111-1111-4111-8111-111111111111",title:"Un printemps à Lisbonne",destination:"Lisbonne",date_mode:"exact",start_date:start,end_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const stage={id:"stage",name:"Lisbonne",position:0,arrival_date:start,departure_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const events=[{id:"hotel",kind:"hotel",title:"Hôtel de test",day:start,end_day:end,destination_id:stage.id,confidence:"confirmed"},{id:"visit",kind:"activity",title:"Visite du musée",day:start,local_time:"13:30",destination_id:stage.id,confidence:"confirmed"},{id:"train",kind:"transport",title:"Correspondance ferroviaire internationale jusqu’à la gare de Lisboa Oriente",day:start,local_time:"09:10",destination_id:stage.id,confidence:"confirmed"},{id:"ferry",kind:"transport",title:"Bateau à organiser",destination_id:stage.id}];
-const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[{id:"expense-a",title:"Hôtel de test",category:"hotel",destination_id:"stage",amount:220,paid_amount:80,currency:"EUR",event_id:"hotel"},{id:"expense-b",title:"Musée de test",category:"activity",destination_id:"stage",amount:30,paid_amount:0,currency:"EUR",source_id:null}],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
+const previewImage="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZEAAAAASUVORK5CYII=";
+const documentFixture={id:"hotel-confirmation",name:"Confirmation de réservation.png",category:"hotel",mime:"image/png",bytes:Buffer.from(previewImage,"base64").length,ready:true};
+const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[{id:"expense-a",title:"Hôtel de test",category:"hotel",destination_id:"stage",amount:220,paid_amount:80,currency:"EUR",event_id:"hotel"},{id:"expense-b",title:"Musée de test",category:"activity",destination_id:"stage",amount:30,paid_amount:0,currency:"EUR",source_id:null}],documents:async({action})=>action==="read"?{data:'+JSON.stringify(previewImage)+'}:{documents:['+JSON.stringify(documentFixture)+']},destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
  for(const [theme,width] of [["light",320],["dark",393]]){
   const page=await browser.newPage({viewport:{width,height:854},colorScheme:theme,isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await page.route("**/*",route=>{
   const url=new URL(route.request().url()),prefix="/assets/lab/";if(url.origin!=="https://appassets.androidplatform.net"||!url.pathname.startsWith(prefix))return route.abort();
-   const file=path.join(root,url.pathname.slice(prefix.length));if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:auth});return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+   const relative=url.pathname.slice(prefix.length),file=path.join(root,relative);
+   if(relative==="document-preview.mjs"&&!fs.existsSync(file))return route.fulfill({path:path.join(__dirname,"../../private-carnet/document-preview.mjs"),contentType:"text/javascript"});
+   if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:auth});return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
   });
   await page.addInitScript(()=>localStorage.setItem("evasion-account-settings-v1:22222222-2222-4222-8222-222222222222",JSON.stringify({homeCurrency:"USD",nickname:"Camille"})));
   const url="https://appassets.androidplatform.net/assets/lab/index.html";
@@ -76,6 +80,17 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   assert.deepEqual(await filtered.locator(".budget-line b").allTextContents(),["80 EUR","140 EUR","0 EUR"]);
   await manage.click();await page.getByRole("button",{name:"Compléter le budget automatique",exact:true}).waitFor();
   await more("Documents");await check("documents",".documents-panel");
+  const files=page.locator(".document-group"),upload=page.locator(".document-upload");
+  await files.getByText(documentFixture.name,{exact:true}).waitFor();
+  assert((await files.boundingBox()).y<(await upload.boundingBox()).y,"saved documents before upload");
+  const preview=files.getByRole("button",{name:"Aperçu",exact:true});
+  assert((await preview.boundingBox()).height>=44);
+  await preview.click();
+  await page.waitForFunction(()=>document.querySelector(".ev185-preview-content img")?.naturalWidth>0);
+  await page.getByRole("button",{name:"Fermer l’aperçu"}).click();
+  assert.equal(await page.locator(".ev185-document-preview").count(),0);
+  await upload.getByRole("button",{name:"Ajouter le document",exact:true}).click();
+  await upload.getByRole("status").getByText(/Choisis un PDF/).waitFor();
   await more("Transports");await check("transports",".transport-metrics");
   const transportCards=page.locator(".planning-entry[data-kind=transport]"),metrics=page.locator(".transport-metrics");
   assert.equal(await transportCards.count(),2);
