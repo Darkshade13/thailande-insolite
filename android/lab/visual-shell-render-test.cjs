@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const root=path.join(__dirname,"../app/src/main/assets/lab"),start="2027-04-15",end="2027-04-18";
 const trip={id:"11111111-1111-4111-8111-111111111111",title:"Un printemps à Lisbonne",destination:"Lisbonne",date_mode:"exact",start_date:start,end_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
 const stage={id:"stage",name:"Lisbonne",position:0,arrival_date:start,departure_date:end,currency:"EUR",timezone:"Europe/Lisbon"};
-const events=[{id:"hotel",kind:"hotel",title:"Hôtel de test",day:start,end_day:end,destination_id:stage.id,confidence:"confirmed"},{id:"visit",kind:"activity",title:"Visite du musée",day:start,local_time:"13:30",destination_id:stage.id,confidence:"confirmed"}];
+const events=[{id:"hotel",kind:"hotel",title:"Hôtel de test",day:start,end_day:end,destination_id:stage.id,confidence:"confirmed"},{id:"visit",kind:"activity",title:"Visite du musée",day:start,local_time:"13:30",destination_id:stage.id,confidence:"confirmed"},{id:"train",kind:"transport",title:"Correspondance ferroviaire internationale jusqu’à la gare de Lisboa Oriente",day:start,local_time:"09:10",destination_id:stage.id,confidence:"confirmed"},{id:"ferry",kind:"transport",title:"Bateau à organiser",destination_id:stage.id}];
 const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[{id:"expense-a",title:"Hôtel de test",category:"hotel",destination_id:"stage",amount:220,paid_amount:80,currency:"EUR",event_id:"hotel"},{id:"expense-b",title:"Musée de test",category:"activity",destination_id:"stage",amount:30,paid_amount:0,currency:"EUR",source_id:null}],documents:async()=>[],destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
@@ -77,6 +77,19 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await manage.click();await page.getByRole("button",{name:"Compléter le budget automatique",exact:true}).waitFor();
   await more("Documents");await check("documents",".documents-panel");
   await more("Transports");await check("transports",".transport-metrics");
+  const transportCards=page.locator(".planning-entry[data-kind=transport]"),metrics=page.locator(".transport-metrics");
+  assert.equal(await transportCards.count(),2);
+  assert((await metrics.boundingBox()).height<=135,"transport overview height: "+(await metrics.boundingBox()).height);
+  const transportSizes=await transportCards.first().locator("summary").evaluate(e=>({wrap:e.scrollWidth<=e.clientWidth+1,badge:parseFloat(getComputedStyle(e.querySelector(".transport-state")).fontSize)}));
+  assert(transportSizes.wrap&&transportSizes.badge>=12,"long title fits next to readable status");
+  assert.deepEqual(await metrics.locator("strong").allTextContents(),["2","1","1","1"]);
+  const noTime=metrics.getByRole("button",{name:/Sans heure/});
+  await noTime.click();assert.equal(await noTime.getAttribute("aria-pressed"),"true");
+  assert.equal(await transportCards.count(),1);
+  await transportCards.getByText("Bateau à organiser",{exact:true}).click();
+  await transportCards.getByRole("button",{name:"Modifier",exact:true}).waitFor();
+  await metrics.getByRole("button",{name:/Trajets/}).click();assert.equal(await transportCards.count(),2);
+  await page.getByRole("button",{name:"+ Trajet",exact:true}).waitFor();
   await more("Checklist");await check("checklist","#onlinePanel .panel");
   await page.locator("#headerAccount").click();
   await check("compte","#onlinePanel h1");
