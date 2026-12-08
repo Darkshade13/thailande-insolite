@@ -420,13 +420,13 @@ function dailyProgramme(trip,stages,profile,bookings,date){
  const add=(title,detail,kind="idea")=>ideas.push({title,detail,kind,confirmed:false});
  if(active.length>1){warnings.push("Plusieurs étapes se chevauchent. Vérifie les dates avant de prévoir des activités.");type="overlap"}
  else if(!active.length&&!last){warnings.push("Aucune étape datée pour cette journée.");if(!first)type="unassigned"}
- if(type==="arrival"){add("Arrivée et installation","Prévoir le temps de trajet depuis le point d’arrivée, puis l’installation. Horaires à confirmer.","logistics");}
- if(type==="transfer"){add("Changement d’étape",leaving.map(s=>s.name).join(" / ")+" → "+arriving.map(s=>s.name).join(" / ")+" · trajet et installation à organiser.","logistics");}
- if(type==="departure"){add("Départ et retour","Prévoir les formalités, le transfert et la marge nécessaire avant le départ.","logistics");}
+ if(type==="arrival"){add("Arrivée et installation","Temps réservé à l’arrivée et à l’installation.","logistics");}
+ if(type==="transfer"){add("Changement d’étape",leaving.map(s=>s.name).join(" / ")+" → "+arriving.map(s=>s.name).join(" / ")+" · journée réservée au transfert.","logistics");}
+ if(type==="departure"){add("Départ et retour","Temps réservé au transfert et aux formalités de départ.","logistics");}
  const g=profile?.itinerary_draft?.flight_gateway,ordered=stages.slice().sort((a,b)=>(a.position??0)-(b.position??0)),lastStage=ordered.at(-1),firstStage=ordered[0];
  const gateway=Boolean(g?.returnTransfer&&lastStage&&firstStage&&searchText(g.returnTransfer.from)===searchText(lastStage.name)&&searchText(g.returnTransfer.to)===searchText(firstStage.name)&&searchText(lastStage.name)!==searchText(firstStage.name));
  const returnBuffer=gateway&&(date===range.end||date===shift(range.end,-1));
- if(returnBuffer){add("Retour vers "+firstStage.name,"Vérifier le transport, le temps de correspondance et l’éventuelle nuit près de l’aéroport. Aucun horaire ni transfert confirmé.","logistics");}
+ if(returnBuffer){add("Retour vers "+firstStage.name,"Marge réservée pour le retour au point de départ. Transfert non confirmé.","logistics");}
  const chosen=profile?.selected_event,wish=profile?.event_wish;
  const event=chosen?.date===date?{name:chosen.title,city:chosen.city,source:"published"}:wish?.date===date?{name:wish.name,city:null,source:"wish"}:null;
  if(event?.name&&!events.some(e=>searchText(e.title)===searchText(event.name))){
@@ -434,9 +434,8 @@ function dailyProgramme(trip,stages,profile,bookings,date){
   add(event.name,match&&type==="stay"?"Événement souhaité sur cette étape · billets et horaires à confirmer.":"Événement souhaité · vérifier le lieu, les horaires et la compatibilité avec les déplacements.","wish");
   if(!match||type!=="stay")warnings.push("Événement à organiser : ne pas considérer sa présence comme garantie.");
  }
- // Full-day reservations or unknown-duration non-hotel entries take precedence over generic activities.
- if(nonHotel.length){add("Programme à ajuster aux réservations","Les réservations existantes sont prioritaires. Leurs durées peuvent être inconnues ; aucun créneau libre n’est présumé.","logistics");}
- else if(type==="stay"&&!returnBuffer&&!event&&active.length===1){
+ // Full-day reservations or unknown-duration non-hotel entries take precedence over suggestions.
+ if(!nonHotel.length&&type==="stay"&&!returnBuffer&&!event&&active.length===1){
   const interests=Array.isArray(profile?.interests)?[...new Set(profile.interests.filter(x=>Object.hasOwn(dayThemes,x)))]:[];
   const stage=active[0],local=destinationCatalog.find(x=>searchText(x.name)===searchText(stage.name));
   const preferred=interests.filter(x=>local?.tags.includes(x)),other=interests.filter(x=>!preferred.includes(x)),themes=[...preferred,...other];

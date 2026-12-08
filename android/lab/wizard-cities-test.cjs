@@ -54,7 +54,17 @@ const fake={
   window.testCreatedTrip=payload;
   throw Object.assign(Error("Enregistrement simulé"),{status:400});
  },
- discoverExperiences:async()=>null,discoverPlaces:async()=>null,
+ discoverExperiences:async(latitude,longitude,kind)=>{
+  (window.testDesignerCalls??=[]).push(latitude);
+  const place=(id,title,kind,tag)=>({id:"node/"+id,title,kind,tag,latitude:latitude+0.001,longitude,
+   sourceUrl:"https://www.openstreetmap.org/node/"+id});
+  const key=Math.round(latitude*100);
+  const places=[place(key*10,"Musée local "+key,"culture","museum")];
+  if(latitude!==2.44)places.push(place(key*10+1,"Hôtel cartographié "+key,"hotel","hotel"));
+  return {status:"ok",source:"OpenStreetMap",kind,radiusMeters:5000,latitude,longitude,
+   observedAt:new Date().toISOString(),places};
+ },
+ discoverPlaces:async()=>null,
  discoverWikidataHotels:async(latitude,longitude)=>({status:"ok",source:"Wikidata",latitude,longitude,radiusMeters:5000,observedAt:new Date().toISOString(),places:[{id:"Q123",title:"Hôtel documenté (fixture)",latitude,longitude,sourceUrl:"https://www.wikidata.org/wiki/Q123"}]})
 };
 (async()=>{
@@ -62,6 +72,7 @@ const fake={
  const browser=await chromium.launch(options);
  try{
   const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(75000);
   page.on("pageerror",e=>console.error(e.message));
   await page.route("**/*",route=>{
    const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
@@ -82,6 +93,8 @@ const fake={
   await page.getByLabel("Dernier mois possible").fill("2099-02");
   await page.getByLabel("Durée souhaitée (nuits)").fill("12");
   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
+  await page.getByRole("button",{name:"Standard",exact:true}).click();
   await page.getByRole("button",{name:"Séjour à étapes",exact:true}).click();
   await page.getByRole("button",{name:"Voir les propositions",exact:true}).click();
   for(const name of ["Bogotá","Cali"])await page.getByRole("button",{name:"Choisir "+name,exact:true}).click();
@@ -96,8 +109,17 @@ const fake={
   assert.deepEqual(await page.locator(".route-timeline .route-node strong").allTextContents(),["Bogotá","Cali","Popayán"]);
   const timeline=page.locator(".route-timeline .route-node strong");
   await page.getByText("Voiture suggérée.",{exact:true}).waitFor();
+  await page.getByText("Retour · Popayán → Bogotá",{exact:true}).waitFor();
+  await page.waitForFunction(()=>window.testRoadCalls?.length===3);
+  await page.waitForFunction(()=>window.testDesignerCalls?.includes(4.71));
+  assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   assert.equal(await page.getByRole("heading",{name:"Sécurité",exact:true}).count(),0);
-  assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44]]);
+  assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44],[2.44,4.71]]);
+  await page.getByText("Modifier le budget",{exact:true}).click();
+  const budget=page.getByLabel("Budget total pour tous les voyageurs",{exact:true});
+  await budget.fill("2500");
+  await budget.press("Tab");
+  await page.locator(".itinerary-budget-allocation").getByText(/Budget indiqué.*2.*500/).waitFor();
   const duration=page.getByLabel("Trajet depuis Bogotá (minutes, facultatif)");
   await duration.fill("777");
   await page.getByRole("button",{name:"Monter Popayán",exact:true}).click();
@@ -120,18 +142,23 @@ const fake={
   assert.equal(await duration.inputValue(),"777");
   await page.waitForFunction(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
   assert.equal(await page.evaluate(()=>window.testRoadCalls.filter(([from,to])=>from===4.71&&to===3.45).length),1);
-  await page.getByRole("button",{name:"Valider cet itinéraire et lancer les recherches",exact:true}).click();
+  await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  await page.getByText("Modifier les choix par étape",{exact:true}).click();
   const first=page.locator(".designer-stage").first();
   await first.getByText("Hôtel documenté (fixture)",{exact:true}).waitFor();
   await first.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
   await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
+  await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel cartographié 471",{exact:true}).waitFor();
+  await page.locator(".designer-programme").getByText("Musée local 345",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await page.waitForFunction(()=>Boolean(window.testCreatedTrip));
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
-  console.log("PASS: Colombia multi-city, drag and keyboard reordering, background transport, saved first city and hotel fallback.");
+  assert.equal(payload.p_preferences.budget,2500);
+  console.log("PASS: Colombia multi-city, preserved manual order, automatic budget, return transport, preslected hotels and activities, optional fallback and explicit save.");
 
   async function newTrip(){
    await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");

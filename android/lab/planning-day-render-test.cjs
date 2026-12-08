@@ -11,13 +11,29 @@ const events=[
  {id:"market",day:"2027-04-16",title:"Marché du quartier",kind:"activity"},
  {id:"hotel",day:trip.start_date,end_day:trip.end_date,title:"Hôtel de test",kind:"hotel"}
 ].map(x=>({...x,destination_id:stage.id,confidence:"confirmed"}));
+const fake={
+ connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},
+ trips:async()=>[TRIP],destinations:async()=>[STAGE],
+ reservationData:async()=>({events:EVENTS,sources:[]}),getPreferences:async()=>null,
+ tripBudget:()=>new Promise((resolve,reject)=>{globalThis.failBudget=()=>reject(Error("Fixture budget indisponible"))}),
+ destinationBrief:async()=>null,searchLocations:async()=>null,discoverExperiences:async()=>null,
+ discoverPlaces:async(latitude,longitude,language)=>{
+  globalThis.testDiscoveryCalls=(globalThis.testDiscoveryCalls||0)+1;
+  const place=(id,title,offset)=>({id:String(id),title,description:"musée historique",latitude:latitude+offset,
+   longitude,sourceUrl:"https://"+language+".wikipedia.org/?curid="+id});
+  return {status:"ok",source:"Wikipedia",language,radiusMeters:10000,latitude,longitude,
+   observedAt:new Date().toISOString(),places:[place(1,"Musée des arts",0.001),place(2,"Musée du port",0.002)]};
+ }
+};
 const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]}:{};
 (async()=>{const browser=await chromium.launch(options);try{
  const page=await browser.newPage({viewport:{width:393,height:854},colorScheme:"dark"});
  await page.route("**/*",route=>{
   const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
   const file=path.join(root,u.pathname.split("/assets/lab/")[1]);
-  if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:'globalThis.LabAuth={connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(flexible?[]:events)+',sources:[]}),getPreferences:async()=>null,tripBudget:()=>new Promise((resolve,reject)=>{globalThis.failBudget=()=>reject(Error("Fixture budget indisponible"))}),destinationBrief:async()=>null,searchLocations:async()=>null};'});
+  if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",
+   body:"const TRIP="+JSON.stringify(trip)+",STAGE="+JSON.stringify(stage)+",EVENTS="+JSON.stringify(flexible?[]:events)
+    +";globalThis.LabAuth={"+Object.entries(fake).map(([k,v])=>k+":"+v.toString()).join(",")+"};"});
   return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
  });
  await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
@@ -50,11 +66,28 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 2 / 4");
  await page.getByRole("heading",{name:"Horaires à confirmer",exact:true}).waitFor();
  await page.getByText("Marché du quartier",{exact:false}).first().waitFor();
+ assert.equal(await page.locator(".daily-visit-plan").count(),0);
  await page.getByRole("button",{name:"Toutes les réservations",exact:true}).click();
  assert.equal(await page.locator(".planning-navigation").isVisible(),false);
  await page.getByRole("button",{name:"Jour par jour",exact:true}).click();
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 2 / 4");
+ await page.getByRole("button",{name:/samedi 17 avril/}).click();
+ const plan=page.locator(".daily-visit-plan");
+ await plan.getByRole("heading",{name:"Parcours suggéré",exact:true}).waitFor();
+ assert.deepEqual(await plan.locator("ol li").allTextContents(),["Musée des arts","Musée du port"]);
+ assert.equal(await page.getByText(/Idée à rechercher/).count(),0);
+ await plan.getByText("Ajuster les durées et les marges",{exact:true}).click();
+ await plan.getByLabel("Fin de la plage souhaitée").fill("10:00");
+ await plan.getByLabel("Fin de la plage souhaitée").press("Tab");
+ await plan.getByText(/Le parcours dépasse cette plage/).waitFor();
+ await page.getByRole("button",{name:/vendredi 16 avril/}).click();
+ assert.equal(await plan.count(),0);
+ await page.getByRole("button",{name:/samedi 17 avril/}).click();
+ await plan.getByRole("heading",{name:"Parcours suggéré",exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.testDiscoveryCalls),1);
  await page.getByRole("button",{name:/dimanche 18 avril/}).click();
  await page.getByText("Départ de l’hôtel",{exact:true}).waitFor();
+ assert.equal(await plan.count(),0);
  console.log("PASS: saved trip day-by-day, chronological times, foldable cards, unstamped events and checkout, with a failing budget connection.");
+ console.log("PASS: free day is filled automatically with a sourced visit route, recalculates on input and reuses the catalogue.");
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
