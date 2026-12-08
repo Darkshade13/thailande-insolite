@@ -64,6 +64,22 @@ const fake={
   return {status:"ok",source:"OpenStreetMap",kind,radiusMeters:5000,latitude,longitude,
    observedAt:new Date().toISOString(),places};
  },
+ hotelSandbox:async request=>{
+  const live={mode:"live",provider:"LiteAPI"};
+  if(request.action==="availability-status")return {...live,status:"ready"};
+  if(request.action==="hotel-photos")return {...live,status:"ok",id:request.id,
+   photos:["https://static.cupid.travel/hotels/101.jpg","https://static.cupid.travel/hotels/102.jpg"]};
+  if(request.action!=="availability")throw Error("unexpected supplier request");
+  window.testHotelRequest=request;
+  const offset=request.offsets.includes(1)?1:0;
+  const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
+  return {...live,status:"ok",currency:request.currency,offset,observedAt:new Date().toISOString(),
+   legs:request.stages.map(stage=>({checkin:shift(stage.checkin),checkout:shift(stage.checkout),
+    offers:offset?Array.from({length:8},(_,i)=>({id:"lp"+i,
+     name:i?"Hôtel de test "+i:"Collection O 83775 Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",
+     amount:350+25*i,photo:"https://static.cupid.travel/hotels/101.jpg",rating:8.7,reviews:100,
+     latitude:stage.latitude,longitude:stage.longitude})):[]}))};
+ },
  discoverPlaces:async()=>null,
  discoverWikidataHotels:async(latitude,longitude)=>({status:"ok",source:"Wikidata",latitude,longitude,radiusMeters:5000,observedAt:new Date().toISOString(),places:[{id:"Q123",title:"Hôtel documenté (fixture)",latitude,longitude,sourceUrl:"https://www.wikidata.org/wiki/Q123"}]})
 };
@@ -80,6 +96,9 @@ const fake={
    if(f.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:"const CITIES="+JSON.stringify(cities)+";globalThis.LabAuth={"+Object.entries(fake).map(([k,v])=>k+":"+v.toString()).join(",")+"};"});
    return fs.existsSync(f)?route.fulfill({path:f}):route.fulfill({status:404});
   });
+  await page.route("https://static.cupid.travel/hotels/*.jpg",route=>route.fulfill({
+   contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aalsAAAAASUVORK5CYII=","base64")
+  }));
   await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
   await page.locator("input[type=email]").fill("fake@example.invalid");
   await page.locator("input[type=password]").fill("fixture");
@@ -143,12 +162,8 @@ const fake={
   await page.waitForFunction(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
   assert.equal(await page.evaluate(()=>window.testRoadCalls.filter(([from,to])=>from===4.71&&to===3.45).length),1);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
-  await page.getByText("Modifier les choix par étape",{exact:true}).click();
-  const first=page.locator(".designer-stage").first();
-  await first.getByText("Hôtel documenté (fixture)",{exact:true}).waitFor();
-  await first.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
-  await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
-  await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel cartographié 471",{exact:true}).waitFor();
+  await page.getByText("La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.",{exact:true}).waitFor();
+  assert.equal(await page.getByText("Hôtel documenté (fixture)",{exact:true}).count(),0);
   await page.locator(".designer-programme").getByText("Musée local 345",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
@@ -158,7 +173,7 @@ const fake={
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
   assert.equal(payload.p_preferences.budget,2500);
-  console.log("PASS: Colombia multi-city, preserved manual order, automatic budget, return transport, preslected hotels and activities, optional fallback and explicit save.");
+  console.log("PASS: Colombia multi-city, preserved manual order, automatic budget, return transport, automatic activities and no unverified hotel in month mode.");
 
   async function newTrip(){
    await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
@@ -235,5 +250,59 @@ const fake={
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await matches.allTextContents(),[recommendation]);
   console.log("PASS: the country lookup recommends a single verified city when the local catalog has no match.");
+
+  await newTrip();
+  await page.setViewportSize({width:320,height:780});
+  await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
+  await page.getByRole("button",{name:/Alicante · Espagne/}).click();
+  await page.getByRole("button",{name:"± 3 jours",exact:true}).click();
+  await page.getByRole("button",{name:"Mois suivant",exact:true}).click();
+  await page.locator(".calendar .cal-day").nth(9).click();
+  await page.locator(".calendar .cal-day").nth(14).click();
+  await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  await page.getByRole("button",{name:"Prix",exact:true}).click();
+  await stay.click();
+  await proposals.click();
+  await city.waitFor();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
+  await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  const hotels=page.locator(".wizard-verified-hotels");
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).click();
+  await hotels.getByText(/Disponibilité trouvée aux dates suivantes/).waitFor();
+  assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
+  const featured=hotels.locator(".verified-hotel-card").first();
+  assert.equal(await featured.getByRole("heading").textContent(),"Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port");
+  assert(await featured.getByRole("heading").evaluate(h=>h.scrollWidth<=h.clientWidth));
+  assert(await featured.getByText(/Tarif privilégié.*8.7\/10/).isVisible());
+  await page.waitForFunction(()=>document.querySelectorAll(".verified-hotel-card img").length===2&&
+   [...document.querySelectorAll(".verified-hotel-card img")].every(img=>img.complete&&img.naturalWidth>0));
+  assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),1);
+  assert(await hotels.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  await hotels.getByRole("button",{name:"Adopter ces dates",exact:true}).click();
+  await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  await hotels.getByText("Autres hôtels disponibles",{exact:true}).click();
+  await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).waitFor();
+  assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
+  await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).click();
+  assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),8);
+  assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  await page.waitForFunction(()=>Boolean(window.testCreatedTrip));
+  const checked=await page.evaluate(()=>{
+   const payload=window.testCreatedTrip,request=window.testHotelRequest;
+   const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id));
+   return {payload,request,pending};
+  });
+  const [bookedStage]=checked.payload.p_preferences.itinerary_draft.stops;
+  assert.equal(checked.payload.p_trip.p_start,checked.request.stages[0].checkin);
+  assert.notEqual(bookedStage.arrival,checked.payload.p_trip.p_start);
+  const booking=checked.pending.find(x=>x.p_kind==="hotel");
+  assert.equal(booking.p_day,bookedStage.arrival);
+  assert.equal(booking.p_end_day,bookedStage.departure);
+  assert.equal(booking.p_confirmed,false);
+  assert.equal(booking.p_expense,null);
+  console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
