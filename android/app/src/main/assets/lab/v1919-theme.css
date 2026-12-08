@@ -259,3 +259,7 @@ body>header img{width:min(43vw,180px);max-height:54px}
 
 .documents-panel .document-upload-feedback:empty,.documents-panel>p:empty{margin:0;padding:0}
 .documents-panel .ev170-private-entry>button{min-height:44px}
+
+#onlinePanel .vault-panel .checklist-tasks label{align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ev-screen-control);background:var(--inner)}
+#onlinePanel .vault-panel .checklist-tasks .checklist-progress{font-size:13px;color:var(--muted)}
+#onlinePanel .vault-panel .checklist-completed{padding:0 10px}
