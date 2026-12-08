@@ -27,6 +27,8 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.locator(".journey-card").click();
  await page.getByRole("button",{name:"Mon voyage",exact:true}).click();
  await page.getByRole("heading",{name:"Fil de la journée",exact:true}).waitFor({timeout:5000});
+ const order=await page.locator("#onlinePanel").evaluate(panel=>[...panel.children].filter(x=>x.matches(".planning-tabs,.planning-navigation,.planning-filters")).map(x=>x.className.split(" ").find(c=>c.startsWith("planning-"))));
+ assert.deepEqual(order,["planning-tabs","planning-navigation","planning-filters"]);
  if(flexible){
   assert.equal(await page.locator(".planning-day-counter").textContent(),"Dates flexibles");
   assert.equal(await page.locator(".day-tile").count(),31);
@@ -52,6 +54,7 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.getByText("Marché du quartier",{exact:false}).first().waitFor();
  await page.getByRole("button",{name:"Toutes les réservations",exact:true}).click();
  assert.equal(await page.locator(".planning-navigation").isVisible(),false);
+ assert.equal(await page.locator(".planning-filters").isVisible(),true);
  await page.getByRole("button",{name:"Jour par jour",exact:true}).click();
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 2 / 4");
  await page.getByRole("button",{name:/dimanche 18 avril/}).click();
