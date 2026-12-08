@@ -2,6 +2,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright");
 const root=path.join(__dirname,"../app/src/main/assets/lab");
 const trip={id:"11111111-1111-4111-8111-111111111111",title:"Lisbonne",destination:"Lisbonne",date_mode:"exact",start_date:"2027-04-15",end_date:"2027-04-18",currency:"EUR",timezone:"Europe/Lisbon"};
+const flexible=process.env.QA_FLEX==="1";
+if(flexible)Object.assign(trip,{date_mode:"month",start_date:null,end_date:null,window_start:"2028-07-01",window_end:"2028-07-31"});
 const stage={id:"test-stage",name:"Lisbonne",position:0,arrival_date:trip.start_date,departure_date:trip.end_date,timezone:trip.timezone,currency:trip.currency};
 const events=[
  {id:"visit",day:trip.start_date,title:"Visite du musée",kind:"activity",local_time:"13:30",notes:"Entrée côté cour"},
@@ -15,7 +17,7 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.route("**/*",route=>{
   const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
   const file=path.join(root,u.pathname.split("/assets/lab/")[1]);
-  if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:'globalThis.LabAuth={connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:()=>new Promise((resolve,reject)=>{globalThis.failBudget=()=>reject(Error("Fixture budget indisponible"))}),destinationBrief:async()=>null,searchLocations:async()=>null};'});
+  if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:'globalThis.LabAuth={connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(flexible?[]:events)+',sources:[]}),getPreferences:async()=>null,tripBudget:()=>new Promise((resolve,reject)=>{globalThis.failBudget=()=>reject(Error("Fixture budget indisponible"))}),destinationBrief:async()=>null,searchLocations:async()=>null};'});
   return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
  });
  await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
@@ -25,6 +27,19 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.locator(".journey-card").click();
  await page.getByRole("button",{name:"Mon voyage",exact:true}).click();
  await page.getByRole("heading",{name:"Fil de la journée",exact:true}).waitFor({timeout:5000});
+ if(flexible){
+  assert.equal(await page.locator(".planning-day-counter").textContent(),"Dates flexibles");
+  assert.equal(await page.locator(".day-tile").count(),31);
+  assert.equal(await page.locator(".planning-day-heading h2").textContent(),"samedi 1 juillet 2028");
+  assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"1");
+  assert.equal(await page.locator(".planning-day-cover").count(),0);
+  await page.getByRole("button",{name:"Jour suivant ›",exact:true}).click();
+  assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"2");
+  assert.equal(await page.locator(".planning-day-heading h2").textContent(),"dimanche 2 juillet 2028");
+  if(process.env.QA_CAPTURE)await page.locator(".planning-navigation").screenshot({path:process.env.QA_CAPTURE});
+  console.log("PASS: flexible dates retain a visible date rail and selected day with no timed stages.");
+  return;
+ }
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 1 / 4");
  assert.equal(await page.locator(".day-tile").count(),4);
  assert.deepEqual(await page.locator(".planning-timeline-row time").allTextContents(),["09:05","13:30"]);
