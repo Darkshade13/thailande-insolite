@@ -63,5 +63,36 @@ const fake={
   await first.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
   await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
   console.log("PASS: Colombia multi-city and manual lookup, itinerary, Android route definitions and fallback hotel selection in the live application UI with simulated services.");
+
+  await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
+  await page.locator("input[type=email]").fill("fake@example.invalid");
+  await page.locator("input[type=password]").fill("fixture");
+  await page.getByRole("button",{name:"Se connecter",exact:true}).click();
+  await page.getByRole("button",{name:"Créer un voyage",exact:true}).click();
+  const destination=page.getByLabel("Où rêves-tu de partir ?");
+  await destination.fill("Tokyo");
+  await page.getByRole("button",{name:"Tokyo · Japon",exact:true}).click();
+  await page.getByRole("button",{name:"Par mois",exact:true}).click();
+  await page.getByLabel("Premier mois possible").fill("2099-01");
+  await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
+  const budget=page.getByLabel("Budget total pour tous les voyageurs (facultatif)");
+  await budget.fill("2740");
+  const model=require(path.join(root,"model.js"));
+  const profile={adults:2,children:0,budget:2740,budget_currency:"EUR",origin:"Toulouse",comfort:"any"};
+  const format=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+  const estimateFor=city=>format.format(model.planningBudget({destination:city,period:{nights:7}},profile).suggested);
+  const estimate=page.locator(".budget-advice strong");
+  assert.equal(await estimate.innerText(),estimateFor("Tokyo"));
+  await page.getByRole("button",{name:"Voir les propositions",exact:true}).click();
+  assert.equal(await page.getByLabel("Première ville").inputValue(),"Tokyo");
+  await page.getByRole("button",{name:"Modifier les destinations et dates",exact:true}).click();
+  await destination.fill("Alicante");
+  await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).click();
+  await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  assert.notEqual(estimateFor("Tokyo"),estimateFor("Alicante"));
+  assert.equal(await estimate.innerText(),estimateFor("Alicante"));
+  assert.equal(await budget.inputValue(),"2740");
+  console.log("PASS: Tokyo "+estimateFor("Tokyo")+" → Alicante "+estimateFor("Alicante")+", manual budget preserved.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
