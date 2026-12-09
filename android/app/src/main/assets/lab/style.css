@@ -76,12 +76,12 @@ button.primary{min-height:48px}
 .journey-menu small{font-size:12px;line-height:1.35}
 .journey-back{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;color:var(--gold);padding-left:0}
 .wizard-progress{margin:0 0 20px}
-.wizard-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.wizard-bars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .wizard-bars span{height:5px;background:var(--line);border-radius:5px}
-.wizard-bars .reached{background:var(--gold)}
+.wizard-bars .reached{background:var(--navaccent,var(--gold))}
 .wizard-label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 .wizard-label strong{font-size:14px}
-.wizard-label small{font-variant-numeric:tabular-nums}
+.wizard-label small{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
 .wizard-stage{min-width:0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--soft-shadow)}
 .wizard-stage .panel{background:var(--inner);box-shadow:none;padding:14px}
 .wizard-stage .date-section{margin:16px 0}
