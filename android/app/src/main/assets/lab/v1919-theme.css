@@ -269,3 +269,6 @@ body>header img{width:min(43vw,180px);max-height:54px}
 #onlinePanel .account-trip-settings button{width:100%;min-height:44px}
 #onlinePanel .account-security.panel{margin-top:0}
 #onlinePanel .account-legal>summary{min-height:44px;align-content:center}
+
+#onlinePanel .trip-select-trigger,#onlinePanel .trip-selection-bar button,#onlinePanel .library-tools button{min-height:44px}
+#onlinePanel .trip-select-trigger{border-color:var(--gold);background:var(--inner)}
