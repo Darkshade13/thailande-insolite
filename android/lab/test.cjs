@@ -18,6 +18,36 @@ const v19Rows=[{id:"a",title:"Hôtel Tokyo",amount:250,currency:"EUR",paid_amoun
 
 const profile={adults:"2",children:"0",budget:"3000",budget_currency:"eur",origin:" Toulouse ",pace:"balanced",comfort:"premium",priority:"experiences",interests:["nature","food","nature"],notes:""};assert.deepEqual(M.tripPreferences(profile),{...profile,adults:2,children:0,budget:3000,budget_currency:"EUR",origin:"Toulouse",interests:["nature","food"]});assert.equal(M.tripPreferences({...profile,budget:""}).budget,null);assert.throws(()=>M.tripPreferences({...profile,adults:0}));assert.throws(()=>M.tripPreferences({...profile,interests:["invalid"]}));console.log("PASS: trip profile validation");
 
+{
+ const fs = require("node:fs");
+ const path = require("node:path");
+ const vm = require("node:vm");
+ const storage = new Map();
+ let account = "first-account";
+ const sandbox = {
+  LabModel: M,
+  LabAuth: {localAccountId: () => account},
+  document: {documentElement: {dataset: {}}},
+  matchMedia: () => ({matches: false, addEventListener() {}}),
+  localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)}
+ };
+ const app = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/lab/app.js"), "utf8");
+ vm.runInNewContext(app, sandbox);
+ const key = "evasion-travel-habits-v1:" + account;
+ storage.set(key, JSON.stringify({origins: [{name: "Toulouse", count: 3}], adults: 2, children: 0, currency: "EUR"}));
+ const legacy = sandbox.travelHabits();
+ assert.equal(legacy.origins[0].name, "Toulouse");
+ assert.equal(legacy.pinnedOrigins.length, 0);
+ assert(sandbox.saveTravelHabits({...legacy, pinnedOrigins: ["Lyon", "lyon"]}));
+ assert.deepEqual(Array.from(sandbox.travelHabits().pinnedOrigins), ["Lyon"]);
+ sandbox.rememberTravelHabits({origin: "Toulouse", adults: 2, children: 0, budget_currency: "EUR"});
+ assert.equal(sandbox.travelHabits().origins[0].count, 4);
+ assert.deepEqual(Array.from(sandbox.travelHabits().pinnedOrigins), ["Lyon"]);
+ account = "other-account";
+ assert.equal(sandbox.travelHabits().pinnedOrigins.length, 0);
+ console.log("PASS: pinned origins preserve legacy histories and stay scoped to the local account");
+}
+
 const budgetTrip={destination:"Tokyo",period:{mode:"exact",start:"2027-04-10",end:"2027-04-24",nights:14}},bp=M.tripPreferences(profile),ctx=M.budgetContext(budgetTrip,bp),now=1000000000;const market={context:ctx,observedAt:now,tiers:[{level:"standard",low:2500,median:3000,high:3500,sampleCount:4,complete:true,sources:["https://a.example","https://b.example"]},{level:"premium",low:4000,median:4500,high:5500,sampleCount:4,complete:true,sources:["https://a.example","https://b.example"]}]};assert.equal(M.budgetDiagnostic(budgetTrip,bp).status,"unverified");let bd=M.budgetDiagnostic(budgetTrip,bp,market,now);assert.equal(bd.status,"below");assert.equal(bd.alternative,"standard");assert.equal(bd.additional,1500);assert.equal(bd.perTraveler,1500);assert.equal(M.budgetDiagnostic(budgetTrip,{...bp,budget:4200},market,now).status,"tight");assert.equal(M.budgetDiagnostic(budgetTrip,{...bp,budget:4500},market,now).status,"within");assert.equal(M.budgetDiagnostic({...budgetTrip,destination:"Kyoto"},bp,market,now).status,"unverified");assert.equal(M.budgetDiagnostic(budgetTrip,bp,market,now+73*3600000).status,"unverified");assert.equal(M.budgetDiagnostic(budgetTrip,bp,{...market,tiers:market.tiers.map(t=>({...t,complete:false}))},now).status,"unverified");console.log("PASS: market budget diagnostic, scope, freshness, incomplete data, lower tier and suggested adjustment");
 
 assert.equal(M.destinationMatches("Tokyo")[0].timezone,"Asia/Tokyo");assert.equal(M.destinationMatches("Thaïlande").length,3);assert.equal(M.destinationMatches("Lisbonne, Portugal")[0].currency,"EUR");assert.equal(M.destinationIdeas("known",["Tokyo"],{interests:["food"]})[0].name,"Tokyo");assert.equal(M.destinationIdeas("known",["Ville inconnue"],{interests:[]})[0].catalog,false);assert(M.destinationIdeas("compare",["Japon","Portugal"],{interests:["culture"]}).some(x=>x.name==="Lisbonne"));assert(M.destinationIdeas("open",[],{interests:["beach","nature"]}).every(x=>x.score>=1));console.log("PASS: known/compare/open destination selection, country matches, metadata, custom fallback and interest ranking");
