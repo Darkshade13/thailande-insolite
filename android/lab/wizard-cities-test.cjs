@@ -21,6 +21,43 @@ const fake={
  roadRoute:async()=>null,discoverExperiences:async()=>null,discoverPlaces:async()=>null,
  discoverWikidataHotels:async(latitude,longitude)=>({status:"ok",source:"Wikidata",latitude,longitude,radiusMeters:5000,observedAt:new Date().toISOString(),places:[{id:"Q123",title:"Hôtel documenté (fixture)",latitude,longitude,sourceUrl:"https://www.wikidata.org/wiki/Q123"}]})
 };
+async function checkUnsupportedBudgetCurrency(page){
+ await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
+ await page.locator("input[type=email]").fill("fake@example.invalid");
+ await page.locator("input[type=password]").fill("fixture");
+ await page.getByRole("button",{name:"Se connecter",exact:true}).click();
+ await page.getByRole("button",{name:"Créer un voyage",exact:true}).click();
+ await page.getByLabel("Où rêves-tu de partir ?").fill("Tokyo");
+ await page.getByRole("button",{name:"Tokyo · Japon",exact:true}).click();
+ await page.getByRole("button",{name:"Par mois",exact:true}).click();
+ await page.getByLabel("Premier mois possible").fill("2099-01");
+ await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+ await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
+ const budget=page.getByLabel("Budget total pour tous les voyageurs (facultatif)");
+ const currency=page.getByRole("textbox",{name:"Devise du budget",exact:true});
+ await budget.fill("120000");
+ await currency.fill("JPY");
+
+ async function openRoute(){
+  await page.getByRole("button",{name:"Voir les propositions",exact:true}).click();
+  await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
+ }
+ await openRoute();
+ const estimate=page.locator(".itinerary-budget");
+ const allocation=page.locator(".itinerary-budget-allocation");
+ const amount=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"JPY"}).format(120000);
+ assert(await estimate.getByText("Fourchette indicative indisponible en JPY. Elle est calculée en EUR.",{exact:true}).isVisible());
+ assert.equal(await estimate.locator("strong").count(),0);
+ assert(await allocation.getByText("Budget indiqué · "+amount,{exact:true}).isVisible());
+ await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+ assert.equal(await budget.inputValue(),"120000");
+ assert.equal(await currency.inputValue(),"JPY");
+ await currency.fill("EUR");
+ await openRoute();
+ assert(await estimate.locator("strong").isVisible());
+ assert(await allocation.getByText("Disponible pour les étapes",{exact:false}).isVisible());
+ console.log("PASS: itinerary explains the JPY limitation, preserves the manual amount and shows the EUR range again.");
+}
 (async()=>{
  const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]}:{};
  const browser=await chromium.launch(options);
@@ -33,6 +70,7 @@ const fake={
    if(f.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:"const CITIES="+JSON.stringify(cities)+";globalThis.LabAuth={"+Object.entries(fake).map(([k,v])=>k+":"+v.toString()).join(",")+"};"});
    return fs.existsSync(f)?route.fulfill({path:f}):route.fulfill({status:404});
   });
+  await checkUnsupportedBudgetCurrency(page);
   await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
   await page.locator("input[type=email]").fill("fake@example.invalid");
   await page.locator("input[type=password]").fill("fixture");
