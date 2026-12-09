@@ -26,8 +26,15 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   };
   const nav=async name=>page.locator("#tripBottomNav").getByRole("button",{name,exact:true}).click();
   const more=async name=>{await nav("Plus");await nav(name)};
+  const checkImage=async selector=>{
+   const naturalWidth=await page.locator(selector).evaluate(async image=>{
+    await image.decode();
+    return image.naturalWidth;
+   },undefined,{timeout:5000});
+   assert(naturalWidth>0,selector+" did not decode");
+  };
   await page.goto(url);
-  if(fs.existsSync(path.join(root,"logo.png")))await page.waitForFunction(()=>document.querySelector("body>header img")?.naturalWidth>0);
+  if(fs.existsSync(path.join(root,"logo.png")))await checkImage("body>header img");
   await check("connexion",".access-card");
   await page.locator("input[type=email]").fill("fake@example.invalid");
   await page.locator("input[type=password]").fill("fixture");
@@ -107,7 +114,7 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   const preview=files.getByRole("button",{name:"Aperçu",exact:true});
   assert((await preview.boundingBox()).height>=44);
   await preview.click();
-  await page.waitForFunction(()=>document.querySelector(".ev185-preview-content img")?.naturalWidth>0);
+  await checkImage(".ev185-preview-content img");
   await page.getByRole("button",{name:"Fermer l’aperçu"}).click();
   assert.equal(await page.locator(".ev185-document-preview").count(),0);
   await upload.getByRole("button",{name:"Ajouter le document",exact:true}).click();
