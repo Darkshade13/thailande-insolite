@@ -1,2 +1,3 @@
-Version Lab 21.1.12 demandée pour vérifier le planning jour par jour sur Samsung.
-Conserver les correctifs cumulés et la signature Lab. Vérifier les dates fixes et flexibles.
+Version Lab 21.1.13 demandée pour le test sur Samsung.
+Inclure les retouches du relais, le parcours court, le recalcul du budget, les départs favoris et l’explication de la limite EUR.
+Conserver la signature Lab et vérifier le démarrage de l’APK signé sur Android API 35.

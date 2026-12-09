@@ -276,6 +276,53 @@ const fake={
   console.log("PASS: known single city goes from preferences to itinerary after the early official warning; a staged stay still opens city selection.");
 
   await newTrip();
+  const knownDestination=page.getByLabel("Où rêves-tu de partir ?");
+  await knownDestination.fill("Tokyo");
+  await page.getByRole("button",{name:"Tokyo · Japon",exact:true}).click();
+  await page.locator(".known-destination-advice").getByRole("checkbox",{name:/pris connaissance/}).check();
+  await preferences("7");
+  const manualBudget=page.getByLabel("Budget total pour tous les voyageurs (facultatif)");
+  const manualCurrency=page.getByRole("textbox",{name:"Devise du budget",exact:true});
+  const amount=page.locator(".budget-advice strong");
+  await manualBudget.fill("2740");
+  const expectedBudget=city=>{
+   const model=require(path.join(root,"model.js"));
+   const profile={adults:2,children:0,budget:2740,budget_currency:"EUR",origin:"Toulouse",comfort:"any"};
+   const number=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+   return number.format(model.planningBudget({destination:city,period:{nights:7}},profile).suggested);
+  };
+  assert.equal(await amount.innerText(),expectedBudget("Tokyo"));
+  await stay.click();
+  await directItinerary.click();
+  assert.deepEqual(await matches.allTextContents(),["Tokyo"]);
+  await page.getByRole("button",{name:"Modifier la destination ou les dates",exact:true}).click();
+  await knownDestination.fill("Alicante");
+  await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).click();
+  await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  assert.notEqual(expectedBudget("Tokyo"),expectedBudget("Alicante"));
+  assert.equal(await amount.innerText(),expectedBudget("Alicante"));
+  assert.equal(await manualBudget.inputValue(),"2740");
+  console.log("PASS: changing a known city from Tokyo to Alicante refreshes the suggested budget and preserves the manual 2740 EUR.");
+
+  await manualBudget.fill("120000");
+  await manualCurrency.fill("JPY");
+  await directItinerary.click();
+  const itineraryEstimate=page.locator(".itinerary-budget");
+  const allocation=page.locator(".itinerary-budget-allocation");
+  await itineraryEstimate.getByText("Fourchette indicative indisponible en JPY. Elle est calculée en EUR.",{exact:true}).waitFor();
+  assert.equal(await itineraryEstimate.locator("strong").count(),0);
+  const manualYen=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"JPY"}).format(120000);
+  await allocation.getByText("Budget indiqué · "+manualYen,{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+  assert.equal(await manualBudget.inputValue(),"120000");
+  assert.equal(await manualCurrency.inputValue(),"JPY");
+  await manualCurrency.fill("EUR");
+  await directItinerary.click();
+  await itineraryEstimate.locator("strong").waitFor();
+  await allocation.getByText("Disponible pour les étapes",{exact:false}).waitFor();
+  console.log("PASS: JPY explains the missing estimate, preserves the entered amount, and switching to EUR restores the range.");
+
+  await newTrip();
   await page.setViewportSize({width:320,height:780});
   await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
   await page.getByRole("button",{name:/Alicante · Espagne/}).click();

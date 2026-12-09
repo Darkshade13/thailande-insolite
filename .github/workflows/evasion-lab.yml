@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Evasion-Lab-V21.1.12-photo-render-QA
+          name: Evasion-Lab-V21.1.13-photo-render-QA
           path: |
             ${{ runner.temp }}/evasion-photo-render.png
             ${{ runner.temp }}/evasion-library-render.png
@@ -112,7 +112,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
-          grep -Fq "package: name='com.evasion.lab' versionCode='21112' versionName='21.1.12-lab'" /tmp/lab-badging.txt
+          grep -Fq "package: name='com.evasion.lab' versionCode='21113' versionName='21.1.13-lab'" /tmp/lab-badging.txt
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
@@ -125,12 +125,12 @@ jobs:
           for asset in cloud-ui.js v1919-theme.css; do
             unzip -p "$APK" "assets/lab/$asset" | cmp - "android/app/src/main/assets/lab/$asset"
           done
-          cp "$APK" dist/Evasion-Lab-V21.1.12.apk
-          sha256sum dist/Evasion-Lab-V21.1.12.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/Evasion-Lab-V21.1.13.apk
+          (cd dist && sha256sum Evasion-Lab-V21.1.13.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V21.1.12
+          name: Evasion-Lab-V21.1.13
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -146,7 +146,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.12.apk | cmp - dist/Evasion-Lab-V21.1.12.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.13.apk | cmp - dist/Evasion-Lab-V21.1.13.apk; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
@@ -155,3 +155,47 @@ jobs:
           done
           echo "::error::The uploaded APK is not retrievable through the GitHub API."
           exit 1
+
+  android-smoke:
+    name: Android startup (signed APK)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Evasion-Lab-V21.1.13
+          path: signed-lab
+      - name: Verify the signed Lab archive
+        working-directory: signed-lab
+        run: sha256sum --check SHA256SUMS.txt
+      - name: Enable hardware virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise the signed APK on Android API 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash android/lab/device-smoke.sh signed-lab/Evasion-Lab-V21.1.13.apk device-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Evasion-Lab-V21.1.13-Android-QA
+          path: device-qa/
+          if-no-files-found: warn
+          retention-days: 7
