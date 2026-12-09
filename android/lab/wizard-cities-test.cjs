@@ -190,6 +190,7 @@ const fake={
    await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
   }
   const proposals=page.getByRole("button",{name:"Voir les propositions",exact:true});
+  const directItinerary=page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true});
   const stay=page.getByRole("button",{name:"Séjour sur place",exact:true});
   const city=page.getByLabel("Ville du séjour");
   const matches=page.locator(".route-timeline .route-node strong");
@@ -252,6 +253,29 @@ const fake={
   console.log("PASS: the country lookup recommends a single verified city when the local catalog has no match.");
 
   await newTrip();
+  await page.getByLabel("Où rêves-tu de partir ?").fill("Tokyo");
+  await page.getByRole("button",{name:"Tokyo · Japon",exact:true}).click();
+  const earlyAdvice=page.locator(".known-destination-advice");
+  await earlyAdvice.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).waitFor();
+  assert(await earlyAdvice.getByText(/Motif publié par le FCDO.*simulated alert/).isVisible());
+  await preferences("7");
+  await stay.click();
+  await directItinerary.click();
+  await page.getByText("Consulte l’avertissement affiché sous la ville retenue.",{exact:true}).waitFor();
+  assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 2 sur 5");
+  await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
+  await directItinerary.click();
+  assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 4 sur 5");
+  assert.deepEqual(await matches.allTextContents(),["Tokyo"]);
+  assert.equal(await page.locator(".destination-suggestion").count(),0);
+  await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+  assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 2 sur 5");
+  await page.getByRole("button",{name:"Séjour à étapes",exact:true}).click();
+  await proposals.click();
+  assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
+  console.log("PASS: known single city goes from preferences to itinerary after the early official warning; a staged stay still opens city selection.");
+
+  await newTrip();
   await page.setViewportSize({width:320,height:780});
   await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
   await page.getByRole("button",{name:/Alicante · Espagne/}).click();
@@ -262,10 +286,9 @@ const fake={
   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
   await page.getByRole("button",{name:"Prix",exact:true}).click();
   await stay.click();
-  await proposals.click();
-  await city.waitFor();
-  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
-  await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
+  await directItinerary.click();
+  assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 4 sur 5");
+  assert.deepEqual(await matches.allTextContents(),["Alicante"]);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
   const hotels=page.locator(".wizard-verified-hotels");
   await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
