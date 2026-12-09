@@ -18,6 +18,24 @@ const v19Rows=[{id:"a",title:"Hôtel Tokyo",amount:250,currency:"EUR",paid_amoun
 
 const profile={adults:"2",children:"0",budget:"3000",budget_currency:"eur",origin:" Toulouse ",pace:"balanced",comfort:"premium",priority:"experiences",interests:["nature","food","nature"],notes:""};assert.deepEqual(M.tripPreferences(profile),{...profile,adults:2,children:0,budget:3000,budget_currency:"EUR",origin:"Toulouse",interests:["nature","food"]});assert.equal(M.tripPreferences({...profile,budget:""}).budget,null);assert.throws(()=>M.tripPreferences({...profile,adults:0}));assert.throws(()=>M.tripPreferences({...profile,interests:["invalid"]}));console.log("PASS: trip profile validation");
 
+{
+ const profile={adults:2,children:0,budget:null,budget_currency:"EUR",comfort:"standard",origin:"Toulouse"};
+ const recommend=(interests,nights)=>{
+  const prefs={...profile,interests};
+  const cities=M.destinationIdeas("compare",["Tokyo","Alicante"],prefs);
+  return M.bestStayCity(cities,prefs,nights).name;
+ };
+ assert.equal(recommend(["shopping"],14),"Tokyo");
+ assert.equal(recommend(["beach"],14),"Alicante");
+ assert.equal(recommend(["shopping"],7),"Alicante");
+ const tightBudget={...profile,interests:["shopping"],budget:2000};
+ const cities=M.destinationIdeas("compare",["Tokyo","Alicante"],tightBudget);
+ assert.equal(M.bestStayCity(cities,tightBudget,14).name,"Alicante");
+ assert.equal(tightBudget.budget,2000);
+ assert.equal(M.bestStayCity([{name:"À identifier"}],profile,7),null);
+ console.log("PASS: single-city recommendation respects interests and reachable travel times");
+}
+
 const budgetTrip={destination:"Tokyo",period:{mode:"exact",start:"2027-04-10",end:"2027-04-24",nights:14}},bp=M.tripPreferences(profile),ctx=M.budgetContext(budgetTrip,bp),now=1000000000;const market={context:ctx,observedAt:now,tiers:[{level:"standard",low:2500,median:3000,high:3500,sampleCount:4,complete:true,sources:["https://a.example","https://b.example"]},{level:"premium",low:4000,median:4500,high:5500,sampleCount:4,complete:true,sources:["https://a.example","https://b.example"]}]};assert.equal(M.budgetDiagnostic(budgetTrip,bp).status,"unverified");let bd=M.budgetDiagnostic(budgetTrip,bp,market,now);assert.equal(bd.status,"below");assert.equal(bd.alternative,"standard");assert.equal(bd.additional,1500);assert.equal(bd.perTraveler,1500);assert.equal(M.budgetDiagnostic(budgetTrip,{...bp,budget:4200},market,now).status,"tight");assert.equal(M.budgetDiagnostic(budgetTrip,{...bp,budget:4500},market,now).status,"within");assert.equal(M.budgetDiagnostic({...budgetTrip,destination:"Kyoto"},bp,market,now).status,"unverified");assert.equal(M.budgetDiagnostic(budgetTrip,bp,market,now+73*3600000).status,"unverified");assert.equal(M.budgetDiagnostic(budgetTrip,bp,{...market,tiers:market.tiers.map(t=>({...t,complete:false}))},now).status,"unverified");console.log("PASS: market budget diagnostic, scope, freshness, incomplete data, lower tier and suggested adjustment");
 
 assert.equal(M.destinationMatches("Tokyo")[0].timezone,"Asia/Tokyo");assert.equal(M.destinationMatches("Thaïlande").length,3);assert.equal(M.destinationMatches("Lisbonne, Portugal")[0].currency,"EUR");assert.equal(M.destinationIdeas("known",["Tokyo"],{interests:["food"]})[0].name,"Tokyo");assert.equal(M.destinationIdeas("known",["Ville inconnue"],{interests:[]})[0].catalog,false);assert(M.destinationIdeas("compare",["Japon","Portugal"],{interests:["culture"]}).some(x=>x.name==="Lisbonne"));assert(M.destinationIdeas("open",[],{interests:["beach","nature"]}).every(x=>x.score>=1));console.log("PASS: known/compare/open destination selection, country matches, metadata, custom fallback and interest ranking");
@@ -43,9 +61,43 @@ const routeIds=["aaaaaaaa-0000-4000-8000-000000000001","aaaaaaaa-0000-4000-8000-
 
 const geoA={name:"A",latitude:0,longitude:0},geoB={name:"B",latitude:0,longitude:3},geoC={name:"C",latitude:0,longitude:1},geoD={name:"D",latitude:0,longitude:2};const opt=M.optimizeGeoOrder([geoA,geoB,geoC,geoD]);assert.deepEqual(opt.stops.map(x=>x.name),["A","C","D","B"]);assert(opt.optimizedKm<opt.originalKm);assert.equal(M.optimizeGeoOrder([geoA,{name:"unknown"}]).status,"missing-coordinates");assert.equal(M.optimizeGeoOrder([geoA,geoB,geoC,geoD],{lockLast:true}).stops.at(-1).name,"D");assert.equal(M.optimizeGeoOrder([geoA,geoB,geoC],{returnToFirst:true}).returnToFirst,true);const routeNow=Date.parse("2026-12-06T12:00:00Z"),roadFixture={status:"ok",source:"openrouteservice",route:{from:geoA,to:geoC,mode:"driving-car",distanceMeters:150000,durationSeconds:7200,observedAt:"2026-12-06T11:00:00Z"}};assert.equal(M.normalizeRoadRoute(roadFixture,geoA,geoC,routeNow).minutes,120);assert.equal(M.normalizeRoadRoute(roadFixture,geoA,geoB,routeNow),null);assert.equal(M.normalizeRoadRoute({...roadFixture,status:"not-configured"},geoA,geoC,routeNow),null);assert.equal(M.geoDistance(geoA,{}),null);console.log("PASS: geographical route ordering, fixed endpoints, return scoring, source-matched road estimate");
 
+{
+ const origin={name:"Ville A",countryCode:"FR",latitude:45,longitude:0};
+ const close={name:"Ville B",countryCode:"FR",latitude:45,longitude:1};
+ const far={name:"Ville C",countryCode:"FR",latitude:45,longitude:13};
+ const balanced={priority:"balanced",comfort:"standard"};
+ assert.equal(M.suggestLegTransport(origin,{...origin,name:"Ville A · étape 2"},balanced),"local");
+ assert.equal(M.suggestLegTransport(origin,close,balanced,{minutes:95}),"road");
+ assert.equal(M.suggestLegTransport(origin,close,{...balanced,priority:"price"},{minutes:95}),"rail");
+ assert.equal(M.suggestLegTransport(origin,close,balanced),"compare");
+ assert.equal(M.suggestLegTransport(origin,far,balanced),"air");
+ assert.equal(M.suggestLegTransport(origin,{name:"Ville sans coordonnées"},balanced),null);
+ console.log("PASS: suggestions use distance, route evidence and travel preferences without inventing schedules");
+}
+
 const gatewayStops=[{name:"Bangkok"},{name:"Chiang Mai"},{name:"Krabi"}],gatewayProfile={comfort:"standard",priority:"balanced"};assert.equal(M.flightRoutingPreference(gatewayProfile),"roundtrip-first");assert.equal(M.flightRoutingPreference({comfort:"budget"}),"roundtrip-first");assert.equal(M.flightRoutingPreference({comfort:"premium",priority:"balanced"}),"best-fit");const gpDraft=M.flightGatewayPlan(gatewayStops,gatewayProfile);assert.equal(gpDraft.departureCity,"Bangkok");assert.equal(gpDraft.returnTransfer.from,"Krabi");assert.equal(gpDraft.returnTransfer.amount,null);assert.equal(gpDraft.arrivalAirport,null);assert.equal(M.flightGatewayPlan(gatewayStops,gatewayProfile,false).departureCity,"Krabi");assert.equal(M.flightGatewayCandidates(gatewayStops,gatewayProfile)[0].draftGateway,"same-airport");const gwBase={context:rqCtx,mode:"live",available:true,partyTotal:true,feesIncluded:true,currency:"EUR",observedAt:rqNow-1000,expiresAt:rqNow+1000,connectionFeasible:true,groundTransfersComplete:true,extraNightsComplete:true,outboundOrigin:"TLS",returnAirport:"TLS",arrivalAirport:"BKK",flightTotal:900,gatewayTransferTotal:250,extraNightTotal:100,otherRequiredTotal:0};const gwRound={...gwBase,kind:"roundtrip",departureAirport:"BKK",singleBooking:true},gwOpen={...gwBase,kind:"open-jaw",departureAirport:"KBV",flightTotal:1150,gatewayTransferTotal:0,extraNightTotal:0};assert.equal(M.chooseGatewayQuote([gwRound,gwOpen],rqCtx,gatewayProfile,rqNow).choice.kind,"open-jaw");assert.equal(M.chooseGatewayQuote([{...gwRound,gatewayTransferTotal:100},gwOpen],rqCtx,gatewayProfile,rqNow).choice.kind,"roundtrip");assert.equal(M.chooseGatewayQuote([gwRound,{...gwOpen,extraNightsComplete:false}],rqCtx,gatewayProfile,rqNow).status,"insufficient-evidence");assert.equal(M.comparableGatewayCost({...gwRound,gatewayTransferTotal:null},rqCtx,rqNow),null);assert.equal(M.comparableGatewayCost({...gwRound,mode:"test"},rqCtx,rqNow),null);console.log("PASS: roundtrip-first economy/standard, explicit gateway return, whole-cost comparison and no assumptions");
 
 const dpTrip={date_mode:"exact",start_date:"2027-04-10",end_date:"2027-04-18"},dpStages=[{id:"a",name:"Tokyo",position:0,arrival_date:"2027-04-10",departure_date:"2027-04-14"},{id:"b",name:"Kyoto",position:1,arrival_date:"2027-04-14",departure_date:"2027-04-18"}],dpProfile={pace:"balanced",interests:["culture","food","nature"]};assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-10").type,"arrival");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-14").type,"transfer");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-18").type,"departure");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-11").ideas.length,2);assert.equal(M.dailyProgramme(dpTrip,dpStages,{...dpProfile,pace:"relaxed"},[],"2027-04-11").ideas.filter(x=>x.title!=="Temps libre").length,1);const dpBooked=M.dailyProgramme(dpTrip,dpStages,dpProfile,[{kind:"activity",title:"Excursion",day:"2027-04-11"}],"2027-04-11");assert.equal(dpBooked.bookingCount,1);assert(dpBooked.ideas.every(x=>x.kind!=="idea"));const dpHotel=M.dailyProgramme(dpTrip,dpStages,dpProfile,[{kind:"hotel",day:"2027-04-10",end_day:"2027-04-14"}],"2027-04-11");assert.equal(dpHotel.ideas.length,2);const dpEvent=M.dailyProgramme(dpTrip,dpStages,{...dpProfile,selected_event:{title:"Concert",date:"2027-04-15",city:"Kyoto"}},[],"2027-04-15");assert.equal(dpEvent.ideas[0].kind,"wish");assert.equal(dpEvent.ideas.length,1);const dpLoop={...dpProfile,itinerary_draft:{flight_gateway:{returnTransfer:{from:"Kyoto",to:"Tokyo"}}}};assert(M.dailyProgramme(dpTrip,dpStages,dpLoop,[],"2027-04-17").ideas.every(x=>x.kind!=="idea"));assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-19"),null);assert.equal(M.plannedDayRange({date_mode:"month",window_start:"2027-04-01",window_end:"2027-05-31"},[]),null);assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-11").confirmed,false);console.log("PASS: day structure, transfers, booking priority, event wish and return buffer");
+
+{
+ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+ const {stripTypeScriptTypes}=require("node:module");
+ const edge=fs.readFileSync(path.join(__dirname,"../../supabase/functions/evasion-travel-advice/index.ts"),"utf8");
+ const context={Deno:{serve(){}}};
+ vm.runInNewContext(stripTypeScriptTypes(edge),context);
+ const sections=html=>[{slug:"warnings-and-insurance",body:[{content_type:"text/html",content:html}]}];
+ const warning="FCDO advises against all travel to parts of this country due to flooding in the affected provinces.";
+ assert.equal(context.extractAdvisoryReason(sections("<p><strong>"+warning+"</strong></p>")),warning);
+ assert.equal(context.extractAdvisoryReason(sections("<p>FCDO advises against travel to the area.</p><p>This advice is due to flooding.</p>")),"This advice is due to flooding.");
+ assert.equal(context.extractAdvisoryReason(sections("<p>FCDO advises against travel to the area.</p><p>The train service is delayed due to works.</p>")),null);
+ const now=Date.now(),date=new Date(now).toISOString();
+ const raw={status:"ok",country:"FR",source:"UK FCDO",sourceUrl:"https://www.gov.uk/foreign-travel-advice/france",
+  updatedAt:date,observedAt:date,alerts:["avoid_all_travel_to_parts"],reason:warning};
+ assert.equal(M.assessTravelAdvice(raw,"FR",now).reason,warning);
+ assert.equal(M.assessTravelAdvice({...raw,alerts:[]},"FR",now).reason,undefined);
+ assert.equal(M.assessTravelAdvice(raw,"DE",now).reason,undefined);
+ console.log("PASS: bounded reasons come from official warning text and retain the country scope");
+}
 
 const safetyNow=Date.parse("2026-12-06T12:00:00Z"),safetyRaw={status:"ok",country:"TH",source:"UK FCDO",sourceUrl:"https://www.gov.uk/foreign-travel-advice/thailand",updatedAt:"2026-11-30T12:00:00Z",observedAt:"2026-12-06T11:55:00Z",alerts:["avoid_all_but_essential_travel_to_parts"]};assert.equal(M.advisoryCountry({country:"Thaïlande"}),"TH");assert.equal(M.assessTravelAdvice(safetyRaw,"TH",safetyNow).level,"regional");assert.equal(M.assessTravelAdvice({...safetyRaw,alerts:["avoid_all_travel_to_whole_country"]},"TH",safetyNow).level,"avoid-country");assert.equal(M.assessTravelAdvice({...safetyRaw,alerts:[]},"TH",safetyNow).level,"no-formal-alert");assert.equal(M.assessTravelAdvice({...safetyRaw,alerts:["new-token"]},"TH",safetyNow).level,"unknown");assert.equal(M.assessTravelAdvice(safetyRaw,"JP",safetyNow).level,"unknown");assert.equal(M.assessTravelAdvice(safetyRaw,"TH",safetyNow+7200000).level,"unknown");assert.equal(M.assessTravelAdvice(null,"TH",safetyNow).requiresReview,true);console.log("PASS: safety country scope, freshness, explicit unknown and regional caution");
 

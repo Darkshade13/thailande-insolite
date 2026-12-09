@@ -1,4 +1,4 @@
-// Read-only Lab integration. No production keys, prebook, payment or booking endpoints.
+// Read-only hotel searches. Test rates and live inventory use separate credentials and responses.
 const origin="https://appassets.androidplatform.net";
 const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -27,6 +27,147 @@ export function normalizeSandbox(raw:any,p:any,now=Date.now()){
  }
  return {status:"ok",mode:"sandbox",request:p,observedAt:new Date(now).toISOString(),offers:offers.sort((a,b)=>a.price-b.price).slice(0,12)};
 }
+
+const dayMs=86400000;
+const shiftDate=(value:string,n:number)=>new Date(Date.parse(value)+n*dayMs).toISOString().slice(0,10);
+const hotelId=(id:unknown):id is string=>typeof id==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(id);
+const liveStatus=(status:string)=>reply({status,mode:"live",provider:"LiteAPI"});
+const coordinates=(p:any)=>Number.isFinite(p?.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p?.longitude)&&Math.abs(p.longitude)<=180;
+const hotelPhoto=(value:unknown)=>{
+ if(typeof value!=="string"||value.length>350)return null;
+ const match=value.match(/^https:\/\/(static\.cupid\.travel|snaphotelapi\.com|liteapi-travel-static-data\.s3\.amazonaws\.com)((?:\/[A-Za-z0-9_.~-]+)+\.(?:jpg|jpeg|png|webp))$/);
+ if(!match||match[2].split("/").some(part=>part==="."||part===".."))return null;
+ const [,host,path]=match;
+ if(host==="snaphotelapi.com"&&!path.startsWith("/hotels/"))return null;
+ if(host==="liteapi-travel-static-data.s3.amazonaws.com"&&!path.startsWith("/images/hotels/"))return null;
+ return value;
+};
+export function validateAvailability(raw:any,now=Date.now()){
+ if(typeof raw?.nationality!=="string"||!/^[A-Z]{2}$/.test(raw.nationality)||
+    typeof raw.currency!=="string"||!/^[A-Z]{3}$/.test(raw.currency)||
+    !Array.isArray(raw.occupancies)||raw.occupancies.length<1||raw.occupancies.length>10||
+    !Array.isArray(raw.stages)||raw.stages.length<1||raw.stages.length>6||
+    !Array.isArray(raw.offsets)||raw.offsets[0]!==0||new Set(raw.offsets).size!==raw.offsets.length||
+    raw.offsets.some((n:unknown)=>typeof n!=="number"||!Number.isInteger(n)||Math.abs(n)>3))return null;
+ const occupancies=[];
+ for(const room of raw.occupancies){
+  if(!Number.isInteger(room?.adults)||room.adults<1||room.adults>2||
+     !Array.isArray(room.children)||room.children.length>20||
+     room.children.some((age:unknown)=>typeof age!=="number"||!Number.isInteger(age)||age<0||age>17))return null;
+  occupancies.push({adults:room.adults,children:room.children});
+ }
+ if(occupancies.reduce((total,room)=>total+room.children.length,0)>20)return null;
+ const today=new Date(now).toISOString().slice(0,10),lastDate=shiftDate(today,365);
+ const stages=[];
+ for(const stage of raw.stages){
+  if(!coordinates(stage)||!date(stage.checkin)||!date(stage.checkout)||
+     stage.checkout<=stage.checkin||Date.parse(stage.checkout)-Date.parse(stage.checkin)>30*dayMs||
+     stage.checkout<=today||stage.checkin>lastDate||
+     (stages.length&&stages[stages.length-1].checkout!==stage.checkin))return null;
+  stages.push({latitude:stage.latitude,longitude:stage.longitude,checkin:stage.checkin,checkout:stage.checkout});
+ }
+ const offsets=[0,-1,1,-2,2,-3,3].filter(n=>raw.offsets.includes(n)&&shiftDate(stages[0].checkin,n)>=today&&shiftDate(stages.at(-1)!.checkout,n)<=lastDate);
+ return {stages,occupancies,guestNationality:raw.nationality,currency:raw.currency,offsets};
+}
+
+function roomKey(adults:number,children:number[]){
+ return adults+":"+children.slice().sort((a,b)=>a-b).join(",");
+}
+export function normalizeLive(raw:any,rooms:any[],currency:string){
+ if(raw?.sandbox!==false||!Array.isArray(raw.data)||!Array.isArray(raw.hotels))return null;
+ const wanted=rooms.map(room=>roomKey(room.adults,room.children)).sort().join("|");
+ const options=new Map<string,any>();
+ for(const entry of raw.data.slice(0,30)){
+  if(!hotelId(entry?.hotelId)||!Array.isArray(entry.roomTypes))continue;
+  for(const offer of entry.roomTypes.slice(0,15)){
+   const totals=offer?.offerRetailRate;
+   const price=Array.isArray(totals)?totals.length===1?totals[0]:null:totals;
+   const rates=offer?.rates;
+   if(typeof offer?.offerId!=="string"||!offer.offerId||offer.rateType==="package"||offer.loyaltyMembershipIdRequired===true||
+      !Array.isArray(rates)||rates.length!==rooms.length||
+      price?.currency!==currency||!Number.isFinite(price.amount)||price.amount<=0||price.amount>1000000)continue;
+   if(rates.some((r:any)=>!Number.isInteger(r?.adultCount)||!r.rateId||!Array.isArray(r.childrenAges)||
+      r.childCount!==r.childrenAges.length||r.childrenAges.some((age:unknown)=>!Number.isInteger(age))))continue;
+   if(rates.map((r:any)=>roomKey(r.adultCount,r.childrenAges)).sort().join("|")!==wanted)continue;
+   const taxes=rates.flatMap((r:any)=>Array.isArray(r.retailRate?.taxesAndFees)?r.retailRate.taxesAndFees:[]);
+   const candidate={amount:price.amount,
+    extraFees:taxes.some((tax:any)=>tax?.included===false),
+    refundable:rates.every((r:any)=>r.cancellationPolicies?.refundableTag==="RFN")};
+   const previous=options.get(entry.hotelId);
+   if(!previous||Number(candidate.extraFees)<Number(previous.extraFees)||
+      candidate.extraFees===previous.extraFees&&candidate.amount<previous.amount)options.set(entry.hotelId,candidate);
+  }
+ }
+ const offers=[];
+ for(const hotel of raw.hotels.slice(0,30)){
+  const id=hotel?.id,rate=options.get(id);
+  const name=short(hotel?.name);
+  if(!rate||!name)continue;
+  options.delete(id);
+  offers.push({id,name,...(coordinates(hotel)?{latitude:hotel.latitude,longitude:hotel.longitude}:{}),address:short(hotel.address,240),
+   rating:Number.isFinite(hotel.rating)&&hotel.rating>0&&hotel.rating<=10?hotel.rating:null,
+   reviews:Number.isInteger(hotel.review_count)&&hotel.review_count>0?hotel.review_count:0,
+   stars:Number.isInteger(hotel.stars)&&hotel.stars>0&&hotel.stars<=5?hotel.stars:null,
+   photo:hotelPhoto(hotel.main_photo)||hotelPhoto(hotel.thumbnail),...rate});
+ }
+ return offers;
+}
+
+let liveInFlight=false,lastLiveSearch=0;
+const liteApi="https://api.liteapi.travel/v3.0";
+async function availability(raw:any,key:string){
+ const req=validateAvailability(raw);
+ if(!req)return reply({error:"Recherche hôtel invalide"},400);
+ if(!req.offsets.length)return liveStatus("outside-dates");
+ if(liveInFlight||Date.now()-lastLiveSearch<3000)return liveStatus("limited");
+ liveInFlight=true;lastLiveSearch=Date.now();
+ try{
+  async function search(offset:number){
+   const legs=await Promise.all(req!.stages.map(async stage=>{
+    const dates={checkin:shiftDate(stage.checkin,offset),checkout:shiftDate(stage.checkout,offset)};
+    try{
+     const body={latitude:stage.latitude,longitude:stage.longitude,...dates,radius:5000,limit:15,
+      occupancies:req!.occupancies,guestNationality:req!.guestNationality,currency:req!.currency,
+      maxRatesPerHotel:1,includeHotelData:true,timeout:4};
+     const r=await fetch(liteApi+"/hotels/rates",{method:"POST",
+      headers:{"X-API-Key":key,"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(5000)});
+     return {...dates,offers:r.ok?normalizeLive(await r.json(),req!.occupancies,req!.currency):null};
+    }catch{return {...dates,offers:null}}
+   }));
+   return {offset,legs};
+  }
+  const preferred=await search(req.offsets[0]);
+  const complete=(result:typeof preferred)=>result.legs.every(leg=>leg.offers?.length);
+  let best=preferred;
+  if(!complete(preferred)&&preferred.legs.every(leg=>leg.offers!==null)){
+   // Keep the requested dates first. Parallelize only the equally distant offsets.
+   for(const distance of [1,2,3]){
+    const offsets=req.offsets.filter(n=>Math.abs(n)===distance);
+    if(!offsets.length)continue;
+    const matches=await Promise.all(offsets.map(search));
+    const candidate=matches.find(complete);
+    if(candidate){best=candidate;break}
+    if(matches.some(result=>result.legs.some(leg=>leg.offers===null)))break;
+   }
+  }
+  return reply({status:"ok",mode:"live",provider:"LiteAPI",observedAt:new Date().toISOString(),
+   currency:req.currency,...best});
+ }finally{liveInFlight=false}
+}
+
+async function photos(id:unknown,key:string){
+ if(!hotelId(id))return reply({error:"Hôtel invalide"},400);
+ const query=new URLSearchParams({hotelId:id,timeout:"4",language:"fr"});
+ const r=await fetch(liteApi+"/data/hotel?"+query,{headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(5000)});
+ if(!r.ok)return liveStatus("unavailable");
+ const {data}=await r.json();
+ if(data?.id!==id)return liveStatus("unavailable");
+ const images=Array.isArray(data.hotelImages)?data.hotelImages.slice(0,15):[];
+ const urls=[...new Set([hotelPhoto(data.main_photo),...images.map((image:any)=>hotelPhoto(image?.url))].filter(Boolean))].slice(0,3);
+ return reply({status:"ok",mode:"live",provider:"LiteAPI",id,photos:urls});
+}
+
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
@@ -43,8 +184,16 @@ Deno.serve(async(req:Request)=>{
   const a=await fetch(base+"/rest/v1/evasion_accounts?select=enabled",{headers,redirect:"error",signal:AbortSignal.timeout(5000)});
   if(!a.ok)return reply({error:"Compte non autorisé"},403);const accounts=await a.json();
   if(!Array.isArray(accounts)||accounts.length!==1||accounts[0].enabled!==true)return reply({error:"Compte non autorisé"},403);
-  const body=await req.text();if(body.length>1024)return reply({error:"Requête trop longue"},400);
+  const body=await req.text();if(body.length>4096)return reply({error:"Requête trop longue"},400);
   const raw=JSON.parse(body);
+  if(["availability-status","availability","hotel-photos"].includes(raw?.action)){
+   const liveKey=Deno.env.get("LITEAPI_LIVE_KEY")||"";
+   const liveEnabled=Deno.env.get("LITEAPI_LIVE_ENABLED")==="true"&&/^[A-Za-z0-9_-]+$/.test(liveKey)&&!/^sand/i.test(liveKey);
+   if(!liveEnabled)return liveStatus("not-configured");
+   if(raw.action==="availability-status")return liveStatus("ready");
+   try{return await (raw.action==="availability"?availability(raw,liveKey):photos(raw.id,liveKey))}
+   catch{return liveStatus("unavailable")}
+  }
   // A capability check never contacts the supplier.
   const key=Deno.env.get("LITEAPI_SANDBOX_KEY")||"";
   const enabled=Deno.env.get("LITEAPI_SANDBOX_ENABLED")==="true"&&/^(sand_|sandbox_)[A-Za-z0-9_-]+$/.test(key);
