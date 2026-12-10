@@ -433,6 +433,10 @@ const fake={
   assert.deepEqual(await matches.allTextContents(),["Alicante"]);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
   const hotels=page.locator(".wizard-verified-hotels");
+  const disclosure=hotels.getByText(/Évasion transmet à LiteAPI/);
+  await disclosure.waitFor();
+  assert(await disclosure.evaluate(el=>Boolean(el.compareDocumentPosition(el.closest("fieldset").querySelector("button"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.equal(await page.evaluate(()=>window.testHotelRequest??null),null);
   await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
   await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).click();
   await hotels.getByText(/Disponibilité trouvée aux dates suivantes/).waitFor();

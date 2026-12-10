@@ -433,6 +433,12 @@
    }
    message.textContent="";
    const form=make("fieldset");
+   const disclosure=make("p","Pour vérifier les offres, Évasion transmet à LiteAPI les dates et zones du séjour, la devise, la composition des chambres, la nationalité du voyageur principal et, le cas échéant, l’âge des enfants. Aucun nom ni e-mail n’est envoyé.");
+   disclosure.className="hotel-search-disclosure";
+   form.append(disclosure);
+   const limitMessage=value=>value==="quota-reached"?"Le plafond de recherches hôtelières est atteint."
+    :value==="search-limit"?"Seule une partie des dates a pu être vérifiée pour limiter le nombre de recherches."
+    :value==="quota-unavailable"?"Le plafond hôtelier ne peut pas être vérifié. Réessaie plus tard.":"";
    const nationality=input(form,"Nationalité du voyageur principal (code pays, ex. FR)","text",session.nationality,{maxLength:2});
    nationality.autocapitalize="characters";
    const ages=Array.from({length:profile.children},(_,i)=>
@@ -459,18 +465,18 @@
     try{
      const key=JSON.stringify(query);
      const cached=session.searches.get(key);
-     const raw=M.liveHotelPlan(cached,query)?cached:await auth.hotelSandbox({action:"availability",...query});
+     const raw=!cached?.limitReason&&M.liveHotelPlan(cached,query)?cached:await auth.hotelSandbox({action:"availability",...query});
      if(!guard())return;
      plan=M.liveHotelPlan(raw,query);
      if(!plan){
       message.textContent=raw?.status==="outside-dates"?"Dates hors de la période couverte par le fournisseur."
-       :"Disponibilités momentanément indisponibles.";
+       :limitMessage(raw?.status)||"Disponibilités momentanément indisponibles.";
       return;
      }
      session.searches.set(key,raw);
      adopted=plan.offset===0;
      selected=plan.legs.map((leg,i)=>M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null)[0]||null);
-     message.textContent="";
+     message.textContent=limitMessage(raw.limitReason);
      render();
     }catch{if(guard())message.textContent="Disponibilités momentanément indisponibles."}
     finally{
@@ -483,7 +489,6 @@
     if(event.key==="Enter"&&event.target.matches("input")){event.preventDefault();void search()}
    };
    form.append(button("Vérifier la disponibilité",search));section.insertBefore(form,results);
-   if(request())void search();
   }
   function submission(){
    if(!plan||!adopted)return {offset:0,hotels:[]};

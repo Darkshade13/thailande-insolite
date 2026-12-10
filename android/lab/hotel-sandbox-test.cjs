@@ -2,7 +2,8 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),{stripTypeScriptTypes}=require("node:module");
 const M=require("../app/src/main/assets/lab/model.js");
 const source=fs.readFileSync(path.join(__dirname,"../../supabase/functions/evasion-hotel-sandbox/index.ts"),"utf8").replace(/export function /g,"function ");
-let handler,providerCalls=0,enabled=false,accountEnabled=true,secret="sand_fixture",liveEnabled=false,liveSecret="live_fixture";
+let providerCalls=0,enabled=false,accountEnabled=true,secret="sand_fixture",liveEnabled=false,liveSecret="live_fixture";
+let liveMonthlyLimit="20",sharedUsed=0,quotaOffline=false,emptyRates=false,photoCalls=0,serverKey="server-fixture";
 const liveCalls=[];
 const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10),end=new Date(Date.now()+13*86400000).toISOString().slice(0,10);
 const request={latitude:44.84,longitude:-.58,checkin:future,checkout:end,adults:2,children:0,nationality:"FR"};
@@ -20,13 +21,22 @@ const hotels=[{id:"lpValid",name:"Hôtel disponible",main_photo:media[0]},{id:"l
 const inventory={sandbox:false,hotels,
  data:[{hotelId:"lpValid",roomTypes:[exactRate]},
   {hotelId:"lpMismatch",roomTypes:[{...exactRate,rates:[exactRate.rates[0]]}]}]};
-const context=vm.createContext({URL,URLSearchParams,Request,Response,AbortSignal,console,Deno:{serve(fn){handler=fn},env:{get:k=>({"SUPABASE_URL":"https://mock.invalid","SUPABASE_ANON_KEY":"anon-fixture","LITEAPI_SANDBOX_KEY":secret,"LITEAPI_SANDBOX_ENABLED":String(enabled),"LITEAPI_LIVE_KEY":liveSecret,"LITEAPI_LIVE_ENABLED":String(liveEnabled)})[k]}},fetch:async(url,options)=>{
+const compiled=stripTypeScriptTypes(source);
+function makeInstance(){let handler;const context=vm.createContext({URL,URLSearchParams,Request,Response,AbortSignal,console,Deno:{serve(fn){handler=fn},env:{get:k=>({"SUPABASE_URL":"https://mock.invalid","SUPABASE_ANON_KEY":"anon-fixture","LITEAPI_SANDBOX_KEY":secret,"LITEAPI_SANDBOX_ENABLED":String(enabled),"LITEAPI_LIVE_KEY":liveSecret,"LITEAPI_LIVE_ENABLED":String(liveEnabled),"LITEAPI_LIVE_MONTHLY_CALL_LIMIT":liveMonthlyLimit,"SUPABASE_SERVICE_ROLE_KEY":serverKey})[k]}},fetch:async(url,options)=>{
  if(url==="https://mock.invalid/auth/v1/user")return Response.json({id:"synthetic",is_anonymous:false});
  if(url==="https://mock.invalid/rest/v1/evasion_accounts?select=enabled")return Response.json([{enabled:accountEnabled}]);
+ if(url==="https://mock.invalid/rest/v1/rpc/evasion_reserve_liteapi_live_calls"){
+  assert.equal(options.headers.Authorization,"Bearer "+serverKey);
+  const body=JSON.parse(options.body);assert.deepEqual(Object.keys(body).sort(),["p_calls","p_monthly_limit"]);
+  if(quotaOffline)return Response.json({}, {status:503});
+  if(sharedUsed+body.p_calls>body.p_monthly_limit)return Response.json(false);
+  sharedUsed+=body.p_calls;
+  return Response.json(true);
+ }
  if(options.headers["X-API-Key"]===liveSecret){
   assert.equal(options.redirect,"error");
   if(url.startsWith("https://api.liteapi.travel/v3.0/data/hotel?")){
-   assert.equal(new URL(url).searchParams.get("hotelId"),"lpValid");
+   photoCalls++;assert.equal(new URL(url).searchParams.get("hotelId"),"lpValid");
    return Response.json({data:{id:"lpValid",main_photo:media[0],
     hotelImages:[{url:media[1]},{url:"https://snaphotelapi.com/not-hotel/999.jpg"},{url:"https://unrelated.invalid/x.jpg"}]}});
   }
@@ -37,12 +47,14 @@ const context=vm.createContext({URL,URLSearchParams,Request,Response,AbortSignal
   assert(!("email" in body)&&!("name" in body));
   const stage=liveRequest.stages.find(s=>s.latitude===body.latitude);
   assert(stage);
-  return Response.json(body.checkin===shift(stage.checkin,1)?inventory:{...inventory,data:[]});
+  return Response.json(!emptyRates&&body.checkin===shift(stage.checkin,1)?inventory:{...inventory,data:[]});
  }
  assert.equal(url,"https://api.liteapi.travel/v3.0/hotels/rates");assert.equal(options.headers["X-API-Key"],secret);assert.equal(options.redirect,"error");providerCalls++;const p=JSON.parse(options.body);assert.deepEqual(p.occupancies,[{adults:2}]);assert.equal(p.checkin,future);assert.equal(p.checkout,end);assert.equal(p.currency,"EUR");assert.equal(p.limit,12);assert(!("email" in p));return Response.json(fixture);
 }});
-vm.runInContext(stripTypeScriptTypes(source),context);
+vm.runInContext(compiled,context);
 const call=(body,auth=true)=>handler(new Request("https://mock.invalid/functions/v1/evasion-hotel-sandbox",{method:"POST",headers:{...(auth?{Authorization:"Bearer fixture"}:{}),"Content-Type":"application/json",Origin:"https://appassets.androidplatform.net"},body:JSON.stringify(body)}));
+return {context,call}}
+const {context,call}=makeInstance();
 (async()=>{
  assert.equal((await call({action:"status"},false)).status,401);
  accountEnabled=false;
@@ -71,7 +83,9 @@ const call=(body,auth=true)=>handler(new Request("https://mock.invalid/functions
  assert.equal((await(await call(liveRequest)).json()).status,"not-configured");
  liveEnabled=true;liveSecret="sand_fixture";
  assert.equal((await(await call(liveRequest)).json()).status,"not-configured");
- liveSecret="live_fixture";
+ liveSecret="live_fixture";const realFixtureServerKey=serverKey;serverKey="";
+ assert.equal((await(await call(liveRequest)).json()).status,"quota-unavailable");
+ assert.equal(liveCalls.length,0);serverKey=realFixtureServerKey;
  assert.equal((await(await call({action:"availability-status"})).json()).status,"ready");
  assert.equal((await call({...liveRequest,offsets:[0,4]})).status,400);
  assert.equal((await call({...liveRequest,nationality:""})).status,400);
@@ -104,4 +118,24 @@ const call=(body,auth=true)=>handler(new Request("https://mock.invalid/functions
  assert.equal(M.liveHotelPlan({...plan,observedAt:new Date(Date.now()-16*60000).toISOString()},liveRequest),null);
  assert.equal(M.liveHotelPlan({...plan,mode:"sandbox"},liveRequest),null);
  console.log("PASS: live search tries the original dates first, shifts every stage together, verifies a complete room offer and binds photos to the supplier hotel ID.");
+ const already=liveCalls.length;
+ quotaOffline=true;
+ assert.equal((await(await makeInstance().call(liveRequest)).json()).status,"quota-unavailable");
+ assert.equal((await(await call({action:"hotel-photos",id:"lpValid"})).json()).status,"quota-unavailable");
+ assert.equal(liveCalls.length,already);assert.equal(photoCalls,1);
+ quotaOffline=false;sharedUsed=0;liveMonthlyLimit="1";
+ const pair=await Promise.all([makeInstance().call({action:"hotel-photos",id:"lpValid"}),makeInstance().call({action:"hotel-photos",id:"lpValid"})]);
+ assert.deepEqual((await Promise.all(pair.map(r=>r.json()))).map(r=>r.status).sort(),["ok","quota-reached"]);
+ assert.equal(sharedUsed,1);assert.equal(photoCalls,2);
+ assert.equal((await(await makeInstance().call(liveRequest)).json()).status,"quota-reached");
+ assert.equal(liveCalls.length,already);
+ sharedUsed=0;liveMonthlyLimit="3";emptyRates=true;
+ const stopped=await(await makeInstance().call(liveRequest)).json();
+ assert.equal(stopped.status,"ok");assert.equal(stopped.offset,0);assert.equal(stopped.legs.length,2);
+ assert.equal(stopped.limitReason,"quota-reached");assert.equal(liveCalls.length,already+2);
+ sharedUsed=0;liveMonthlyLimit="100";
+ const capped=await(await makeInstance().call(liveRequest)).json();
+ assert.equal(capped.limitReason,"search-limit");assert.equal(capped.legs.length,2);assert.equal(sharedUsed,10);
+ assert.equal(liveCalls.length,already+12);
+ console.log("PASS: shared quota covers rates and photos across instances; insufficient or unavailable quota blocks supplier calls; search cap retains original results.");
 })().catch(e=>{console.error(e);process.exitCode=1});
