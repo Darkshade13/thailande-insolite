@@ -107,6 +107,71 @@ const geoA={name:"A",latitude:0,longitude:0},geoB={name:"B",latitude:0,longitude
 
 const gatewayStops=[{name:"Bangkok"},{name:"Chiang Mai"},{name:"Krabi"}],gatewayProfile={comfort:"standard",priority:"balanced"};assert.equal(M.flightRoutingPreference(gatewayProfile),"roundtrip-first");assert.equal(M.flightRoutingPreference({comfort:"budget"}),"roundtrip-first");assert.equal(M.flightRoutingPreference({comfort:"premium",priority:"balanced"}),"best-fit");const gpDraft=M.flightGatewayPlan(gatewayStops,gatewayProfile);assert.equal(gpDraft.departureCity,"Bangkok");assert.equal(gpDraft.returnTransfer.from,"Krabi");assert.equal(gpDraft.returnTransfer.amount,null);assert.equal(gpDraft.arrivalAirport,null);assert.equal(M.flightGatewayPlan(gatewayStops,gatewayProfile,false).departureCity,"Krabi");assert.equal(M.flightGatewayCandidates(gatewayStops,gatewayProfile)[0].draftGateway,"same-airport");const gwBase={context:rqCtx,mode:"live",available:true,partyTotal:true,feesIncluded:true,currency:"EUR",observedAt:rqNow-1000,expiresAt:rqNow+1000,connectionFeasible:true,groundTransfersComplete:true,extraNightsComplete:true,outboundOrigin:"TLS",returnAirport:"TLS",arrivalAirport:"BKK",flightTotal:900,gatewayTransferTotal:250,extraNightTotal:100,otherRequiredTotal:0};const gwRound={...gwBase,kind:"roundtrip",departureAirport:"BKK",singleBooking:true},gwOpen={...gwBase,kind:"open-jaw",departureAirport:"KBV",flightTotal:1150,gatewayTransferTotal:0,extraNightTotal:0};assert.equal(M.chooseGatewayQuote([gwRound,gwOpen],rqCtx,gatewayProfile,rqNow).choice.kind,"open-jaw");assert.equal(M.chooseGatewayQuote([{...gwRound,gatewayTransferTotal:100},gwOpen],rqCtx,gatewayProfile,rqNow).choice.kind,"roundtrip");assert.equal(M.chooseGatewayQuote([gwRound,{...gwOpen,extraNightsComplete:false}],rqCtx,gatewayProfile,rqNow).status,"insufficient-evidence");assert.equal(M.comparableGatewayCost({...gwRound,gatewayTransferTotal:null},rqCtx,rqNow),null);assert.equal(M.comparableGatewayCost({...gwRound,mode:"test"},rqCtx,rqNow),null);console.log("PASS: roundtrip-first economy/standard, explicit gateway return, whole-cost comparison and no assumptions");
 
+{
+ const origin=M.exactCity({name:"Toulouse"}),tokyo=M.exactCity({name:"Tokyo"}),dubai=M.exactCity({name:"Dubaï"});
+ const profile={origin:origin.name,origin_location:origin,adults:2,children:0,budget_currency:"EUR",comfort:"standard",pace:"balanced"};
+ const period=M.period("flex","2027-04-10","2027-04-20");
+ const schedule={
+  departHome:{day:"2027-04-10",time:"19:00"},arriveThere:{day:"2027-04-11",time:"18:00"},
+  departThere:{day:"2027-04-19",time:"23:00"},arriveHome:{day:"2027-04-20",time:"07:00"}
+ };
+ for(const returnToFirst of [false,true]){
+  const locations=[tokyo,dubai],gateway=M.flightGatewayPlan(locations,profile,returnToFirst);
+  const departure=returnToFirst?tokyo:dubai;
+  const calendar=M.flightStayWindow(period,schedule,{origin,arrival:tokyo,departure});
+  assert.deepEqual([calendar.start,calendar.end,calendar.nights],["2027-04-11","2027-04-19",8]);
+  assert.equal(calendar.outbound.durationMinutes,960);
+  assert.equal(calendar.inbound.durationMinutes,returnToFirst?900:600);
+  assert.equal(calendar.outbound.overnight,true);
+  assert.equal(calendar.inbound.overnight,true);
+  assert.equal(calendar.inbound.departure.city,gateway.departureCity);
+  assert.equal(calendar.inbound.departure.timezone,departure.timezone);
+  const groundPeriod=M.period("exact",calendar.start,calendar.end);
+  const draft=M.itineraryDraft(groundPeriod,profile,locations);
+  assert.equal(draft.stops.reduce((sum,stop)=>sum+stop.nights,0),8);
+  assert.deepEqual(M.hotelDateOffsets(period,{...draft,flight_gateway:{...gateway,calendar}},null),[0]);
+  const estimate=p=>M.planningBudget({period:p,destination:tokyo.name},profile,
+   {stops:M.itineraryDraft(p,profile,locations).stops.map((row,i)=>({...locations[i],nights:row.nights})),returnToFirst});
+  const original=estimate(period),adjusted=estimate(groundPeriod);
+  assert.deepEqual(adjusted.gatewayTransport,original.gatewayTransport);
+  assert.equal(adjusted.gatewayTransport[1].from,departure.name);
+  assert(adjusted.costs.find(c=>c.id==="hotel").high<original.costs.find(c=>c.id==="hotel").high);
+  const trip={date_mode:"exact",start_date:schedule.departHome.day,end_date:schedule.arriveHome.day};
+  const stages=draft.stops.map((s,position)=>({id:String(position),name:s.name,position,arrival_date:s.arrival,departure_date:s.departure}));
+  const saved={itinerary_draft:{flight_gateway:{...gateway,calendar}}};
+  assert.deepEqual(M.plannedDayRange(trip,stages,saved),{start:"2027-04-10",end:"2027-04-20",source:"trip"});
+  for(const [day,title] of [["2027-04-10","Trajet aller"],["2027-04-20","Trajet retour"]]){
+   const programme=M.dailyProgramme(trip,stages,saved,[],day);
+   assert.equal(programme.type,"travel");
+   assert.equal(programme.stages.length,0);
+   assert(programme.ideas.some(x=>x.title===title));
+   assert(programme.ideas.every(x=>x.kind==="logistics"));
+  }
+ }
+ const rome=M.exactCity({name:"Rome"});
+ const daytime={...schedule,departHome:{day:"2027-04-10",time:"10:00"},arriveThere:{day:"2027-04-10",time:"12:00"},
+  departThere:{day:"2027-04-20",time:"13:00"},arriveHome:{day:"2027-04-20",time:"15:00"}};
+ const daysOnly=Object.fromEntries(Object.entries(daytime).map(([field,{day}])=>[field,{day}]));
+ const europe={origin,arrival:rome,departure:rome};
+ const local=M.flightStayWindow(period,daytime,europe);
+ assert.equal(local.nights,10);
+ assert.equal(local.outbound.durationMinutes,120);
+ assert.equal(local.inbound.overnight,false);
+ assert.equal(M.flightStayWindow(period,daysOnly,europe).inbound.durationMinutes,null);
+ assert.throws(()=>M.flightStayWindow(period,{...daytime,arriveThere:{day:"2027-04-10",time:"09:00"}},europe),/ordre des départs/);
+ assert.throws(()=>M.flightStayWindow(period,{...daysOnly,arriveHome:{day:"2027-04-24"}},europe),/période du voyage/);
+ assert.equal(M.flightStayWindow(period,{...daysOnly,departThere:{day:"2027-04-10"}},europe).nights,0);
+ const losAngeles=M.exactCity({name:"Los Angeles"});
+ const crossing=M.flightStayWindow(period,{
+  departHome:{day:"2027-04-10",time:"00:30"},arriveThere:{day:"2027-04-09",time:"18:00"},
+  departThere:{day:"2027-04-19",time:"11:00"},arriveHome:{day:"2027-04-20",time:"15:00"}
+ },{origin:tokyo,arrival:losAngeles,departure:losAngeles});
+ assert.equal(crossing.start,"2027-04-09");
+ assert.equal(crossing.outbound.durationMinutes,570);
+ assert.equal(crossing.inbound.overnight,false);
+ console.log("PASS: lodging nights exclude overnight flights, preserve both fares, use local dates and handle both gateway routes and the date line.");
+}
+
 const dpTrip={date_mode:"exact",start_date:"2027-04-10",end_date:"2027-04-18"},dpStages=[{id:"a",name:"Tokyo",position:0,arrival_date:"2027-04-10",departure_date:"2027-04-14"},{id:"b",name:"Kyoto",position:1,arrival_date:"2027-04-14",departure_date:"2027-04-18"}],dpProfile={pace:"balanced",interests:["culture","food","nature"]};assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-10").type,"arrival");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-14").type,"transfer");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-18").type,"departure");assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-11").ideas.length,2);assert.equal(M.dailyProgramme(dpTrip,dpStages,{...dpProfile,pace:"relaxed"},[],"2027-04-11").ideas.filter(x=>x.title!=="Temps libre").length,1);const dpBooked=M.dailyProgramme(dpTrip,dpStages,dpProfile,[{kind:"activity",title:"Excursion",day:"2027-04-11"}],"2027-04-11");assert.equal(dpBooked.bookingCount,1);assert(dpBooked.ideas.every(x=>x.kind!=="idea"));const dpHotel=M.dailyProgramme(dpTrip,dpStages,dpProfile,[{kind:"hotel",day:"2027-04-10",end_day:"2027-04-14"}],"2027-04-11");assert.equal(dpHotel.ideas.length,2);const dpEvent=M.dailyProgramme(dpTrip,dpStages,{...dpProfile,selected_event:{title:"Concert",date:"2027-04-15",city:"Kyoto"}},[],"2027-04-15");assert.equal(dpEvent.ideas[0].kind,"wish");assert.equal(dpEvent.ideas.length,1);const dpLoop={...dpProfile,itinerary_draft:{flight_gateway:{returnTransfer:{from:"Kyoto",to:"Tokyo"}}}};assert(M.dailyProgramme(dpTrip,dpStages,dpLoop,[],"2027-04-17").ideas.every(x=>x.kind!=="idea"));assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-19"),null);assert.equal(M.plannedDayRange({date_mode:"month",window_start:"2027-04-01",window_end:"2027-05-31"},[]),null);assert.equal(M.dailyProgramme(dpTrip,dpStages,dpProfile,[],"2027-04-11").confirmed,false);console.log("PASS: day structure, transfers, booking priority, event wish and return buffer");
 
 {
