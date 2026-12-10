@@ -15,7 +15,14 @@ const cities=[
 ].map(x=>({...x,country:"Colombie",countryCode:"CO",region:"",timezone:"America/Bogota",currency:"COP"}));
 const fake={
  connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},trips:async()=>[],
- searchCountryCities:async()=>({source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results:CITIES.slice(0,2)}),
+ searchCountryCities:async country=>{
+  const extras=["Almería","Cadix","Córdoba","Grenade","Malaga","Murcie","Salamanque","Saragosse","Alicante","Nantes"];
+  const results=country==="ES"&&window.testSpanishProposals
+   ? extras.map((name,index)=>({name,id:"fixture-"+index,latitude:37+index/3,longitude:-2,country:index===9?"France":"Espagne",
+    countryCode:index===9?"FR":"ES",region:"",timezone:"Europe/Madrid",currency:"EUR"}))
+   : CITIES.slice(0,2);
+  return {source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results};
+ },
  searchLocations:async q=>({source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results:CITIES.filter(x=>x.name===q)}),
  travelAdvice:async country=>{
   const slug={CO:"colombia",JP:"japan",ES:"spain"}[country];
@@ -235,6 +242,65 @@ const fake={
   await page.locator(".itinerary-budget").getByRole("heading",{name:"Budget estimé",exact:true}).waitFor();
   assert(await page.locator(".itinerary-budget").getByRole("button",{name:"Garder ce budget",exact:true}).isEnabled());
   console.log("PASS: open destination defers the budget until a city is selected and offers an estimate without a manually entered amount.");
+
+  {
+   await newTrip();
+   await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+   await preferences("7");
+   await page.getByLabel("Adultes",{exact:true}).fill("2");
+   await page.getByLabel("Enfants",{exact:true}).fill("0");
+   await page.getByRole("checkbox",{name:"Gastronomie",exact:true}).check();
+   await page.getByRole("button",{name:"Standard",exact:true}).click();
+   await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").fill("2100");
+   await page.getByRole("button",{name:"Plusieurs pays",exact:true}).click();
+   await proposals.click();
+   const results=page.locator(".destination-proposals .destination-choice");
+   const more=page.getByRole("button",{name:"Charger plus de destinations",exact:true});
+   const end=page.getByText("Toutes les propositions disponibles sont affichées.",{exact:true});
+   const expected=await page.evaluate(()=>LabModel.destinationIdeas("open",[],{
+    origin:"Toulouse",adults:2,children:0,interests:["food"],budget:2100,budget_currency:"EUR",comfort:"standard",trip_nights:7
+   },Infinity).map(x=>"Choisir "+x.name));
+   assert(expected.length>24&&expected.length%8!==0);
+   assert.deepEqual(await results.allTextContents(),expected.slice(0,8));
+   assert.equal(await more.evaluate(el=>el.nextElementSibling.textContent),"Continuer · mon itinéraire");
+   await results.first().click();
+   for(const shown of [16,24]){
+    await more.tap();
+    assert.deepEqual(await results.allTextContents(),expected.slice(0,shown));
+    assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+    assert(await results.nth(shown-8).evaluate(button=>button===document.activeElement));
+   }
+   for(let shown=24;shown<expected.length;shown+=8){
+    await more.tap();
+    assert.deepEqual(await results.allTextContents(),expected.slice(0,shown+8));
+   }
+   assert(await end.isVisible());
+   assert.equal(await more.isVisible(),false);
+   assert.equal(new Set(await results.allTextContents()).size,expected.length);
+
+   await newTrip();
+   await page.evaluate(()=>{window.testSpanishProposals=true});
+   await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+   await preferences("12");
+   await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
+   await proposals.click();
+   const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
+   await search.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
+   await search.getByRole("button",{name:"Rechercher",exact:true}).click();
+   await search.getByRole("button",{name:"Choisir Alicante",exact:true}).click();
+   await more.waitFor();
+   const firstPage=await results.allTextContents();
+   assert.equal(firstPage.length,8);
+   await more.tap();
+   const spain=await results.allTextContents();
+   assert.deepEqual(spain.slice(0,8),firstPage);
+   assert.equal(spain.length,13);
+   assert.equal(new Set(spain).size,13);
+   assert.equal(spain.includes("Choisir Nantes"),false);
+   assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+   assert(await end.isVisible());
+   console.log("PASS: ordered batches of eight, preserved selections, final short batch and deduplicated live results limited to the chosen country.");
+  }
 
   {
    await newTrip();
