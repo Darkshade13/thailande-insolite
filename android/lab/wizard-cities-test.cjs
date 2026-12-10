@@ -96,6 +96,15 @@ const fake={
  try{
   const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(75000);
+  // Poll from Node so the WebView's script policy also applies in the browser fixture.
+  async function waitForPage(predicate,arg){
+   const deadline=Date.now()+30000;
+   do {
+    if(await page.evaluate(predicate,arg))return;
+    await new Promise(resolve=>setTimeout(resolve,100));
+   }while(Date.now()<deadline);
+   assert.fail("Browser state did not settle for "+predicate.toString());
+  }
   page.on("pageerror",e=>console.error(e.message));
   await page.route("**/*",route=>{
    const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
@@ -136,7 +145,7 @@ const fake={
   assert.deepEqual(await page.locator(".selected-city-list button").allTextContents(),["1. Bogotá · Retirer","2. Cali · Retirer","3. Popayán · Retirer"]);
   await page.getByRole("button",{name:"3. Popayán · Retirer",exact:true}).click();
   await page.getByRole("button",{name:"Choisir Popayán",exact:true}).click();
-  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await page.locator(".route-timeline .route-node strong").allTextContents(),["Bogotá","Cali","Popayán"]);
   const extraStage=page.getByLabel("Ajouter une étape de ton choix",{exact:true});
@@ -147,8 +156,8 @@ const fake={
   const timeline=page.locator(".route-timeline .route-node strong");
   await page.getByText("Voiture suggérée.",{exact:true}).waitFor();
   await page.getByText("Retour · Popayán → Bogotá",{exact:true}).waitFor();
-  await page.waitForFunction(()=>window.testRoadCalls?.length===3);
-  await page.waitForFunction(()=>window.testDesignerCalls?.includes(4.71));
+  await waitForPage(()=>window.testRoadCalls?.length===3);
+  await waitForPage(()=>window.testDesignerCalls?.includes(4.71));
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   assert.equal(await page.getByRole("heading",{name:"Sécurité",exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44],[2.44,4.71]]);
@@ -220,14 +229,14 @@ const fake={
   const beforeScroll=await page.evaluate(()=>scrollY);
   await moveFinger(titleArea,{x:titleArea.x,y:titleArea.y-130});
   await send("touchEnd");
-  await page.waitForFunction(previous=>scrollY>previous,beforeScroll);
+  await waitForPage(previous=>scrollY>previous,beforeScroll);
   assert.deepEqual(await timeline.allTextContents(),originalOrder);
 
   await firstRow.evaluate(row=>row.scrollIntoView({block:"center"}));
   const draggable=center(await firstRow.locator(".route-stage-grip").boundingBox());
   const beforeAutoScroll=await page.evaluate(()=>scrollY);
   await moveFinger(draggable,{x:draggable.x,y:page.viewportSize().height-35});
-  await page.waitForFunction(previous=>scrollY>previous,beforeAutoScroll);
+  await waitForPage(previous=>scrollY>previous,beforeAutoScroll);
   await send("touchCancel");
   assert.deepEqual(await timeline.allTextContents(),originalOrder);
 
@@ -245,7 +254,7 @@ const fake={
   await costLines.nth(1).getByText(/Vol retour · Popayán → Toulouse/).waitFor();
   assert.equal(await budget.inputValue(),"2500");
   await estimate.getByText(/Budget retenu · 2.*500/).waitFor();
-  await page.waitForFunction(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
+  await waitForPage(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
   assert.equal(await page.evaluate(()=>window.testRoadCalls.filter(([from,to])=>from===4.71&&to===3.45).length),1);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
   await page.getByText("La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.",{exact:true}).waitFor();
@@ -253,7 +262,7 @@ const fake={
   await page.locator(".designer-programme").getByText("Musée local 345",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
-  await page.waitForFunction(()=>Boolean(window.testCreatedTrip));
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
@@ -289,7 +298,7 @@ const fake={
   await stay.click();
   await proposals.click();
   await city.waitFor();
-  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   const advice=page.locator(".destination-advice:visible").getByRole("checkbox");
   for(const field of await advice.all())await field.check();
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
@@ -411,7 +420,7 @@ const fake={
    await page.getByRole("button",{name:"Choisir Bogotá",exact:true}).click();
    await chooseSearch("Alicante");
    assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
-   await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(node=>node.textContent.includes("Consultation")));
+   await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(node=>node.textContent.includes("Consultation")));
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
    await page.getByRole("button",{name:"Retour · destination",exact:true}).click();
@@ -532,7 +541,7 @@ const fake={
   await page.getByRole("button",{name:"Choisir Alicante",exact:true}).click();
   assert(!(await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).isVisible()));
   assert.equal(await city.inputValue(),"Alicante");
-  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await matches.allTextContents(),["Alicante"]);
   assert.equal(await page.getByLabel("Ajouter une étape de ton choix").count(),0);
@@ -551,7 +560,7 @@ const fake={
   const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
   await unprofiled.getByText(/Ses atouts pour ce voyage restent à documenter/).waitFor();
   assert.equal(await unprofiled.getByText("À savoir",{exact:true}).count(),0);
-  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await matches.allTextContents(),[recommendation]);
   console.log("PASS: the country lookup recommends a single verified city when the local catalog has no match.");
@@ -650,7 +659,7 @@ const fake={
   assert.equal(await featured.getByRole("heading").textContent(),"Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port");
   assert(await featured.getByRole("heading").evaluate(h=>h.scrollWidth<=h.clientWidth));
   assert(await featured.getByText(/Tarif privilégié.*8.7\/10/).isVisible());
-  await page.waitForFunction(()=>document.querySelectorAll(".verified-hotel-card img").length===2&&
+  await waitForPage(()=>document.querySelectorAll(".verified-hotel-card img").length===2&&
    [...document.querySelectorAll(".verified-hotel-card img")].every(img=>img.complete&&img.naturalWidth>0));
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),1);
   assert(await hotels.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -663,7 +672,7 @@ const fake={
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),8);
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
-  await page.waitForFunction(()=>Boolean(window.testCreatedTrip));
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
   const checked=await page.evaluate(()=>{
    const payload=window.testCreatedTrip,request=window.testHotelRequest;
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id));

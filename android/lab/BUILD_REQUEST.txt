@@ -1,1 +1,2 @@
 Version Lab 21.1.14 demandée pour le test sur Samsung.
+Relance avec les vérifications Chromium compatibles avec la politique de sécurité.
