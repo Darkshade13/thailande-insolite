@@ -75,7 +75,7 @@ const fake={
   const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
   return {...live,status:"ok",currency:request.currency,offset,observedAt:new Date().toISOString(),
    legs:request.stages.map(stage=>({checkin:shift(stage.checkin),checkout:shift(stage.checkout),
-    offers:offset||stage.checkin==="2099-01-11"?Array.from({length:8},(_,i)=>({id:"lp"+i,
+    offers:offset?Array.from({length:8},(_,i)=>({id:"lp"+i,
      name:i?"Hôtel de test "+i:"Collection O 83775 Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",
      amount:350+25*i,photo:"https://static.cupid.travel/hotels/101.jpg",rating:8.7,reviews:100,
      latitude:stage.latitude,longitude:stage.longitude})):[]}))};
@@ -469,59 +469,5 @@ const fake={
   assert.equal(booking.p_confirmed,false);
   assert.equal(booking.p_expense,null);
   console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
-
-  await newTrip();
-  await page.getByLabel("Où rêves-tu de partir ?").fill("Tokyo");
-  await page.getByRole("button",{name:"Tokyo · Japon",exact:true}).click();
-  await page.locator(".known-destination-advice").getByRole("checkbox",{name:/pris connaissance/}).check();
-  await preferences("10");
-  await manualBudget.fill("2900");
-  await stay.click();
-  await directItinerary.click();
-  const nights=page.locator(".itinerary-preview");
-  await nights.getByText(/Nuits d’hôtel provisoires/).waitFor();
-  await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 10"}).waitFor();
-  await itineraryEstimate.getByText(/Vol aller-retour · Toulouse ↔ Tokyo/).waitFor();
-  const transport=await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent();
-  const hotelBefore=await itineraryEstimate.getByText(/^Hébergement · /).textContent();
-  const flights=page.locator(".itinerary-flight-dates");
-  await flights.getByText("Dates et heures de l’aller et du retour",{exact:true}).click();
-  for(const [name,value] of [
-   ["Départ de Toulouse","2099-01-10"],["Heure locale · Départ de Toulouse","19:00"],
-   ["Arrivée à Tokyo","2099-01-11"],["Heure locale · Arrivée à Tokyo","18:00"],
-   ["Départ de Tokyo","2099-01-19"],["Heure locale · Départ de Tokyo","23:00"],
-   ["Arrivée à Toulouse","2099-01-20"],["Heure locale · Arrivée à Toulouse","07:00"]
-  ])await flights.getByLabel(name,{exact:true}).fill(value);
-  await flights.getByRole("button",{name:"Confirmer les dates locales",exact:true}).click();
-  await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
-  assert.equal(await nights.getByText(/Trajet de nuit/).count(),2);
-  assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent(),transport);
-  assert.notEqual(await itineraryEstimate.getByText(/^Hébergement · /).textContent(),hotelBefore);
-  await itineraryEstimate.getByText(/Budget retenu.*2.*900/).waitFor();
-  await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
-  await directItinerary.click();
-  await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
-  await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
-  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
-  await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).click();
-  await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
-  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
-  await page.waitForFunction(()=>Boolean(window.testCreatedTrip));
-  const airborne=await page.evaluate(()=>{
-   const payload=window.testCreatedTrip,request=window.testHotelRequest;
-   const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id));
-   return {payload,request,pending};
-  });
-  assert.deepEqual([airborne.payload.p_trip.p_mode,airborne.payload.p_trip.p_start,airborne.payload.p_trip.p_end],
-   ["exact","2099-01-10","2099-01-20"]);
-  const stayDraft=airborne.payload.p_preferences.itinerary_draft;
-  assert.deepEqual([stayDraft.nights,stayDraft.start,stayDraft.end],[8,"2099-01-11","2099-01-19"]);
-  assert.equal(stayDraft.flight_gateway.calendar.outbound.arrival.timezone,"Asia/Tokyo");
-  assert.equal(airborne.payload.p_preferences.budget,2900);
-  assert.deepEqual(airborne.request.offsets,[0]);
-  assert.deepEqual(airborne.request.stages.map(stage=>[stage.checkin,stage.checkout]),[["2099-01-11","2099-01-19"]]);
-  const hotel=airborne.pending.find(x=>x.p_kind==="hotel");
-  assert.deepEqual([hotel.p_day,hotel.p_end_day,hotel.p_confirmed,hotel.p_expense],["2099-01-11","2099-01-19",false,null]);
-  console.log("PASS: confirmed local dates exclude both flight nights from the hotel quote, budget and trip draft.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -3,7 +3,7 @@ CREATE OR REPLACE FUNCTION public.evasion_create_itinerary_trip_v20(p_trip jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-DECLARE t uuid; prior jsonb; d jsonb; s jsonb; i integer:=0; n integer:=0; total integer; ar date; dep date; previous date; dated boolean; ds date; de date; ws date; we date; sid uuid; nm text; tz text; cur text; ids uuid[]:=ARRAY[]::uuid[]; names text[]:=ARRAY[]::text[]; flight_calendar jsonb;
+DECLARE t uuid; prior jsonb; d jsonb; s jsonb; i integer:=0; n integer:=0; total integer; ar date; dep date; previous date; dated boolean; ds date; de date; ws date; we date; sid uuid; nm text; tz text; cur text; ids uuid[]:=ARRAY[]::uuid[]; names text[]:=ARRAY[]::text[];
 BEGIN
  IF auth.uid() IS NULL OR NOT evasion_internal.account_enabled() THEN RAISE EXCEPTION 'Accès refusé' USING ERRCODE='42501'; END IF;
  IF jsonb_typeof(p_trip) IS DISTINCT FROM 'object' OR jsonb_typeof(p_preferences) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Voyage invalide' USING ERRCODE='22023'; END IF;
@@ -19,26 +19,10 @@ BEGIN
  IF jsonb_typeof(d) IS DISTINCT FROM 'object' OR d->>'materialized' IS DISTINCT FROM 'true' OR d->>'confirmed' IS DISTINCT FROM 'false' OR jsonb_typeof(d->'stops') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Itinéraire invalide' USING ERRCODE='22023'; END IF;
  IF jsonb_array_length(d->'stops') NOT BETWEEN 1 AND 6 THEN RAISE EXCEPTION 'Nombre d’étapes invalide' USING ERRCODE='22023'; END IF;
  total:=CASE WHEN p_trip->>'p_mode'='month' THEN (p_trip->>'p_nights')::integer ELSE (p_trip->>'p_end')::date-(p_trip->>'p_start')::date END;
- IF total IS NULL OR total NOT BETWEEN 1 AND 365 THEN RAISE EXCEPTION 'Durée incohérente' USING ERRCODE='22023'; END IF;
+ IF total IS NULL OR total NOT BETWEEN 1 AND 365 OR (d->>'nights')::integer IS DISTINCT FROM total THEN RAISE EXCEPTION 'Durée incohérente' USING ERRCODE='22023'; END IF;
  ds:=(d->>'start')::date; de:=(d->>'end')::date;dated:=ds IS NOT NULL;
- flight_calendar:=d#>'{flight_gateway,calendar}';
- IF flight_calendar IS NOT NULL THEN
-  IF jsonb_typeof(flight_calendar) IS DISTINCT FROM 'object' OR p_trip->>'p_mode' IS DISTINCT FROM 'exact'
-   OR (flight_calendar#>>'{outbound,departure,day}')::date IS DISTINCT FROM (p_trip->>'p_start')::date
-   OR (flight_calendar#>>'{inbound,arrival,day}')::date IS DISTINCT FROM (p_trip->>'p_end')::date
-   OR (flight_calendar#>>'{outbound,arrival,day}')::date IS DISTINCT FROM ds
-   OR (flight_calendar#>>'{inbound,departure,day}')::date IS DISTINCT FROM de
-   OR ds IS NULL OR de IS NULL OR de-ds NOT BETWEEN 1 AND 365
-  THEN RAISE EXCEPTION 'Dates locales de trajet incohérentes' USING ERRCODE='22023'; END IF;
-  total:=de-ds;
- END IF;
- IF (d->>'nights')::integer IS DISTINCT FROM total THEN RAISE EXCEPTION 'Durée incohérente' USING ERRCODE='22023'; END IF;
  IF (ds IS NULL)<>(de IS NULL) OR (dated AND de-ds<>total) OR (NOT dated AND p_trip->>'p_mode'<>'month') THEN RAISE EXCEPTION 'Dates incohérentes' USING ERRCODE='22023'; END IF;
  IF p_trip->>'p_mode'='month' THEN ws:=(p_trip->>'p_month_from')::date;we:=((p_trip->>'p_month_to')::date+interval '1 month - 1 day')::date; ELSE ws:=(p_trip->>'p_start')::date;we:=(p_trip->>'p_end')::date;IF p_trip->>'p_mode'='flex' THEN ws:=ws-3;we:=we+3;END IF;END IF;
- IF flight_calendar IS NOT NULL THEN
-  -- The international date line can move a local lodging date across a trip boundary.
-  ws:=ws-1;we:=we+1;
- END IF;
  IF dated AND (ds<ws OR de>we) THEN RAISE EXCEPTION 'Dates hors période' USING ERRCODE='22023'; END IF;
  previous:=ds;
  FOR s IN SELECT value FROM jsonb_array_elements(d->'stops') LOOP
@@ -58,7 +42,7 @@ BEGIN
   i:=i+1;
  END LOOP;
  RETURN t;
-END $function$;
+END $function$
 
 REVOKE ALL ON FUNCTION public.evasion_create_itinerary_trip_v20(jsonb,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.evasion_create_itinerary_trip_v20(jsonb,jsonb) TO authenticated;
