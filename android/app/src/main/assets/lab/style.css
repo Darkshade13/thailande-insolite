@@ -162,9 +162,11 @@ label.interest-chip:has(>input:checked){background:var(--range);border-color:var
 
 #onlinePanel{min-width:0}#onlinePanel h1,#onlinePanel h2,#onlinePanel h3{overflow-wrap:anywhere}#onlinePanel .panel{border-radius:16px;box-shadow:var(--soft-shadow)}#onlinePanel .trip-nav-tab{margin:0}#tripBottomNav .trip-nav-tab{min-width:0;min-height:54px;margin:0}#tripBottomNav .trip-nav-tab span{overflow-wrap:anywhere}#tripBottomNav .trip-nav-extras{max-height:40vh;overflow:auto}#tripBottomNav .trip-nav-tab[aria-current=page]{border:1px solid var(--gold);box-shadow:none}.journey-nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.journey-nav button{margin:0!important;min-width:0;overflow-wrap:anywhere}.reminder-card button{display:inline-block;max-width:100%}.home-greeting{min-height:38px}#fxBubble{z-index:25}.home-photo-credit[open]{max-height:70%;overflow:auto}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.vault-panel button{white-space:normal}footer{font-size:10px;opacity:.8}
 
+.route-stage-heading{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:6px}
+.route-stage-heading>strong{padding-top:10px;overflow-wrap:anywhere}
 .route-stage-order{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:.5rem 0}
 #onlinePanel .route-stage-order button{margin:0;min-height:42px}
-.route-stage-grip{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none;cursor:grab}
+.route-stage-grip{display:grid;place-items:center;width:44px;height:44px;color:var(--ink);touch-action:none;user-select:none;cursor:grab}
 .route-stage-grip:active{cursor:grabbing}
 .route-stages .route-drop-target{outline:2px solid var(--gold);outline-offset:2px}
 .route-transport-status strong,.route-transport-status small{display:block}
