@@ -3,11 +3,11 @@ android {
  namespace 'fr.evasion.carnet'
  compileSdk 35
  defaultConfig {
-   applicationId 'com.evasion.lab'
+   applicationId 'com.evasion.lab.sandbox'
    minSdk 26
    targetSdk 35
    versionCode 21113
-   versionName '21.1.13-lab'
+   versionName '21.1.13-lab-sandbox'
  }
  signingConfigs {
    lab {

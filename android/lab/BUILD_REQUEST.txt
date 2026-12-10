@@ -1,4 +1,3 @@
-Version Lab 21.1.13 demandée pour le test sur Samsung.
-Inclure les retouches du relais, le parcours court, le recalcul du budget, les départs favoris et l’explication de la limite EUR.
-Conserver la signature Lab et vérifier le démarrage de l’APK signé sur Android API 35.
-Relancer après correction du test d’aperçu d’image sous la politique de sécurité du Lab.
+APK signé Évasion Lab Sandbox pour Raphaëlle.
+Tester les hôtels de l’étape 5/5 avec LiteAPI Sandbox.
+Application de test séparée com.evasion.lab.sandbox.

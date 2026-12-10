@@ -1,6 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright");
 const root=path.join(__dirname,"../app/src/main/assets/lab");
+const sandboxTest=process.env.QA_HOTEL_SANDBOX==="1";
 const java=fs.readFileSync(path.join(__dirname,"../app/src/main/java/fr/evasion/carnet/MainActivity.java"),"utf8");
 const native=java.split("\n").find(x=>x.includes('if(("POST".equals(m)&&'));
 assert(native);
@@ -65,6 +66,13 @@ const fake={
    observedAt:new Date().toISOString(),places};
  },
  hotelSandbox:async request=>{
+  if(document.querySelector('meta[name="evasion-hotel-provider"]')?.content==="sandbox"){
+   (window.testSandboxCalls??=[]).push(request);
+   if(request.action==="status")return {status:"ready",mode:"sandbox"};
+   if(request.action)throw Error("unexpected supplier request in Sandbox mode");
+   return {status:"ok",mode:"sandbox",request,
+    offers:[{name:"Hôtel fictif",room:"Chambre double",price:125,currency:"EUR",taxStatus:"reported-included"}]};
+  }
   const live={mode:"live",provider:"LiteAPI"};
   if(request.action==="availability-status")return {...live,status:"ready"};
   if(request.action==="hotel-photos")return {...live,status:"ok",id:request.id,
@@ -94,6 +102,10 @@ const fake={
    const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
    const f=path.join(root,u.pathname.split("/assets/lab/")[1]);
    if(f.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:"const CITIES="+JSON.stringify(cities)+";globalThis.LabAuth={"+Object.entries(fake).map(([k,v])=>k+":"+v.toString()).join(",")+"};"});
+   if(!sandboxTest&&f===path.join(root,"index.html")){
+    const html=fs.readFileSync(f,"utf8").replace('<meta name="evasion-hotel-provider" content="sandbox">',"");
+    return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+   }
    return fs.existsSync(f)?route.fulfill({path:f}):route.fulfill({status:404});
   });
   await page.route("https://static.cupid.travel/hotels/*.jpg",route=>route.fulfill({
@@ -104,6 +116,39 @@ const fake={
   await page.locator("input[type=password]").fill("fixture");
   await page.getByRole("button",{name:"Se connecter",exact:true}).click();
   await page.getByRole("button",{name:"Créer un voyage",exact:true}).click();
+  if(sandboxTest){
+   await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
+   await page.getByRole("button",{name:/Alicante · Espagne/}).click();
+   await page.getByRole("button",{name:"Dates précises",exact:true}).click();
+   await page.getByRole("button",{name:"Mois suivant",exact:true}).click();
+   await page.locator(".calendar .cal-day").nth(9).click();
+   await page.locator(".calendar .cal-day").nth(14).click();
+   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+   await page.getByRole("button",{name:"Séjour sur place",exact:true}).click();
+   await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
+   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+   const hotels=page.locator(".wizard-sandbox-hotels");
+   await hotels.getByText("Les offres et les tarifs de cette recherche sont fictifs.",{exact:true}).waitFor();
+   assert.equal(await page.locator(".wizard-verified-hotels").count(),0);
+   assert.equal(await page.evaluate(()=>window.testSandboxCalls),undefined);
+   await hotels.getByRole("button",{name:"Vérifier la connexion fournisseur"}).click();
+   await hotels.getByText("Bac à sable connecté. Aucun prix réel.",{exact:true}).waitFor();
+   await hotels.getByLabel(/Nationalité/).fill("fr");
+   page.once("dialog",dialog=>dialog.accept());
+   await hotels.getByRole("button",{name:"Tester une recherche de tarifs"}).click();
+   await hotels.getByText("Résultats SIMULÉS — ne pas utiliser pour réserver",{exact:true}).waitFor();
+   await hotels.getByText("Hôtel fictif",{exact:true}).waitFor();
+   const calls=await page.evaluate(()=>window.testSandboxCalls);
+   assert.equal(calls.length,2);
+   assert.deepEqual(calls[0],{action:"status"});
+   const search=calls[1];
+   assert.deepEqual(Object.keys(search).sort(),["adults","checkin","checkout","children","latitude","longitude","nationality"]);
+   assert.equal(search.nationality,"FR");
+   assert(search.checkout>search.checkin);
+   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+   console.log("PASS: Sandbox hotel fixture in wizard step 5, test prices visible, only sandbox requests and no reservation.");
+   return;
+  }
   assert.equal(await page.getByText("Autres villes à inclure dans ce voyage",{exact:false}).count(),0);
   await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
   await page.getByRole("button",{name:/Colombie · Pays/}).click();

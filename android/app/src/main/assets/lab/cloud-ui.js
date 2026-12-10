@@ -1111,7 +1111,7 @@
      if(!updateBudget())return;
      if(!draft||!designerView)throw Error("Vérifie ton itinéraire.");
      show(5);submit.disabled=designerView.remaining>0||designerView.hotelsBusy;
-     void designerView.hotels.open();
+     void designerView.hotels?.open();
     }catch(e){msg.textContent=e.message}
    });
    nextDesigner.className="primary wizard-next";route.append(nextDesigner);
@@ -1136,10 +1136,28 @@
      preparation.textContent=remaining?"Évasion prépare les activités…":"Recherche d’activités terminée.";
      if(stage===5&&!submitting)submit.disabled=remaining>0||view.hotelsBusy;
     });
-    view.hotels=wizardHotels(designer,mapped,profile,v.period,draft,chosenEvent||p.event_wish,hotelSession,guard,setDates,pending=>{
-     view.hotelsBusy=pending;
-     if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
-    });
+    const hotelMode=document.querySelector('meta[name="evasion-hotel-provider"]')?.content;
+    if(hotelMode==="sandbox"){
+     const sandbox=make("section");
+     sandbox.className="panel wizard-sandbox-hotels";
+     sandbox.append(make("h3","Hôtels · test Sandbox"),make("p","Les offres et les tarifs de cette recherche sont fictifs."));
+     if(v.period.mode==="exact"){
+      for(const stop of mapped){
+       const panel=designerSandboxPanel(stop,profile,guard);
+       panel.open=true;
+       panel.querySelector("summary").textContent=stop.name+" · Tester les hôtels";
+       sandbox.append(panel);
+      }
+     }else{
+      sandbox.append(make("p","Sélectionne des dates précises pour tester la recherche d’hôtels."));
+     }
+     designer.prepend(sandbox);
+    }else{
+     view.hotels=wizardHotels(designer,mapped,profile,v.period,draft,chosenEvent||p.event_wish,hotelSession,guard,setDates,pending=>{
+      view.hotelsBusy=pending;
+      if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
+     });
+    }
     designer.append(button("Retour · modifier l’itinéraire",()=>{show(4);draw()}));
    }
    function calculate(){preview.replaceChildren();draft=null;try{const first=stops[0],legs=stops.slice(1).map((to,index)=>plannedLeg(stops[index],to));const event=chosenEvent?{date:chosenEvent.date,city:chosenEvent.city}:p.event_wish?{date:p.event_wish.date,city:null}:null;const result=M.itineraryDraft(v.period,p,stops,legs,event);preview.append(make("h3","Répartition proposée · "+result.nights+" nuits"));if(result.status==="too-many-stops"){preview.append(make("p",result.warnings[0]));nextDesigner.disabled=true;return}const singleCity=new Set(stops.map(x=>M.cityIdentity(x.name)+"|"+(x.countryCode||x.country||""))).size===1;geo.hidden=singleCity;const gateway=M.flightGatewayPlan(stops,p,singleCity||returnFirst.checked);draft={...result,flight_gateway:gateway};routeFirst=first;routeMetadata=stops.map(x=>({name:x.name,timezone:x.timezone||"",currency:x.currency||"",...(Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)&&Math.abs(x.latitude)<=90&&Math.abs(x.longitude)<=180?{latitude:x.latitude,longitude:x.longitude}:{}),...(/^[A-Z]{2}$/.test(x.countryCode||"")?{countryCode:x.countryCode}:{})}));nextDesigner.disabled=false;const timeline=make("div");timeline.className="route-timeline";for(const [index,x] of result.stops.entries()){const item=make("div");item.className="route-node";const count=make("span",String(index+1));count.className="route-number";const detail=make("div");detail.append(make("strong",x.name),make("p",x.arrival?x.arrival+" → "+x.departure+" · dates proposées":"Dates à définir"));if(x.matched.length)detail.append(make("small","Envies correspondantes · "+x.matched.map(t=>M.interestLabels[t]).filter(Boolean).join(", ")));else detail.append(make("small","Intérêts du lieu à préciser."));const duration=make("span",x.nights+" nuit"+(x.nights>1?"s":""));duration.className="night-count";item.append(count,detail,duration);timeline.append(item)}preview.append(timeline);for(const t of result.transfers)preview.append(make("p",t.from+" → "+t.to+" : "+(t.minutes===null?"trajet à rechercher":t.source==="openrouteservice"?t.minutes+" min · "+t.distanceKm+" km · estimation routière":t.minutes+" min indicatives")));
