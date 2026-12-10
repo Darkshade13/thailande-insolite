@@ -42,6 +42,7 @@ function buildTripFields(f,lookup,onKnownCity){const t=input(f,"Nom du voyage (f
  }drawDates();
  const read=()=>{const p=M.period(mode,start,end,monthFrom,monthTo,nights),title=t.value.trim(),requestedDestinations=destinationMode==="known"?[known.trim()].filter(Boolean):destinationMode==="compare"?[...new Set(compare.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean))]:[];if(destinationMode==="known"&&(!known.trim()||requestedDestinations.length>6)||destinationMode==="compare"&&(requestedDestinations.length<2||requestedDestinations.length>8)||requestedDestinations.some(q=>q.length>160))throw Error("Renseigne les destinations à étudier.");return {title,destination:destinationMode==="known"?known.trim():requestedDestinations.length===1?requestedDestinations[0]:"",destinationMode,requestedDestinations,knownLocation:destinationMode==="known"?resolvedLocation():null,period:p}};
  read.refreshKnownAdvice=()=>refreshKnownAdvice();
+ read.durationControl=()=>body.querySelector(mode==="month"?'input[type="number"]':".date-pair .date-field:last-child");
  return read;
 }
 const pinnedOriginLimit=5;
@@ -196,6 +197,7 @@ function buildPreferenceFields(f,readTrip,lookup){
   kept=null;assess();
   return {budget:updated.budget,budget_currency:updated.budget_currency};
  };
+ read.paceControl=()=>pace.closest("fieldset").querySelector('button[aria-pressed="true"]');
  read.setOrigin=value=>{originLocation=value||null;assess()};read.refresh=()=>{assess();assessEvent()};read.setDestination=value=>{selectedDestination=value||null;kept=null;assess()};read.setMarketEvidence=value=>{market=value;kept=null;assess()};assess();return read;
 }
 function reservationDateControls(parent,trip,start,end,time,initial,editing){
