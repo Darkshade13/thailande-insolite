@@ -1498,18 +1498,19 @@
     const turn=++drawVersion;
     body.replaceChildren();
     if(addSameCity)addSameCity.textContent="Ajouter une autre étape dans "+stops[0].name;
-    if(stops.length>1)body.append(make("p","Fais glisser une ville ou utilise Monter et Descendre pour modifier l’ordre.","muted"));
+    if(stops.length>1)body.append(make("p","Utilise la poignée à droite ou les boutons Monter et Descendre pour modifier l’ordre.","muted"));
     stops.forEach((city,index)=>{
      const row=make("section");
      row.className="panel";
      row.dataset.routeIndex=String(index);
-     row.append(make("strong",(index+1)+". "+city.name+(city.country?" · "+city.country:"")));
+     const title=make("strong",(index+1)+". "+city.name+(city.country?" · "+city.country:""));
      const current=()=>turn===drawVersion&&stage===4&&row.isConnected;
      if(stops.length>1){
-      const controls=make("div"),grip=make("span","Faire glisser");
+      const heading=make("div"),controls=make("div"),grip=make("span");
+      heading.className="route-stage-heading";
       controls.className="route-stage-order";grip.className="route-stage-grip";grip.setAttribute("aria-hidden","true");
+      grip.append(glyph("menu"));heading.append(title,grip);
       bindStageDrag(grip,index);
-      controls.append(grip);
       for(const [delta,label] of [[-1,"Monter"],[1,"Descendre"]]){
        const next=index+delta,move=button(label,()=>moveStop(index,next,label));
        move.dataset.move=label;
@@ -1517,8 +1518,8 @@
        move.disabled=next<0||next>=stops.length;
        controls.append(move);
       }
-      row.append(controls);
-     }
+      row.append(heading,controls);
+     }else row.append(title);
      if(!M.geoPoint(city)){
       const note=make("p","Lieu à identifier pour optimiser le trajet"),options=make("div");
       const identify=button("Identifier la ville",async()=>{

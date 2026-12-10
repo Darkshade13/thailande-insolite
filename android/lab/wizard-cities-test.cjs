@@ -151,23 +151,77 @@ const fake={
   await page.locator(".itinerary-budget-allocation").getByText(/Budget indiqué.*2.*500/).waitFor();
   const duration=page.getByLabel("Trajet depuis Bogotá (minutes, facultatif)");
   await duration.fill("777");
-  await page.getByRole("button",{name:"Monter Popayán",exact:true}).click();
+  const rise=page.getByRole("button",{name:"Monter Popayán",exact:true});
+  await rise.press("Enter");
   assert.deepEqual(await timeline.allTextContents(),["Bogotá","Popayán","Cali"]);
+  assert(await rise.evaluate(button=>button===document.activeElement));
 
-  const firstRow=page.locator('[data-route-index="0"]');
-  await firstRow.evaluate(row=>row.scrollIntoView({block:"start"}));
-  const target=await firstRow.boundingBox();
-  const grip=await page.locator('[data-route-index="1"] .route-stage-grip').boundingBox();
-  assert(target&&grip);
+  await page.setViewportSize({width:320,height:915});
+  const rowAt=index=>page.locator('[data-route-index="'+index+'"]');
+  const firstRow=rowAt(0);
+  const geometry=await firstRow.locator(".route-stage-heading").evaluate(heading=>{
+   const [title,grip]=heading.children,original=title.textContent;
+   title.textContent="1. Une ville avec un intitulé suffisamment long pour passer sur plusieurs lignes · Colombie";
+   const range=document.createRange();range.selectNodeContents(title);
+   const boxes={
+    title:title.getBoundingClientRect().toJSON(),grip:grip.getBoundingClientRect().toJSON(),
+    header:heading.getBoundingClientRect().toJSON(),lines:range.getClientRects().length,
+    strokes:(grip.querySelector("svg path").getAttribute("d").match(/M/g)||[]).length,
+    action:getComputedStyle(grip).touchAction,label:grip.textContent
+   };
+   title.textContent=original;return boxes;
+  });
+  assert(geometry.lines>1&&geometry.title.right<=geometry.grip.left);
+  assert(Math.abs(geometry.grip.right-geometry.header.right)<1&&Math.abs(geometry.grip.top-geometry.title.top)<1);
+  assert(geometry.grip.width>=44&&geometry.grip.height>=44);
+  assert.equal(geometry.strokes,3);
+  assert.equal(geometry.label,"");
+  assert.equal(geometry.action,"none");
+
   const touch=await page.context().newCDPSession(page);
-  const a={x:grip.x+grip.width/2,y:grip.y+grip.height/2},b={x:target.x+target.width/2,y:target.y+target.height/2};
-  await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[a]});
-  for(let i=1;i<=8;i++){
-   await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:a.x+(b.x-a.x)*i/8,y:a.y+(b.y-a.y)*i/8}]});
+  const center=rect=>({x:rect.x+rect.width/2,y:rect.y+rect.height/2});
+  const send=(type,...touchPoints)=>touch.send("Input.dispatchTouchEvent",{type,touchPoints});
+  async function moveFinger(a,b){
+   await send("touchStart",a);
+   for(let i=1;i<=8;i++)await send("touchMove",{x:a.x+(b.x-a.x)*i/8,y:a.y+(b.y-a.y)*i/8});
   }
-  await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  async function dragStage(from,to){
+   await firstRow.evaluate(row=>{row.scrollIntoView({block:"start"});window.scrollBy(0,-104)});
+   const grip=await rowAt(from).locator(".route-stage-grip").boundingBox();
+   const target=await rowAt(to).locator(".route-stage-heading").boundingBox();
+   assert(grip&&target);
+   await moveFinger(center(grip),center(target));
+   await rowAt(to).evaluate(row=>new Promise(resolve=>requestAnimationFrame(()=>resolve(row.classList.contains("route-drop-target"))))).then(assert.ok);
+   await send("touchEnd");
+   assert.equal(await page.locator(".route-drop-target").count(),0);
+  }
+
+  const originalOrder=await timeline.allTextContents();
+  await firstRow.evaluate(row=>row.scrollIntoView({block:"center"}));
+  const titleArea=center(await firstRow.locator(".route-stage-heading strong").boundingBox());
+  const beforeScroll=await page.evaluate(()=>scrollY);
+  await moveFinger(titleArea,{x:titleArea.x,y:titleArea.y-130});
+  await send("touchEnd");
+  await page.waitForFunction(previous=>scrollY>previous,beforeScroll);
+  assert.deepEqual(await timeline.allTextContents(),originalOrder);
+
+  await firstRow.evaluate(row=>row.scrollIntoView({block:"center"}));
+  const draggable=center(await firstRow.locator(".route-stage-grip").boundingBox());
+  const beforeAutoScroll=await page.evaluate(()=>scrollY);
+  await moveFinger(draggable,{x:draggable.x,y:page.viewportSize().height-35});
+  await page.waitForFunction(previous=>scrollY>previous,beforeAutoScroll);
+  await send("touchCancel");
+  assert.deepEqual(await timeline.allTextContents(),originalOrder);
+
+  await dragStage(1,0);
+  assert.deepEqual(await timeline.allTextContents(),["Popayán","Bogotá","Cali"]);
+  await dragStage(0,1);
+  assert.deepEqual(await timeline.allTextContents(),originalOrder);
+  await dragStage(1,0);
   await touch.detach();
   assert.deepEqual(await timeline.allTextContents(),["Popayán","Bogotá","Cali"]);
+  await page.setViewportSize({width:412,height:915});
+  console.log("PASS: right-aligned 44 px three-line grips on a 320 px screen, touch reorder both ways, keyboard focus, native scrolling and drag auto-scroll.");
   assert.equal(await duration.inputValue(),"777");
   await costLines.first().getByText(/Vol aller · Toulouse → Popayán/).waitFor();
   await costLines.nth(1).getByText(/Vol retour · Popayán → Toulouse/).waitFor();
