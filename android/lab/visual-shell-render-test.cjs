@@ -80,7 +80,7 @@ LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_
   await page.locator(".calendar .cal-day").nth(14).click();
   await page.locator(".calendar .cal-day").nth(17).click();
   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
-  await page.getByRole("button",{name:"Séjour sur place",exact:true}).click();
+  await page.getByRole("button",{name:"Une seule ville",exact:true}).click();
   await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
   await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();

@@ -6,8 +6,8 @@ android {
    applicationId 'com.evasion.lab'
    minSdk 26
    targetSdk 35
-   versionCode 21113
-   versionName '21.1.13-lab'
+   versionCode 21114
+   versionName '21.1.14-lab'
  }
  signingConfigs {
    lab {
