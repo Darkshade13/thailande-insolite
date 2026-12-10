@@ -144,7 +144,6 @@ button,summary{font-family:var(--font-ui)}
 .designer-unscheduled-card{margin:0 0 8px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--inner);color:var(--ink);overflow-wrap:anywhere}
 .designer-unscheduled-card>small{font-size:11px;margin:5px 0 0}
 
-.planning-day-pager{display:flex;justify-content:space-between;gap:8px}
 #onlinePanel .planning-day-timed .planning-entry{background:var(--detail-surface);border-color:var(--detail-line);color:var(--detail-ink)}
 #onlinePanel .planning-day-timed .planning-entry summary,#onlinePanel .planning-day-timed .planning-entry small{color:var(--detail-ink)}
 #onlinePanel .planning-day-untimed .planning-entry{background:var(--inner);border-color:var(--line);color:var(--ink)}
@@ -157,8 +156,6 @@ button,summary{font-family:var(--font-ui)}
 
 
 /* Day-by-day planning: navigation stays visible and time sits beside the foldable card. */
-.planning-day-pager{align-items:center;margin:3px 0 7px}
-.planning-day-pager button{margin:0;min-height:44px;padding:6px 9px;font-size:12px}
 .planning-day-counter{white-space:nowrap;font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums}
 #onlinePanel .planning-day-timed{display:grid;gap:12px;margin:12px 0 16px;padding:0;border:0;background:transparent;box-shadow:none}
 .planning-timeline-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start}
@@ -167,7 +164,10 @@ button,summary{font-family:var(--font-ui)}
 .planning-timeline-row .planning-entry{margin:0;min-width:0}
 /* Mon voyage: keep the current date prominent, including for flexible trips. */
 #onlinePanel .planning-navigation{position:relative;margin:14px 0 16px;padding:13px;border:1px solid var(--detail-line);border-radius:16px;background:var(--panel)}
-#onlinePanel .planning-day-heading{text-align:center;margin:0 0 9px}
+#onlinePanel .planning-day-navigation{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin-bottom:9px}
+#onlinePanel .planning-day-navigation>button{display:grid;place-items:center;width:44px;min-height:44px;margin:0;padding:0;border-color:transparent;background:transparent;box-shadow:none;color:var(--ink)}
+#onlinePanel .planning-day-navigation>button .ui-glyph{width:20px;height:20px}
+#onlinePanel .planning-day-heading{min-width:0;text-align:center}
 #onlinePanel .planning-day-heading h2{margin:3px 0 0;font:600 clamp(20px,5.6vw,27px)/1.22 var(--font-editorial);color:var(--ink);text-transform:none}
 #onlinePanel .planning-day-heading h2::first-letter{text-transform:uppercase}
 #onlinePanel .planning-day-counter{color:var(--gold);font:700 12px/1.3 var(--font-ui);text-transform:uppercase;letter-spacing:.08em}
@@ -175,7 +175,6 @@ button,summary{font-family:var(--font-ui)}
 #onlinePanel .planning-navigation .day-tile small{color:inherit}
 #onlinePanel .planning-navigation .day-tile[aria-pressed=true]{background:var(--gold);color:var(--bg);border-color:var(--gold);box-shadow:none}
 #onlinePanel .planning-navigation .day-tile:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-#onlinePanel .planning-day-pager{justify-content:space-between;margin:3px 0 9px}
 #onlinePanel .planning-day-empty{padding:10px 12px;margin:6px 0 12px;border-left:3px solid var(--gold);border-radius:6px;background:var(--inner)}
 
 /* V19.19 visual harmonization, adapted to the approved warm Lab palette.

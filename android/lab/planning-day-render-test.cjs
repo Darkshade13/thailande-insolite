@@ -27,7 +27,8 @@ const fake={
 };
 const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]}:{};
 (async()=>{const browser=await chromium.launch(options);try{
- const page=await browser.newPage({viewport:{width:393,height:854},colorScheme:"dark"});
+ const width=Number(process.env.QA_WIDTH||393),theme=process.env.QA_THEME||"dark";
+ const page=await browser.newPage({viewport:{width,height:854},colorScheme:theme,isMobile:true,hasTouch:true});
  await page.route("**/*",route=>{
   const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
   const file=path.join(root,u.pathname.split("/assets/lab/")[1]);
@@ -45,15 +46,39 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.getByRole("heading",{name:"Fil de la journée",exact:true}).waitFor({timeout:5000});
  const order=await page.locator("#onlinePanel").evaluate(panel=>[...panel.children].filter(x=>x.matches(".planning-tabs,.planning-navigation,.planning-filters")).map(x=>x.className.split(" ").find(c=>c.startsWith("planning-"))));
  assert.deepEqual(order,["planning-tabs","planning-navigation","planning-filters"]);
+ const prev=page.getByRole("button",{name:"Jour précédent",exact:true}),next=page.getByRole("button",{name:"Jour suivant",exact:true});
+ assert.equal(await prev.isDisabled(),!flexible);
+ assert.equal(await next.isEnabled(),true);
+ const navigation=page.getByRole("region",{name:"Navigation dans les journées"});
+ assert.deepEqual(await navigation.evaluate(nav=>[...nav.children].map(el=>el.className)),
+  ["planning-day-navigation","day-rail","planning-date-tools"]);
+ async function assertNavigationLayout(){
+  const {left,right,heading,dateSpans,rail}=await navigation.evaluate(nav=>{
+   const [prev,title,next]=nav.querySelector(".planning-day-navigation").children;
+   const range=document.createRange();range.selectNodeContents(title.querySelector("h2"));
+   return {left:prev.getBoundingClientRect().toJSON(),right:next.getBoundingClientRect().toJSON(),
+    heading:title.getBoundingClientRect().toJSON(),dateSpans:[...range.getClientRects()].map(box=>box.toJSON()),
+    rail:nav.querySelector(".day-rail").getBoundingClientRect().toJSON()};
+  });
+  assert.ok([left,right].every(box=>box.width>=44&&box.height>=44&&box.bottom<=rail.top));
+  assert.ok(left.right<=heading.left&&heading.right<=right.left);
+  assert.ok(dateSpans.every(box=>left.right<=box.left&&box.right<=right.left));
+  assert.equal(Math.abs(left.y-right.y)<1,true);
+ }
+ await assertNavigationLayout();
+ assert.equal(await navigation.getByText("Choisir une autre date",{exact:true}).isVisible(),true);
+ console.log(`Navigation ${width}px ${theme} : ${Math.round((await navigation.boundingBox()).height)} px`);
  if(flexible){
   assert.equal(await page.locator(".planning-day-counter").textContent(),"Dates flexibles");
   assert.equal(await page.locator(".day-tile").count(),31);
   assert.equal(await page.locator(".planning-day-heading h2").textContent(),"samedi 1 juillet 2028");
   assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"1");
   assert.equal(await page.locator(".planning-day-cover").count(),0);
-  await page.getByRole("button",{name:"Jour suivant ›",exact:true}).click();
+  await next.tap();
   assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"2");
   assert.equal(await page.locator(".planning-day-heading h2").textContent(),"dimanche 2 juillet 2028");
+  await prev.tap();
+  assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"1");
   if(process.env.QA_CAPTURE)await page.locator(".planning-navigation").screenshot({path:process.env.QA_CAPTURE});
   console.log("PASS: flexible dates retain a visible date rail and selected day with no timed stages.");
   return;
@@ -64,7 +89,7 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.getByText("Visite du musée",{exact:false}).first().click();
  await page.getByText("Entrée côté cour",{exact:true}).waitFor();
  await page.evaluate(()=>window.failBudget());
- await page.getByRole("button",{name:"Jour suivant ›",exact:true}).click();
+ await next.tap();
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 2 / 4");
  await page.getByRole("heading",{name:"Horaires à confirmer",exact:true}).waitFor();
  await page.getByText("Marché du quartier",{exact:false}).first().waitFor();
@@ -84,6 +109,7 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await plan.getByLabel("Fin de la plage souhaitée").press("Tab");
  await plan.getByText(/Le parcours dépasse cette plage/).waitFor();
  await page.getByRole("button",{name:/vendredi 16 avril/}).click();
+ await assertNavigationLayout();
  assert.equal(await plan.count(),0);
  await page.getByRole("button",{name:/samedi 17 avril/}).click();
  await plan.getByRole("heading",{name:"Parcours suggéré",exact:true}).waitFor();
@@ -91,6 +117,11 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  await page.getByRole("button",{name:/dimanche 18 avril/}).click();
  await page.getByText("Départ de l’hôtel",{exact:true}).waitFor();
  assert.equal(await plan.count(),0);
+ assert.equal(await next.isDisabled(),true);
+ await prev.tap();
+ assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 3 / 4");
+ assert.equal(await page.locator(".day-tile[aria-pressed=true] strong").textContent(),"17");
+ assert.equal(await next.isEnabled(),true);
  console.log("PASS: saved trip day-by-day, chronological times, foldable cards, unstamped events and checkout, with a failing budget connection.");
  console.log("PASS: free day is filled automatically with a sourced visit route, recalculates on input and reuses the catalogue.");
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
