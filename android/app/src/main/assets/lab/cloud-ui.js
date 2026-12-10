@@ -1045,7 +1045,7 @@
     const summary=make("div");summary.className="destination-introduction";
     const interests=Array.isArray(p.interests)?p.interests:[];
     const code=place.countryCode||place.country_code;
-    const known=M.exactCity({name:place.name,countryCode:code});
+    const known=M.destinationMatches(M.cityBase(place.name)).find(x=>x.countryCode===code&&M.cityIdentity(x.name)===M.cityIdentity(place.name));
     const same=known&&M.geoPoint(place)&&M.geoDistance(known,place)<35;
     const examples=same?cityExamples.get(code+"|"+M.cityIdentity(place.name))||[]:[];
     if(examples.length){

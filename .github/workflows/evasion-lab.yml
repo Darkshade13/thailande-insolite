@@ -39,6 +39,7 @@ jobs:
           node android/lab/auth-test.cjs
           node android/lab/test.cjs
           node android/lab/destination-photo-test.cjs
+          node android/lab/destination-summary-test.cjs
           node android/lab/designer-edge-test.cjs
           node android/lab/country-source-test.cjs
           node android/lab/hotel-fallback-test.cjs
