@@ -1519,9 +1519,15 @@
   const tabs=make("div"),allButton=button("Toutes les réservations",()=>setMode("all")),dayButton=button("Jour par jour",()=>setMode("day"));tabs.className="planning-tabs";tabs.append(dayButton,allButton);onlinePanel.append(tabs);
   const filters=make("details");filters.className="panel planning-filters";filters.append(make("summary","Recherche et filtres"));const query=input(filters,"Rechercher une réservation","search","",{placeholder:"Nom, destination, activité…"}),dest=selectField(filters,"Destination",[["","Toutes"]]),kind=selectField(filters,"Catégorie",[["","Toutes"]]),state=selectField(filters,"Statut",[["","Tous"]]);filters.append(button("Réinitialiser les filtres",()=>{query.value="";dest.value="";kind.value="";state.value="";draw()}));onlinePanel.append(filters);
   const nav=make("section");nav.className="planning-navigation";nav.setAttribute("aria-label","Navigation dans les journées");
-  const heading=make("div"),dayCounter=make("strong"),selectedDate=make("h2");heading.className="planning-day-heading";heading.setAttribute("aria-live","polite");dayCounter.className="planning-day-counter";heading.append(dayCounter,selectedDate);nav.append(heading);
+  const dayNavigation=make("div"),heading=make("div"),dayCounter=make("strong"),selectedDate=make("h2");
+  const prev=button("",()=>move(-1)),next=button("",()=>move(1));
+  prev.setAttribute("aria-label","Jour précédent");prev.append(glyph("back"));
+  next.setAttribute("aria-label","Jour suivant");next.append(glyph("chevron"));
+  dayNavigation.className="planning-day-navigation";heading.className="planning-day-heading";heading.setAttribute("aria-live","polite");
+  dayCounter.className="planning-day-counter";heading.append(dayCounter,selectedDate);
+  dayNavigation.append(prev,heading,next);nav.append(dayNavigation);
   const dayRail=make("div");dayRail.className="day-rail";nav.append(dayRail);
-  const dateTools=make("details");dateTools.className="planning-date-tools";dateTools.append(make("summary","Choisir une autre date"));const day=input(dateTools,"Journée","date",initial),prev=button("‹ Jour précédent",()=>move(-1)),next=button("Jour suivant ›",()=>move(1)),jump=selectField(dateTools,"Journées du voyage",[["","Choisir une date"]]);dateTools.append(button("Premier jour du voyage",()=>{day.value=plannedRange?.start||bounds?.preferredStart||initial;draw()}));const dayPager=make("div");dayPager.className="planning-day-pager";dayPager.append(prev,next);nav.append(dayPager,dateTools);onlinePanel.insertBefore(nav,filters);
+  const dateTools=make("details");dateTools.className="planning-date-tools";dateTools.append(make("summary","Choisir une autre date"));const day=input(dateTools,"Journée","date",initial),jump=selectField(dateTools,"Journées du voyage",[["","Choisir une date"]]);dateTools.append(button("Premier jour du voyage",()=>{day.value=plannedRange?.start||bounds?.preferredStart||initial;draw()}));nav.append(dateTools);onlinePanel.insertBefore(nav,filters);
   const fullDay=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full",timeZone:"UTC"}),shortWeekday=new Intl.DateTimeFormat("fr-FR",{weekday:"short",timeZone:"UTC"}),shortMonth=new Intl.DateTimeFormat("fr-FR",{month:"short",timeZone:"UTC"});
   const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";let mode="day",data=null,dests=[],expenses=[],profile=null,plannedRange=null;const placeCache=new Map(),experienceCache=new Map(),locationCache=new Map(),locationLookups=new Map();
   function setMode(v){mode=v;draw()}
