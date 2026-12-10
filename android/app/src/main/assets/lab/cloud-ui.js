@@ -150,6 +150,96 @@
   return back;
  }
  function tripHeader(row,title){LabVaultUI.lockActive();window.scrollTo(0,0);setTripNav(row,({"Planning":"planning","Budget":"budget","Profil du voyage":"profile","Diagnostic du voyage":"audit","Comparer des scénarios":"scenarios","Explorer":"explore","Hôtels":"hotels","Mes documents":"documents","Checklist":"checklist","Transports":"transport","Infos pratiques":"practical","Assistant de voyage":"tools"})[title]||"other");onlinePanel.append(tripReturn(),make("h1",title==="Planning"?"Notre itinéraire":title==="Hôtels"?"Nos escales":title))}
+ function shortDestinationText(value){
+  const text=String(value||"").trim().replace(/\s+/g," ");
+  const sentence=text.match(/^.+?[.!?](?=\s|$)/u)?.[0]||text;
+  const excerpt=sentence.length<=210?sentence:sentence.slice(0,211).replace(/\s+\S*$/,"").trimEnd()+"…";
+  return excerpt?excerpt[0].toLocaleUpperCase("fr")+excerpt.slice(1):"";
+ }
+ let homePlacesQueue=Promise.resolve(),homePlacesLast=0;
+ function searchHomePlaces(location,current){
+  const task=homePlacesQueue.then(async()=>{
+   if(!current())return null;
+   const delay=Math.max(0,3100-(Date.now()-homePlacesLast));
+   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+   if(!current())return null;
+   homePlacesLast=Date.now();
+   return auth.discoverPlaces(location.latitude,location.longitude).catch(()=>null);
+  }).catch(()=>null);
+  homePlacesQueue=task;
+  return task;
+ }
+ function addHomePlacePhoto(figure,place,current){
+  const request=M.designerArticleRequest(place);
+  const unavailable=()=>{if(current())figure.replaceChildren(make("small","Photo du lieu indisponible."))};
+  if(!request){unavailable();return}
+  figure.append(make("small","Recherche d’une photo du lieu…"));
+  const task=briefQueue.then(async()=>{
+   if(!current())return null;
+   const delay=Math.max(0,1600-(Date.now()-briefLast));
+   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+   if(!current())return null;
+   briefLast=Date.now();
+   const response=M.normalizeDestinationBrief(await auth.destinationBrief(request));
+   if(response?.photo?.verification!=="article-linked"||M.searchText(response.title)!==M.searchText(request.name))return null;
+   return response.photo;
+  }).catch(()=>null);
+  briefQueue=task;
+  task.then(photo=>{
+   if(!current())return;
+   if(!photo){unavailable();return}
+   const img=make("img");
+   img.alt=place.title;
+   loadPhoto(img,photo,()=>{if(current())figure.replaceChildren(img,photoCredit(photo))},unavailable);
+  });
+ }
+ function homeDestinationPlaces(panel,stages,profile,current){
+  const candidates=[],seenCities=new Set();
+  for(const stage of stages){
+   const location=savedStageLocation(stage,profile),key=M.cityIdentity(stage.name)+"|"+(location?.countryCode||stage.country||"");
+   if(!M.geoPoint(location)||seenCities.has(key)||restrictedLeisure(savedStageAdvice(stage,profile)))continue;
+   seenCities.add(key);candidates.push({stage,location});
+   if(candidates.length===3)break;
+  }
+  const places=make("div"),state=make("p");
+  places.className="home-place-cards";
+  state.setAttribute("role","status");state.hidden=true;
+  panel.append(state,places);
+  let started=false;
+  async function reveal(){
+   if(!panel.open||started||!current())return;
+   state.hidden=false;
+   if(!navigator.onLine){state.textContent="Les lieux à découvrir seront disponibles en ligne.";return}
+   started=true;
+   if(!candidates.length){state.textContent="Aucun lieu documenté pour ces étapes.";return}
+   state.textContent="Recherche de lieux à découvrir…";
+   const seenPlaces=new Set(),limit=Math.floor(4/candidates.length);
+   let searched=false;
+   for(const {stage,location} of candidates){
+    const response=await searchHomePlaces(location,current);
+    if(!current())return;
+    searched||=response?.status==="ok";
+    const matches=M.normalizeDiscoveredPlaces(response,location,profile||{})
+     .filter(place=>!seenPlaces.has(place.sourceUrl));
+    const withArticle=matches.filter(place=>M.designerArticleRequest(place));
+    const ranked=[...withArticle,...matches.filter(place=>!withArticle.includes(place))];
+    for(const place of ranked.slice(0,limit)){
+     seenPlaces.add(place.sourceUrl);
+     const card=make("article"),figure=make("figure");
+     card.className="panel home-place-card";figure.className="home-place-photo";
+     card.append(make("h3",place.title),make("small",stage.name,"home-place-stage"),
+      figure,make("p",shortDestinationText(place.description)));
+     externalLink(card,"Source du lieu",place.sourceUrl);
+     places.append(card);
+     addHomePlacePhoto(figure,place,()=>current()&&figure.isConnected);
+    }
+   }
+   state.hidden=Boolean(places.childElementCount);
+   if(!state.hidden)state.textContent=searched?"Aucun lieu documenté trouvé pour le moment.":"La recherche de lieux est indisponible pour le moment.";
+  }
+  panel.addEventListener("toggle",reveal);
+  void reveal();
+ }
  async function showTripHome(row,message){
   if(!auth.connected()||activeTrip?.id!==row.id)return;
   LabVaultUI.lockActive();const turn=++version;onlinePanel.replaceChildren();setTripNav(row,"home");const current=()=>turn===version&&activeTrip?.id===row.id&&auth.connected(),top=make("div");top.className="home-greeting";const greeting=make("h2"),greetingText=make("span","Bonjour"+(accountSettings().nickname?" "+accountSettings().nickname:"")),net=make("span",navigator.onLine?"Internet":"Hors ligne");greeting.append(greetingText,glyph("star"));greetingText.className="greeting-text";net.className="home-network";const networkButton=button("",()=>{if(confirm("Ouvrir la copie locale chiffrée ? Le voyage en ligne reste intact."))showVault(row)});networkButton.className="network-switch";networkButton.append(net);top.append(greeting,networkButton);
@@ -158,7 +248,7 @@
   const shortcuts=make("details");shortcuts.className="panel home-shortcuts";shortcuts.append(make("summary","Outils de préparation"));const tiles=make("div");tiles.className="home-shortcut-grid";for(const [title,desc,icon,fn] of [["Budget","Dépenses et paiements","wallet",()=>showBudget(row)],["Scénarios","Comparer les itinéraires","pin",()=>showTripScenarios(row)],["Diagnostic","Points à vérifier","calendar",()=>showTripAudit(row)],["Concepteur","Hôtels et activités","star",()=>showDesigner(row)],["Ajouter","Réservation ou activité","plus",()=>showReservation(row)]]){const b=button("",fn);b.append(glyph(icon),make("strong",title),make("small",desc));tiles.append(b)}shortcuts.append(tiles);onlinePanel.append(shortcuts);
   const stops=make("section");stops.className="home-stops";stops.append(make("h3","Les étapes de ton voyage"));const rail=make("div");rail.className="home-stop-rail";stops.append(rail,button("+ Ajouter une destination",()=>showAddDestination(row)));onlinePanel.append(stops);
   const extra=make("details");extra.className="panel home-more";extra.append(make("summary","Réglages et gestion du voyage"),button("Renommer ce voyage",()=>showRename(row)),button("Profil du voyage",()=>showPreferences(row)),button("Actualiser les informations",()=>showTripHome(row)),button("Archiver ce voyage",()=>showArchive(row,true)));onlinePanel.append(extra);window.scrollTo(0,0);
-  try{const [data,bookingData,profile]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id).catch(()=>null),auth.getPreferences(row.id).catch(()=>null)]);if(!current())return;const bookings=bookingData?.events||null,s=M.tripHomeSummary(row,data,bookings);const country=M.countryChoice(profile?.requested_destinations?.[0]),destinationName=country?.name||row.destination;const first=data.find(x=>M.searchText(x.name)===M.searchText(row.destination)),context=profile?.selected_location?.name===row.destination?{...profile.selected_location,countryCode:profile.selected_location.country_code}:first;const sourceGuide=guide(destinationName,country||context);if((country&&M.searchText(destinationName)!==M.searchText(row.destination))||(!M.destinationPhoto(destinationName)&&context&&M.destinationBriefRequest(destinationName,context))){const replacement=immersiveCover(destinationName,destinationName,periodText(row),"NOTRE VOYAGE",country||context);replacement.classList.add("home-split-cover");homeCover.replaceWith(replacement);homeCover=replacement}const introText=make("p","Présentation en préparation…");destinationIntro.append(introText);sourceGuide.then(g=>{if(!current())return;if(g?.intro&&g.source){introText.textContent=g.intro;const credit=make("details");credit.append(make("summary","Source de la présentation"),make("small","Wikipédia · CC BY-SA · "+g.source));destinationIntro.append(credit)}else introText.textContent="Présentation vérifiée indisponible pour le moment. Retrouve les étapes de ton voyage ci-dessous."});LabConverter.setCurrency(M.tripCurrency(row,data),accountSettings().homeCurrency);state.remove();summary.replaceChildren();
+  try{const [data,bookingData,profile]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id).catch(()=>null),auth.getPreferences(row.id).catch(()=>null)]);if(!current())return;const bookings=bookingData?.events||null,s=M.tripHomeSummary(row,data,bookings);const country=M.countryChoice(profile?.requested_destinations?.[0]),destinationName=country?.name||row.destination;const first=data.find(x=>M.searchText(x.name)===M.searchText(row.destination)),context=profile?.selected_location?.name===row.destination?{...profile.selected_location,countryCode:profile.selected_location.country_code}:first;const sourceGuide=guide(destinationName,country||context);if((country&&M.searchText(destinationName)!==M.searchText(row.destination))||(!M.destinationPhoto(destinationName)&&context&&M.destinationBriefRequest(destinationName,context))){const replacement=immersiveCover(destinationName,destinationName,periodText(row),"NOTRE VOYAGE",country||context);replacement.classList.add("home-split-cover");homeCover.replaceWith(replacement);homeCover=replacement}const introText=make("p","Présentation en préparation…");destinationIntro.append(introText);sourceGuide.then(g=>{if(!current())return;if(g?.intro&&g.source){introText.textContent=shortDestinationText(g.intro);const credit=make("details");credit.append(make("summary","Source de la présentation"));externalLink(credit,"Wikipédia · CC BY-SA",g.source);introText.after(credit)}else introText.hidden=true});homeDestinationPlaces(destinationIntro,data.length?data:[{...context,name:row.destination,timezone:row.timezone,currency:row.currency}],profile,current);LabConverter.setCurrency(M.tripCurrency(row,data),accountSettings().homeCurrency);state.remove();summary.replaceChildren();
    const headline=make("section");headline.className="panel home-phase";if(s.phase==="prepare"){{const badge=make("span","J−"+s.daysUntil);badge.className="home-countdown";homeCover.querySelector(".home-cover-copy").append(badge)}}else if(s.phase==="stay"){headline.append(make("small","AUJOURD’HUI"),make("h2","Jour "+s.dayNumber),make("p",s.active.length?s.active.map(x=>x.name).join(" · "):"Journée de transition ou étape à préciser"),button("Voir le programme du jour",()=>showPlanning(row,s.today)))}else if(s.phase==="complete"){headline.append(make("h2","Ton voyage"),make("p","Retrouve ton itinéraire et tes réservations."))}else{headline.append(make("h2","Ton voyage se dessine"),make("p","Dates flexibles ou fuseau à préciser : aucun compte à rebours supposé."))}if(s.pending!==null)headline.append(make("small",s.pending+" réservation(s) à confirmer"));else headline.append(make("small","Réservations momentanément indisponibles."));if(s.phase!=="prepare"||s.pending===null)summary.append(headline);if(bookings?.some(e=>e.confidence!=="confirmed")){const todo=bookings.filter(e=>e.confidence!=="confirmed"),block=make("details");block.className="panel home-todo";block.append(make("summary","Réservations à confirmer · "+todo.length));for(const e of todo.slice(0,3)){const b=button("",()=>showPlanning(row,e.day||undefined));b.className="home-event";b.append(glyph(e.kind==="transport"?"car":"check"),make("strong",e.title),glyph("chevron"));block.append(b)}block.append(button("Voir le planning",()=>showPlanning(row)));summary.append(block)}
    if(s.phase==="stay"&&s.active.length===1)automaticWeather(summary,s.active[0],s.today,M.shift(s.today,1),current);else if(s.phase==="prepare"){const upcoming=s.stages.find(x=>M.validDate(x.arrival_date)&&M.validDate(x.departure_date)&&x.departure_date>x.arrival_date)||{...context,name:row.destination,timezone:row.timezone,currency:row.currency,arrival_date:row.start_date,departure_date:row.end_date};if(M.validDate(upcoming.arrival_date)&&M.validDate(upcoming.departure_date))automaticWeather(summary,upcoming,upcoming.arrival_date,upcoming.departure_date,current,true)}if(s.phase==="stay"&&s.todayEvents.length){const day=make("section");day.className="panel home-day";day.append(make("h3","Programme du jour"));for(const e of s.todayEvents.slice(0,3)){const item=button("",()=>showPlanning(row,s.today));item.className="home-event";item.append(make("small",e.local_time&&e.day===s.today?e.local_time.slice(0,5):"À consulter"),make("strong",e.title),glyph("chevron"));day.append(item)}if(s.todayEvents.length>3)day.append(button("Voir tout le programme",()=>showPlanning(row,s.today)));summary.append(day)}
    if(s.nextHotel&&s.phase!=="complete"){const h=s.nextHotel,b=button("",()=>showTripHotels(row,h.id));b.className="home-next-hotel";const copy=make("div");copy.append(make("small","PROCHAIN HÉBERGEMENT"),make("strong",h.title),make("small",h.day+(h.end_day?" → "+h.end_day:"")+(h.confidence==="confirmed"?" · Confirmé":" · À confirmer")));b.append(glyph("bed"),copy,glyph("chevron"));summary.prepend(b)}

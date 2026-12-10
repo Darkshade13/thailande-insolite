@@ -208,9 +208,89 @@ LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_
   await accountPrefs.getByText("Préférences enregistrées sur cet appareil.").waitFor();
   await page.getByText("Sources et informations juridiques",{exact:true}).click();
   await page.locator(".account-legal").getByRole("link",{name:/OpenStreetMap/}).waitFor();
+  await page.evaluate(({trip,stage})=>{
+   const journey={...trip,id:"101",title:"Escales au Portugal",date_mode:"month",start_date:null,end_date:null};
+   const slow={...journey,id:"102",title:"Étape en attente",destination:"Rome"};
+   const empty={...journey,id:"103",title:"Étape sans résultat",destination:"Marrakech"};
+   const lisbon={...stage,latitude:38.7223,longitude:-9.1393,countryCode:"PT"};
+   const porto={...stage,id:"porto",name:"Porto",latitude:41.1579,longitude:-8.6291,countryCode:"PT"};
+   const rome={...stage,id:"rome",name:"Rome",latitude:41.9028,longitude:12.4964,countryCode:"IT"};
+   const marrakech={...stage,id:"marrakech",name:"Marrakech",latitude:31.6295,longitude:-7.9811,countryCode:"MA"};
+   const stagesByTrip={101:[lisbon,porto],102:[rome],103:[marrakech]};
+   window.fixturePlaceSearches=[];
+   window.fixtureBriefRequests=[];
+   LabAuth.trips=async()=>[journey,slow,empty];
+   LabAuth.destinations=async id=>stagesByTrip[id];
+   LabAuth.getPreferences=async()=>({interests:["nature"]});
+   LabAuth.discoverPlaces=async(latitude,longitude)=>{
+    window.fixturePlaceSearches.push(latitude);
+    const result={status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString()};
+    const place=(id,title,description)=>({id,title,description,latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid="+id});
+    if(latitude===lisbon.latitude)return {...result,places:[
+     place("81","Musée des mosaïques","Musée consacré à l’histoire des mosaïques."),
+     place("82","Jardin des fontaines","jardin botanique avec des bassins et des serres.")
+    ]};
+    if(latitude===porto.latitude)return {...result,places:[
+     place("81","Musée des mosaïques","Musée."),
+     place("83","Galerie des quais","Galerie d’art au bord du fleuve.")
+    ]};
+    if(latitude===rome.latitude){
+     document.documentElement.dataset.fixturePending="true";
+     return new Promise(resolve=>{window.fixtureReleasePlaces=()=>resolve({...result,places:[
+      place("84","Musée de la réponse tardive","Musée.")
+     ]})});
+    }
+    return {...result,places:[]};
+   };
+   LabAuth.destinationBrief=async request=>{
+    window.fixtureBriefRequests.push(request);
+    if(request.kind==="place"&&!["81","82"].includes(request.pageId))return null;
+    const canvas=document.createElement("canvas");
+    canvas.width=320;canvas.height=180;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#674735";ctx.fillRect(0,0,320,180);
+    return {status:"photo_only",title:request.pageId==="82"?"Image d’un autre lieu":request.name,photo:{
+     name:"Photo de test de ce lieu",author:"Auteur fictif",license:"CC BY-SA 4.0",
+     licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/",
+     file:"https://commons.wikimedia.org/wiki/File:Lieu_de_test.jpg",data:canvas.toDataURL("image/jpeg")
+    }};
+   };
+  },{trip,stage});
   await accountNav.getByRole("button",{name:"Mes voyages",exact:true}).click();
-  await page.locator(".journey-card").first().waitFor();
+  const openTrip=title=>page.locator(".journey-card").filter({hasText:title}).click();
+  const discovery=page.locator(".destination-intro");
+  const openDiscovery=()=>discovery.locator("summary").first().click();
+  const card=title=>discovery.locator(".home-place-card").filter({has:page.getByRole("heading",{name:title,exact:true})});
+  await openTrip("Escales au Portugal");
+  await discovery.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixturePlaceSearches),[]);
+  await openDiscovery();
+  const museum=card("Musée des mosaïques"),garden=card("Jardin des fontaines"),gallery=card("Galerie des quais");
+  await museum.getByRole("img",{name:"Musée des mosaïques",exact:true}).waitFor({timeout:30000});
+  await museum.getByText("Lisbonne",{exact:true}).waitFor();
+  await museum.getByText("Musée consacré à l’histoire des mosaïques.",{exact:true}).waitFor();
+  await museum.getByText("Crédit photo",{exact:true}).click();
+  await museum.getByText(/Auteur fictif.*CC BY-SA/).waitFor();
+  assert.equal(await museum.getByRole("link",{name:"Source du lieu"}).getAttribute("href"),"https://fr.wikipedia.org/?curid=81");
+  await garden.getByText("Photo du lieu indisponible.",{exact:true}).waitFor({timeout:15000});
+  assert.equal(await garden.getByRole("img").count(),0);
+  assert.equal(await discovery.locator(".home-place-card h3").first().textContent(),"Jardin des fontaines");
+  await gallery.getByText("Porto",{exact:true}).waitFor();
+  assert.equal(await museum.count(),1);
+  assert.deepEqual(await page.evaluate(()=>window.fixturePlaceSearches),[38.7223,41.1579]);
+  await tripReturn.tap();
+  await openTrip("Étape en attente");
+  await openDiscovery();
+  await page.locator('html[data-fixture-pending="true"]').waitFor({state:"attached",timeout:10000});
+  await tripReturn.tap();
+  await openTrip("Étape sans résultat");
+  await openDiscovery();
+  await page.evaluate(()=>window.fixtureReleasePlaces());
+  await discovery.getByText("Aucun lieu documenté trouvé pour le moment.",{exact:true}).waitFor({timeout:15000});
+  assert.equal(await discovery.locator(".home-place-card").count(),0);
+  assert.equal(await discovery.getByText("Musée de la réponse tardive",{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.fixtureBriefRequests.some(request=>request.pageId==="84")),false);
   await page.close();
  }
- console.log("PASS: screen layouts across core Lab flows at 320px light and 393px dark.");
+ console.log("PASS: core Lab layouts, trip return and verified destination places at 320px light and 393px dark.");
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
