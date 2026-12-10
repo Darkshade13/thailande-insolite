@@ -134,8 +134,18 @@ const fake={
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   assert.equal(await page.getByRole("heading",{name:"Sécurité",exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44],[2.44,4.71]]);
-  await page.getByText("Modifier le budget",{exact:true}).click();
+  const estimate=page.locator(".itinerary-budget");
+  const costLines=estimate.locator(".itinerary-budget-lines p");
+  await costLines.first().getByText(/Vol aller · Toulouse → Bogotá/).waitFor();
+  await costLines.nth(1).getByText(/Vol retour · Bogotá → Toulouse/).waitFor();
+  const suggested=(await estimate.locator(":scope > strong").textContent()).replace(/\D/g,"");
+  const keep=estimate.getByRole("button",{name:"Garder ce budget",exact:true});
+  await keep.click();
+  assert(await keep.isDisabled());
+  await page.getByRole("button",{name:"Modifier le montant",exact:true}).click();
   const budget=page.getByLabel("Budget total pour tous les voyageurs",{exact:true});
+  assert.equal(await budget.inputValue(),suggested);
+  assert(await budget.evaluate(el=>el===document.activeElement));
   await budget.fill("2500");
   await budget.press("Tab");
   await page.locator(".itinerary-budget-allocation").getByText(/Budget indiqué.*2.*500/).waitFor();
@@ -159,6 +169,10 @@ const fake={
   await touch.detach();
   assert.deepEqual(await timeline.allTextContents(),["Popayán","Bogotá","Cali"]);
   assert.equal(await duration.inputValue(),"777");
+  await costLines.first().getByText(/Vol aller · Toulouse → Popayán/).waitFor();
+  await costLines.nth(1).getByText(/Vol retour · Popayán → Toulouse/).waitFor();
+  assert.equal(await budget.inputValue(),"2500");
+  await estimate.getByText(/Budget retenu · 2.*500/).waitFor();
   await page.waitForFunction(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
   assert.equal(await page.evaluate(()=>window.testRoadCalls.filter(([from,to])=>from===4.71&&to===3.45).length),1);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
@@ -195,6 +209,22 @@ const fake={
   const city=page.getByLabel("Ville du séjour");
   const matches=page.locator(".route-timeline .route-node strong");
 
+  await newTrip();
+  await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+  await preferences("7");
+  await page.getByText("Le budget sera estimé après le choix des villes.",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").inputValue(),"");
+  await stay.click();
+  await proposals.click();
+  await city.waitFor();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
+  const advice=page.locator(".destination-advice:visible").getByRole("checkbox");
+  for(const field of await advice.all())await field.check();
+  await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
+  await page.locator(".itinerary-budget").getByRole("heading",{name:"Budget estimé",exact:true}).waitFor();
+  assert(await page.locator(".itinerary-budget").getByRole("button",{name:"Garder ce budget",exact:true}).isEnabled());
+  console.log("PASS: open destination defers the budget until a city is selected and offers an estimate without a manually entered amount.");
+
   {
    await newTrip();
    await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
@@ -223,7 +253,7 @@ const fake={
    await final.waitFor();
    await page.getByRole("button",{name:"Monter Popayán",exact:true}).click();
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Popayán","Cali"]);
-   await page.getByText("Modifier le budget",{exact:true}).click();
+   await page.getByRole("button",{name:"Modifier le montant",exact:true}).click();
    const budget=page.getByLabel("Budget total pour tous les voyageurs",{exact:true});
    await budget.fill("2700");
    await budget.press("Tab");
@@ -252,7 +282,7 @@ const fake={
    assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Popayán · Retirer","3. Cali · Retirer"]);
    await next.click();
    assert.equal(await minutes.inputValue(),"60");
-   await page.getByText("Modifier le budget",{exact:true}).click();
+   await page.getByRole("button",{name:"Modifier le montant",exact:true}).click();
    assert.equal(await budget.inputValue(),"2700");
    await final.click();
    await page.locator(".wizard-label small").getByText("Étape 5 sur 5",{exact:true}).waitFor();

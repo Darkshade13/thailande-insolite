@@ -1086,11 +1086,20 @@
    adviceGate=()=>checkedAdvice(stops);
    const manualMinutes=routeOptions?.manualMinutes||new Map(),roads=new Map();
    let roadQueue=Promise.resolve(),addSameCity=null,manualOrder=routeOptions?.manualOrder||false;
-   const budgetEditor=make("details");budgetEditor.className="panel itinerary-budget-editor";
-   budgetEditor.append(make("summary","Modifier le budget"));
+   const budgetSection=make("section"),estimatePanel=make("section"),budgetEditor=make("div"),allocationPanel=make("section");
+   budgetSection.className="panel itinerary-budget-section";
+   estimatePanel.className="itinerary-budget";
+   budgetEditor.className="itinerary-budget-editor";
+   allocationPanel.className="itinerary-budget-allocation";
+   budgetEditor.hidden=true;
    const budgetAmount=input(budgetEditor,"Budget total pour tous les voyageurs","number",p.budget===null?"":String(p.budget),{min:"0",max:"1000000000",step:"0.01",placeholder:"Facultatif"});
    const budgetCurrency=input(budgetEditor,"Devise du budget","text",p.budget_currency,{maxLength:3});
    const budgetMessage=make("p");budgetMessage.setAttribute("role","status");
+   function openBudgetEditor(){
+    budgetEditor.hidden=false;
+    budgetAmount.focus({preventScroll:true});
+    budgetAmount.scrollIntoView({block:"center"});
+   }
    function applyBudget(){
     const updated=readPreferences.setBudget(budgetAmount.value,budgetCurrency.value);
     p.budget=updated.budget;p.budget_currency=updated.budget_currency;
@@ -1099,11 +1108,12 @@
    }
    function updateBudget(){
     try{applyBudget();budgetMessage.textContent="";calculate();return true}
-    catch(e){budgetMessage.textContent=e.message;budgetEditor.open=true;return false}
+    catch(e){budgetMessage.textContent=e.message;openBudgetEditor();return false}
    }
    budgetAmount.onchange=budgetCurrency.onchange=updateBudget;
    budgetEditor.append(budgetMessage);
-   const body=make("div"),preview=make("section");body.className="route-stages";preview.className="panel itinerary-preview";route.append(make("h3","Ton itinéraire"),make("p",stayMode==="stay"?"Voici le séjour proposé dans la ville retenue.":"Voici les étapes proposées selon tes envies et la durée du voyage. Tu peux modifier cette proposition."),body,budgetEditor,preview);
+   budgetSection.append(estimatePanel,budgetEditor,allocationPanel);
+   const body=make("div"),preview=make("section");body.className="route-stages";preview.className="panel itinerary-preview";route.append(make("h3","Ton itinéraire"),make("p",stayMode==="stay"?"Voici le séjour proposé dans la ville retenue.":"Voici les étapes proposées selon tes envies et la durée du voyage. Tu peux modifier cette proposition."),body,preview,budgetSection);
 
    const geo=make("details"),geoStatus=make("p");
    geo.className="panel";geoStatus.setAttribute("role","status");
@@ -1209,6 +1219,7 @@
    }
    function calculate(){
     preview.replaceChildren();
+    budgetSection.hidden=true;
     durationWarning.hidden=true;editPreferences.hidden=false;draft=null;
     try{
      const first=stops[0],legs=stops.slice(1).map((to,index)=>plannedLeg(stops[index],to));
@@ -1222,16 +1233,51 @@
      }
      const singleCity=new Set(stops.map(x=>M.cityIdentity(x.name)+"|"+(x.countryCode||x.country||""))).size===1;geo.hidden=singleCity;const gateway=M.flightGatewayPlan(stops,p,singleCity||returnFirst.checked);draft={...result,flight_gateway:gateway};routeFirst=first;routeMetadata=stops.map(x=>({name:x.name,timezone:x.timezone||"",currency:x.currency||"",...(Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)&&Math.abs(x.latitude)<=90&&Math.abs(x.longitude)<=180?{latitude:x.latitude,longitude:x.longitude}:{}),...(/^[A-Z]{2}$/.test(x.countryCode||"")?{countryCode:x.countryCode}:{})}));nextDesigner.disabled=false;const timeline=make("div");timeline.className="route-timeline";for(const [index,x] of result.stops.entries()){const item=make("div");item.className="route-node";const count=make("span",String(index+1));count.className="route-number";const detail=make("div");detail.append(make("strong",x.name),make("p",x.arrival?x.arrival+" → "+x.departure+" · dates proposées":"Dates à définir"));if(x.matched.length)detail.append(make("small","Envies correspondantes · "+x.matched.map(t=>M.interestLabels[t]).filter(Boolean).join(", ")));else detail.append(make("small","Intérêts du lieu à préciser."));const duration=make("span",x.nights+" nuit"+(x.nights>1?"s":""));duration.className="night-count";item.append(count,detail,duration);timeline.append(item)}preview.append(timeline);for(const t of result.transfers)preview.append(make("p",t.from+" → "+t.to+" : "+(t.minutes===null?"trajet à rechercher":t.source==="openrouteservice"?t.minutes+" min · "+t.distanceKm+" km · estimation routière":t.minutes+" min indicatives")));
  const unsupportedBudgetCurrency=p.budget_currency!==M.planningBudgetCurrency;
- const envelope=M.planningBudget({...v,knownLocation:first,destination:first.name},p,{stops:stops.map((x,i)=>({...x,countryCode:x.countryCode||M.advisoryCountry(x),nights:result.stops[i].nights})),returnToFirst:singleCity||returnFirst.checked});const estimatePanel=make("section");estimatePanel.className="panel itinerary-budget";estimatePanel.append(make("h3","Budget indicatif de l’itinéraire"));if(envelope){const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:envelope.currency,maximumFractionDigits:0}).format(n);estimatePanel.append(make("strong",money(envelope.suggested)),make("p",money(envelope.low)+" – "+money(envelope.high)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuits et "+envelope.rooms+" chambre(s) estimée(s)."));for(const cost of envelope.costs)estimatePanel.append(make("p",({transport:"Transport aller-retour",hotel:"Hébergement",daily:"Repas, déplacements et activités",transfers:"Transferts entre étapes",reserve:"Marge pour imprévus"})[cost.id]+" · "+money(cost.low)+" – "+money(cost.high)));estimatePanel.append(make("small","Hypothèses indicatives, pas des offres réelles. Les montants confirmés et ton budget saisi ne sont pas modifiés.")) }else{
-  estimatePanel.append(make("small",unsupportedBudgetCurrency
-   ?"Fourchette indicative indisponible en "+p.budget_currency+". Elle est calculée en "+M.planningBudgetCurrency+"."
-   :"Estimation complète indisponible. Vérifie les lieux et les trajets."));
+ const budgetRoute={stops:stops.map((place,index)=>({...place,countryCode:place.countryCode||M.advisoryCountry(place),nights:result.stops[index].nights})),returnToFirst:singleCity||returnFirst.checked};
+ const envelope=M.planningBudget({...v,knownLocation:first,destination:first.name},p,budgetRoute);
+ const estimatedMoney=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:0});
+ const range=({low,high})=>estimatedMoney.format(low)+" – "+estimatedMoney.format(high);
+ const changeAmount=button("Modifier le montant",openBudgetEditor);
+ estimatePanel.replaceChildren(make("h3","Budget estimé"));
+ if(envelope){
+  estimatePanel.append(make("strong",estimatedMoney.format(envelope.suggested)),make("p",range(envelope)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuits et "+envelope.rooms+" chambre(s) estimée(s)."));
+  const lines=make("div");lines.className="itinerary-budget-lines";
+  const [outbound,inbound]=envelope.gatewayTransport;
+  if(singleCity){
+   const title=outbound.mode==="air"&&inbound.mode==="air"?"Vol aller-retour":"Transport aller-retour";
+   lines.append(make("p",title+" · "+outbound.from+" ↔ "+outbound.to+" · "+range(envelope.costs[0])));
+  }else{
+   for(const [leg,direction] of [[outbound,"aller"],[inbound,"retour"]]){
+    const title=(leg.mode==="air"?"Vol ":"Transport ")+direction;
+    lines.append(make("p",title+" · "+leg.from+" → "+leg.to+" · "+range(leg)));
+   }
+  }
+  const labels={hotel:"Hébergement",daily:"Repas, déplacements et activités",transfers:"Transferts entre étapes",reserve:"Marge pour imprévus"};
+  for(const cost of envelope.costs.slice(1))lines.append(make("p",labels[cost.id]+" · "+range(cost)));
+  estimatePanel.append(lines,make("small","Estimation indicative pour tous les voyageurs. Tarifs et disponibilités à vérifier."));
+  const keepAmount=button("Garder ce budget",()=>{
+   budgetAmount.value=String(envelope.suggested);
+   if(updateBudget())estimatePanel.querySelector(".itinerary-budget-kept")?.focus({preventScroll:true});
+  });
+  keepAmount.disabled=p.budget===envelope.suggested;
+  estimatePanel.append(keepAmount);
+ }else if(unsupportedBudgetCurrency){
+  estimatePanel.append(make("small","Fourchette indicative indisponible en "+p.budget_currency+". Elle est calculée en "+M.planningBudgetCurrency+"."));
+ }else if(!M.originLocation(p)){
+  estimatePanel.append(make("p","Précise ta ville de départ pour estimer les trajets aller et retour."),
+   button("Préciser le départ",()=>openTripControl(2,readPreferences.originControl)));
+ }else{
+  estimatePanel.append(make("p","Vérifie les lieux de chaque étape pour calculer l’estimation complète."));
  }
- preview.append(estimatePanel);
+ estimatePanel.append(changeAmount);
+ if(p.budget!==null){
+  const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:2});
+  const kept=make("p","Budget retenu · "+money.format(p.budget),"itinerary-budget-kept");
+  kept.setAttribute("role","status");kept.tabIndex=-1;estimatePanel.append(kept);
+ }
  const allocationStages=result.stops.map((stop,index)=>({...stops[index],nights:stop.nights}));
  const allocation=M.designerBudget(allocationStages,p,singleCity||returnFirst.checked);
- const allocationPanel=make("section");
- allocationPanel.className="panel itinerary-budget-allocation";
+ allocationPanel.replaceChildren();
  allocationPanel.append(make("h3","Répartition proposée du budget"));
  if(allocation){
   const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:allocation.currency,maximumFractionDigits:0}).format(n);
@@ -1255,7 +1301,7 @@
    ?"Répartition indisponible pour cette devise."
    :"Répartition indisponible. Vérifie le point de départ et les étapes."));
  }
- preview.append(allocationPanel);
+ budgetSection.hidden=false;
  if(gateway.returnTransfer){
   const transfer=make("section"),out=make("p"),last=stops.at(-1);
   out.className="route-transport-status";out.setAttribute("role","status");

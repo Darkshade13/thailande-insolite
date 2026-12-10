@@ -827,18 +827,24 @@ function planningBudget(trip,p,route=null){
  const europe=["FR","ES","PT","IT","GR","DE","BE","NL","GB","CH","AT","IE","PL","IS","SE","NO","DK","FI"];
  const same=(a,b)=>a.countryCode===b.countryCode&&cityIdentity(a.name)===cityIdentity(b.name);
  const returnRange=(a,b)=>{const km=geoDistance(a,b),regional=europe.includes(a.countryCode)&&(europe.includes(b.countryCode)||["MA","EG","TR"].includes(b.countryCode))||europe.includes(b.countryCode)&&["MA","EG","TR"].includes(a.countryCode);return km!==null&&km<25?[5,25]:km!==null&&km<=300?[25,90]:km!==null&&km<=650?[45,150]:a.countryCode===b.countryCode?[60,200]:regional?[80,300]:[450,1200]};
- const first=stops[0],last=stops.at(-1),returnFirst=route?.returnToFirst!==false;
- const outbound=returnRange(origin,first),inbound=returnRange(origin,returnFirst?first:last);
+ const first=stops[0],last=stops.at(-1),returnFirst=route?.returnToFirst!==false,returnCity=returnFirst?first:last;
+ const outbound=returnRange(origin,first),inbound=returnRange(origin,returnCity);
  const transport=[(outbound[0]+inbound[0])*party/2,(outbound[1]+inbound[1])*party/2],hotel=[0,0],daily=[0,0],transfers=[0,0];
  for(const s of stops){const t=tier(s.countryCode);for(let i=0;i<2;i++){hotel[i]+=room[i]*t[i]*s.nights*rooms;daily[i]+=local[i]*t[i]*s.nights*(1+.5/nights)*factor}}
  let transferCount=0;const pairs=stops.slice(1).map((s,i)=>[stops[i],s]);if(returnFirst&&!same(last,first))pairs.push([last,first]);
  for(const [a,b] of pairs){if(same(a,b))continue;const km=geoDistance(a,b);if(km===null)return null;const r=returnRange(a,b);transfers[0]+=r[0]*party/2;transfers[1]+=r[1]*party/2;transferCount++}
  const money=n=>Math.round(n),costs=[{id:"transport",low:money(transport[0]),high:money(transport[1])},{id:"hotel",low:money(hotel[0]),high:money(hotel[1])},{id:"daily",low:money(daily[0]),high:money(daily[1])}];
+ const outboundLow=money(outbound[0]*party/2),outboundHigh=money(outbound[1]*party/2);
+ const gatewayTransport=[
+  {from:origin.name,to:first.name,mode:suggestLegTransport(origin,first,p),low:outboundLow,high:outboundHigh},
+  {from:returnCity.name,to:origin.name,mode:suggestLegTransport(returnCity,origin,p),
+   low:costs[0].low-outboundLow,high:costs[0].high-outboundHigh}
+ ];
  if(transferCount)costs.push({id:"transfers",low:money(transfers[0]),high:money(transfers[1])});
  const baseLow=costs.reduce((n,x)=>n+x.low,0),baseHigh=costs.reduce((n,x)=>n+x.high,0);
  costs.push({id:"reserve",low:money(baseLow*.05),high:money(baseHigh*.1)});
  const low=costs.reduce((n,x)=>n+x.low,0),high=costs.reduce((n,x)=>n+x.high,0),suggested=Math.max(low,Math.min(high,Math.ceil((low+(high-low)*.35)/25)*25));
- return {low,high,suggested,currency:planningBudgetCurrency,level,assumption:true,country:first.countryCode,originCode,costs,travelers:party,rooms,nights,transferCount,fit:p.budget==null?"not-set":p.budget<low?"below":p.budget<suggested?"tight":"within"};
+ return {low,high,suggested,currency:planningBudgetCurrency,level,assumption:true,country:first.countryCode,originCode,costs,gatewayTransport,travelers:party,rooms,nights,transferCount,fit:p.budget==null?"not-set":p.budget<low?"below":p.budget<suggested?"tight":"within"};
 }
 function destinationBriefRequest(name,context=null){const country=countryChoice(name);if(country)return {name:country.name,countryCode:country.countryCode,kind:"country"};const loc=context&&geoPoint(context)&&cityIdentity(context.name)===cityIdentity(name)?context:exactCity({...(context||{}),name});if(!loc||!geoPoint(loc)||!advisoryCountry({...loc,countryCode:loc.countryCode||loc.country_code}))return null;return {name:cityBase(loc.name),countryCode:advisoryCountry({...loc,countryCode:loc.countryCode||loc.country_code}),kind:"city",latitude:loc.latitude,longitude:loc.longitude}}
 function normalizeDestinationBrief(raw){if(!["ok","photo_only"].includes(raw?.status)||typeof raw.title!=="string"||!raw.title.trim()||raw.title.length>160)return null;const hasIntro=raw.status==="ok";if(hasIntro&&(typeof raw.intro!=="string"||!raw.intro.trim()||raw.intro.length>700||!/^https:\/\/fr\.wikipedia\.org\/wiki\/[^\s]+$/.test(raw.source||"")||raw.sourceLicense!=="CC BY-SA"))return null;let photo=null;const p=raw.photo;const common=p&&typeof p.name==="string"&&p.name.length>0&&p.name.length<=250&&typeof p.author==="string"&&p.author.length>0&&p.author.length<=220&&/^(CC (BY|BY-SA) [234]\.0|CC0|Public domain)$/.test(p.license||"")&&/^https?:\/\/creativecommons\.org\/(?:licenses\/(?:by|by-sa)\/[234]\.0\/?|publicdomain\/(?:zero|mark)\/1\.0\/?)$/.test(p.licenseUrl||"")&&typeof p.data==="string"&&p.data.length<=1250000&&/^data:image\/jpeg;base64,\/[89]j\/[A-Za-z0-9+/=]+$/.test(p.data);if(common){const wiki=!p.provider&&/^https:\/\/commons\.wikimedia\.org\/wiki\/[^\s]+$/.test(p.file||"");const flickr=p.provider==="openverse"&&p.verification==="city-country-metadata"&&/^https:\/\/(?:www\.)?flickr\.com\/photos\/[a-zA-Z0-9_@.-]+\/[0-9]+\/?$/.test(p.file||"");if(wiki||flickr)photo={name:p.name,author:p.author,license:p.license,licenseUrl:p.licenseUrl,file:p.file,data:p.data,provider:flickr?"openverse":"wikimedia",verification:flickr?p.verification:"article-linked"}}if(!hasIntro&&!photo)return null;return {title:raw.title,intro:hasIntro?raw.intro:null,source:hasIntro?raw.source:null,sourceLicense:hasIntro?raw.sourceLicense:null,photo}}

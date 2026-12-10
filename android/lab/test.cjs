@@ -250,6 +250,15 @@ assert.deepEqual(single,split);
 const circuit=M.planningBudget(trip("Bangkok",12),p,{stops:[{...bangkok,nights:4},{...chiang,nights:4},{...krabi,nights:4}],returnToFirst:true});
 const open=M.planningBudget(trip("Bangkok",12),p,{stops:[{...bangkok,nights:4},{...chiang,nights:4},{...krabi,nights:4}],returnToFirst:false});
 assert(circuit&&open);assert.equal(circuit.transferCount,3);assert.equal(open.transferCount,2);assert(circuit.suggested>=open.suggested);
+assert.deepEqual(circuit.gatewayTransport.map(x=>[x.from,x.to,x.mode]),[["Toulouse","Bangkok","air"],["Bangkok","Toulouse","air"]]);
+assert.deepEqual(open.gatewayTransport.map(x=>[x.from,x.to]),[["Toulouse","Bangkok"],["Krabi","Toulouse"]]);
+const reordered=M.planningBudget(trip("Krabi",12),{...p,adults:3},{stops:[{...krabi,nights:4},{...bangkok,nights:4},{...bordeaux,nights:4}],returnToFirst:false});
+assert.deepEqual(reordered.gatewayTransport.map(x=>[x.from,x.to,x.mode]),[["Toulouse","Krabi","air"],["Bordeaux","Toulouse","compare"]]);
+for(const estimate of [single,circuit,open,reordered]){
+ const transport=estimate.costs.find(x=>x.id==="transport");
+ assert.equal(estimate.gatewayTransport.reduce((sum,leg)=>sum+leg.low,0),transport.low);
+ assert.equal(estimate.gatewayTransport.reduce((sum,leg)=>sum+leg.high,0),transport.high);
+}
 for(const est of [single,split,circuit,open]){assert.equal(est.low,est.costs.reduce((sum,c)=>sum+c.low,0));assert.equal(est.high,est.costs.reduce((sum,c)=>sum+c.high,0));assert(est.suggested>=est.low&&est.suggested<=est.high);assert.equal(est.costs.filter(c=>c.id==="reserve").length,1)}
 assert.equal(M.planningBudget(trip("Bangkok",12),p,{stops:[{...bangkok,nights:4},{name:"Unknown",countryCode:"TH",nights:8}]}),null);
 const results=[];for(const [destination,n] of [["Bordeaux",2],["Barcelone",2],["Rome",3],["Marrakech",7],["Bangkok",12],["Las Vegas",7]]){const ranges=["budget","standard","premium","luxury"].map(comfort=>M.planningBudget(trip(destination,n),{...p,comfort}));assert(ranges.every(Boolean));for(let i=1;i<ranges.length;i++)assert(ranges[i].suggested>=ranges[i-1].suggested);results.push({destination,nights:n,standard:ranges[1].suggested,low:ranges[1].low,high:ranges[1].high})}console.log("BUDGET QA (hypotheses, not market prices)",JSON.stringify(results));console.log("PASS: whole-party budget totals, visible reserve, same-city invariance, itinerary transfer and return costs, comfort order, missing route rejection")}
