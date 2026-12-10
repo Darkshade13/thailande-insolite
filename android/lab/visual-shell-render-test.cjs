@@ -8,14 +8,20 @@ const previewImage="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8
 const documentFixture={id:"hotel-confirmation",name:"Confirmation de réservation.png",category:"hotel",mime:"image/png",bytes:Buffer.from(previewImage,"base64").length,ready:true};
 const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-2222-4222-8222-222222222222",signIn:async()=>{},trips:async()=>['+JSON.stringify(trip)+'],destinations:async()=>['+JSON.stringify(stage)+'],reservationData:async()=>({events:'+JSON.stringify(events)+',sources:[]}),getPreferences:async()=>null,tripBudget:async()=>[{id:"expense-a",title:"Hôtel de test",category:"hotel",destination_id:"stage",amount:220,paid_amount:80,currency:"EUR",event_id:"hotel"},{id:"expense-b",title:"Musée de test",category:"activity",destination_id:"stage",amount:30,paid_amount:0,currency:"EUR",source_id:null}],documents:async({action})=>action==="read"?{data:'+JSON.stringify(previewImage)+'}:{documents:['+JSON.stringify(documentFixture)+']},destinationBrief:async()=>null,searchLocations:async()=>null,travelAdvice:async()=>null,discoverPlaces:async(latitude,longitude)=>({status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString(),places:[{id:"123",title:"Musée de test",description:"Musée et galerie",latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid=123"}]})};';
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
+const createTripFixture=`const discoverPlacesFixture=LabAuth.discoverPlaces;
+LabAuth.discoverPlaces=(...args)=>document.querySelector(".wizard-progress")?Promise.resolve(null):discoverPlacesFixture(...args);
+LabAuth.discoverExperiences=async()=>null;
+LabAuth.hotelSandbox=async()=>({status:"not-configured"});
+LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_trip.p_id;};`;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
  for(const [theme,width] of [["light",320],["dark",393]]){
   const page=await browser.newPage({viewport:{width,height:854},colorScheme:theme,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  await page.clock.setFixedTime(new Date("2027-04-14T12:00:00Z"));
   await page.route("**/*",route=>{
   const url=new URL(route.request().url()),prefix="/assets/lab/";if(url.origin!=="https://appassets.androidplatform.net"||!url.pathname.startsWith(prefix))return route.abort();
    const relative=url.pathname.slice(prefix.length),file=path.join(root,relative);
    if(relative==="document-preview.mjs"&&!fs.existsSync(file))return route.fulfill({path:path.join(__dirname,"../../private-carnet/document-preview.mjs"),contentType:"text/javascript"});
-   if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:auth});return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
+   if(file.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:auth+createTripFixture});return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404});
   });
   await page.addInitScript(()=>localStorage.setItem("evasion-account-settings-v1:22222222-2222-4222-8222-222222222222",JSON.stringify({homeCurrency:"USD",nickname:"Camille"})));
   const url="https://appassets.androidplatform.net/assets/lab/index.html";
@@ -26,6 +32,11 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   };
   const nav=async name=>page.locator("#tripBottomNav").getByRole("button",{name,exact:true}).click();
   const more=async name=>{await nav("Plus");await nav(name)};
+  const tripReturn=page.locator("#onlinePanel").getByRole("button",{name:"Mes voyages",exact:true});
+  const checkTripHeader=async()=>{
+   assert.equal(await tripReturn.count(),1);
+   assert(await tripReturn.evaluate(el=>el===el.parentElement.firstElementChild&&el.nextElementSibling?.matches("h1")));
+  };
   const checkImage=async selector=>{
    const naturalWidth=await page.locator(selector).evaluate(async image=>{
     await image.decode();
@@ -64,29 +75,60 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   assert.equal(await wizard.locator(".wizard-bars .reached").count(),1);
   const markerRows=await wizard.locator(".wizard-bars span").evaluateAll(bars=>bars.map(bar=>bar.getBoundingClientRect().y));
   assert.equal(markerRows.length,5);assert.equal(new Set(markerRows).size,1,"all five wizard stages share one row");
-  await page.getByRole("button",{name:"Retour aux voyages",exact:true}).click();
-  await page.locator(".journey-card").first().click();
-  await page.locator(".home-split-cover.photo-ready img").first().waitFor({timeout:5000});
-  await check("accueil",".home-split-cover");
-  const home=await page.locator("#onlinePanel").evaluate(panel=>{
-   const cover=panel.querySelector(".home-split-cover"),greeting=panel.querySelector(".home-greeting h2"),network=panel.querySelector(".home-greeting .network-switch"),switcher=panel.querySelector(".home-trip-switch");
-   return {first:cover===panel.firstElementChild,coverBottom:cover.getBoundingClientRect().bottom,greetTop:greeting.getBoundingClientRect().top,greetRight:greeting.getBoundingClientRect().right,networkLeft:network.getBoundingClientRect().left,greetBottom:greeting.getBoundingClientRect().bottom,switchTop:switcher.getBoundingClientRect().top};
-  });
-  assert(home.first&&home.greetTop>=home.coverBottom&&home.networkLeft>home.greetRight&&home.switchTop>=home.greetBottom,"cover first, greeting left, network right, trip switch below");
+  await page.getByLabel("Où rêves-tu de partir ?").fill("Lisbonne");
+  await page.getByRole("button",{name:"Lisbonne · Portugal",exact:true}).click();
+  await page.locator(".calendar .cal-day").nth(14).click();
+  await page.locator(".calendar .cal-day").nth(17).click();
+  await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  await page.getByRole("button",{name:"Séjour sur place",exact:true}).click();
+  await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
+  await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
+  await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  const checkHome=async()=>{
+   await checkImage(".home-split-cover.photo-ready img");
+   await check("accueil",".home-split-cover");
+   await page.locator(".home-split-cover .home-countdown").getByText("J−1",{exact:true}).waitFor();
+   assert.equal(await tripReturn.count(),1);
+   const home=await page.locator("#onlinePanel").evaluate(panel=>{
+    const cover=panel.querySelector(".home-split-cover"),row=panel.querySelector(".home-greeting"),back=panel.querySelector(".trip-return");
+    const greeting=row.querySelector("h2"),network=row.querySelector(".network-switch");
+    const css=getComputedStyle(back);
+    return {
+     ordered:row===panel.firstElementChild&&row.nextElementSibling===cover&&cover.nextElementSibling===back,
+     greetingAbove:row.getBoundingClientRect().bottom<=cover.getBoundingClientRect().top,
+     sameRow:network.getBoundingClientRect().left>greeting.getBoundingClientRect().right,
+     returnBelow:back.getBoundingClientRect().top>=cover.getBoundingClientRect().bottom,
+     compact:back.getBoundingClientRect().height>=44&&css.borderTopWidth==="0px"
+    };
+   });
+   assert(Object.values(home).every(Boolean),JSON.stringify(home));
+  };
+  await checkHome();
+  assert(await page.evaluate(()=>Boolean(window.fixtureCreatedTrip)));
+  await tripReturn.tap();
+  await tripCard.click();
+  await checkHome();
   await page.locator("#fxBubble").click();
   await check("convertisseur","#fxDialog[open]");
   assert.equal(await page.locator("#fxDialog .fx-amounts input").count(),2);
   await page.locator("#fxClose").click();
   await nav("Mon voyage");
   await check("planning",".planning-day-heading h2");
+  await checkTripHeader();
   assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 1 / 4");
+  await tripReturn.focus();
+  await tripReturn.press("Enter");
+  await tripCard.click();
   await nav("Hôtels");await check("hotels",".hotel-tile");
+  await checkTripHeader();
   const hotelGrid=page.locator(".hotel-grid"),hotel=hotelGrid.locator(".hotel-tile");
   assert(Math.abs((await hotelGrid.boundingBox()).width-(await hotel.boundingBox()).width)<2,"single hotel fills the row");
   const hotelName=page.getByRole("searchbox",{name:"Rechercher un hôtel"});
   await hotelName.fill("Sans correspondance");assert.equal(await hotel.count(),0);
   await hotelName.fill("");await hotel.waitFor();
   await nav("Explorer");await check("explorer",".explorer-map-canvas");
+  await checkTripHeader();
   const map=page.locator(".explorer-map-shell"),filters=page.locator(".explorer-controls");
   assert((await map.boundingBox()).y<(await filters.boundingBox()).y,"map before filters");
   await map.getByRole("button",{name:"Zoom avant",exact:true}).click();
@@ -97,6 +139,7 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await page.getByRole("button",{name:"Favoris & proximité",exact:true}).click();
   await page.locator(".explorer-list").getByText("♥ Musée de test",{exact:true}).waitFor();
   await more("Budget");await check("budget",".budget-category-bar");
+  await checkTripHeader();
   const global=page.locator(".budget-summary-new").filter({has:page.getByRole("heading",{name:"Budget global",exact:true})});
   const manage=page.getByText("Gérer le budget",{exact:true});
   assert((await global.boundingBox()).y<(await manage.boundingBox()).y,"recorded totals before management");
@@ -165,9 +208,89 @@ const executablePath=process.env.CHROMIUM_EXECUTABLE;
   await accountPrefs.getByText("Préférences enregistrées sur cet appareil.").waitFor();
   await page.getByText("Sources et informations juridiques",{exact:true}).click();
   await page.locator(".account-legal").getByRole("link",{name:/OpenStreetMap/}).waitFor();
+  await page.evaluate(({trip,stage})=>{
+   const journey={...trip,id:"101",title:"Escales au Portugal",date_mode:"month",start_date:null,end_date:null};
+   const slow={...journey,id:"102",title:"Étape en attente",destination:"Rome"};
+   const empty={...journey,id:"103",title:"Étape sans résultat",destination:"Marrakech"};
+   const lisbon={...stage,latitude:38.7223,longitude:-9.1393,countryCode:"PT"};
+   const porto={...stage,id:"porto",name:"Porto",latitude:41.1579,longitude:-8.6291,countryCode:"PT"};
+   const rome={...stage,id:"rome",name:"Rome",latitude:41.9028,longitude:12.4964,countryCode:"IT"};
+   const marrakech={...stage,id:"marrakech",name:"Marrakech",latitude:31.6295,longitude:-7.9811,countryCode:"MA"};
+   const stagesByTrip={101:[lisbon,porto],102:[rome],103:[marrakech]};
+   window.fixturePlaceSearches=[];
+   window.fixtureBriefRequests=[];
+   LabAuth.trips=async()=>[journey,slow,empty];
+   LabAuth.destinations=async id=>stagesByTrip[id];
+   LabAuth.getPreferences=async()=>({interests:["nature"]});
+   LabAuth.discoverPlaces=async(latitude,longitude)=>{
+    window.fixturePlaceSearches.push(latitude);
+    const result={status:"ok",source:"Wikipedia",language:"fr",latitude,longitude,radiusMeters:10000,observedAt:new Date().toISOString()};
+    const place=(id,title,description)=>({id,title,description,latitude,longitude,sourceUrl:"https://fr.wikipedia.org/?curid="+id});
+    if(latitude===lisbon.latitude)return {...result,places:[
+     place("81","Musée des mosaïques","Musée consacré à l’histoire des mosaïques."),
+     place("82","Jardin des fontaines","jardin botanique avec des bassins et des serres.")
+    ]};
+    if(latitude===porto.latitude)return {...result,places:[
+     place("81","Musée des mosaïques","Musée."),
+     place("83","Galerie des quais","Galerie d’art au bord du fleuve.")
+    ]};
+    if(latitude===rome.latitude){
+     document.documentElement.dataset.fixturePending="true";
+     return new Promise(resolve=>{window.fixtureReleasePlaces=()=>resolve({...result,places:[
+      place("84","Musée de la réponse tardive","Musée.")
+     ]})});
+    }
+    return {...result,places:[]};
+   };
+   LabAuth.destinationBrief=async request=>{
+    window.fixtureBriefRequests.push(request);
+    if(request.kind==="place"&&!["81","82"].includes(request.pageId))return null;
+    const canvas=document.createElement("canvas");
+    canvas.width=320;canvas.height=180;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#674735";ctx.fillRect(0,0,320,180);
+    return {status:"photo_only",title:request.pageId==="82"?"Image d’un autre lieu":request.name,photo:{
+     name:"Photo de test de ce lieu",author:"Auteur fictif",license:"CC BY-SA 4.0",
+     licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/",
+     file:"https://commons.wikimedia.org/wiki/File:Lieu_de_test.jpg",data:canvas.toDataURL("image/jpeg")
+    }};
+   };
+  },{trip,stage});
   await accountNav.getByRole("button",{name:"Mes voyages",exact:true}).click();
-  await page.locator(".journey-card").first().waitFor();
+  const openTrip=title=>page.locator(".journey-card").filter({hasText:title}).click();
+  const discovery=page.locator(".destination-intro");
+  const openDiscovery=()=>discovery.locator("summary").first().click();
+  const card=title=>discovery.locator(".home-place-card").filter({has:page.getByRole("heading",{name:title,exact:true})});
+  await openTrip("Escales au Portugal");
+  await discovery.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixturePlaceSearches),[]);
+  await openDiscovery();
+  const museum=card("Musée des mosaïques"),garden=card("Jardin des fontaines"),gallery=card("Galerie des quais");
+  await museum.getByRole("img",{name:"Musée des mosaïques",exact:true}).waitFor({timeout:30000});
+  await museum.getByText("Lisbonne",{exact:true}).waitFor();
+  await museum.getByText("Musée consacré à l’histoire des mosaïques.",{exact:true}).waitFor();
+  await museum.getByText("Crédit photo",{exact:true}).click();
+  await museum.getByText(/Auteur fictif.*CC BY-SA/).waitFor();
+  assert.equal(await museum.getByRole("link",{name:"Source du lieu"}).getAttribute("href"),"https://fr.wikipedia.org/?curid=81");
+  await garden.getByText("Photo du lieu indisponible.",{exact:true}).waitFor({timeout:15000});
+  assert.equal(await garden.getByRole("img").count(),0);
+  assert.equal(await discovery.locator(".home-place-card h3").first().textContent(),"Jardin des fontaines");
+  await gallery.getByText("Porto",{exact:true}).waitFor();
+  assert.equal(await museum.count(),1);
+  assert.deepEqual(await page.evaluate(()=>window.fixturePlaceSearches),[38.7223,41.1579]);
+  await tripReturn.tap();
+  await openTrip("Étape en attente");
+  await openDiscovery();
+  await page.locator('html[data-fixture-pending="true"]').waitFor({state:"attached",timeout:10000});
+  await tripReturn.tap();
+  await openTrip("Étape sans résultat");
+  await openDiscovery();
+  await page.evaluate(()=>window.fixtureReleasePlaces());
+  await discovery.getByText("Aucun lieu documenté trouvé pour le moment.",{exact:true}).waitFor({timeout:15000});
+  assert.equal(await discovery.locator(".home-place-card").count(),0);
+  assert.equal(await discovery.getByText("Musée de la réponse tardive",{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.fixtureBriefRequests.some(request=>request.pageId==="84")),false);
   await page.close();
  }
- console.log("PASS: screen layouts across core Lab flows at 320px light and 393px dark.");
+ console.log("PASS: core Lab layouts, trip return and verified destination places at 320px light and 393px dark.");
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
