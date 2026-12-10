@@ -760,6 +760,17 @@
    return JSON.stringify([stayMode,values.destinationMode,values.requestedDestinations.map(M.searchText).sort(),
     place?.countryCode,place?.latitude,place?.longitude]);
   }
+  function countryOf(place){
+   const countryCode=M.advisoryCountry(place)||M.countryChoice(place?.country)?.countryCode;
+   return countryCode?{countryCode,name:place.country||countryCode}:null;
+  }
+  function requestedStayCountry(values){
+   if(values.destinationMode!=="known")return null;
+   return countryOf(values.knownLocation)||M.countryChoice(values.requestedDestinations[0]);
+  }
+  function inStayCountry(place,country){
+   return !country||countryOf(place)?.countryCode===country.countryCode;
+  }
   function openTripControl(stageNumber,control){
    show(stageNumber);
    const target=control();
@@ -785,7 +796,7 @@
   const stayChoice=make("fieldset"),stayButtons=make("div");
   stayChoice.className="choice-field";stayButtons.className="choice-chips";
   const stayOptions=[];
-  for(const [id,label] of [["stay","Séjour sur place"],["stages","Séjour à étapes"]]){
+  for(const [id,label] of [["stay","Une seule ville"],["same-country","Plusieurs villes, même pays"],["countries","Plusieurs pays"]]){
    const option=button(label,()=>{
     stayMode=id;msg.textContent="";
     for(const [value,b] of stayOptions){
@@ -857,11 +868,15 @@
    cityCardObserver?.disconnect();
    review.replaceChildren();
    const singleStay=stayMode==="stay",nights=v.period.nights;
-   const requestedCountry=v.destinationMode==="known"
-    ? M.countryChoice(v.requestedDestinations?.[0])||(v.knownLocation?.type==="country"?v.knownLocation:null)
+   const sameCountry=stayMode==="same-country",severalCountries=stayMode==="countries";
+   const requestedCountry=v.destinationMode==="known"&&(!v.knownLocation||v.knownLocation.type==="country")
+    ? v.knownLocation||M.countryChoice(v.requestedDestinations[0])
     : null;
    const knownCity=requestedCountry?null:v.knownLocation;
-   const cityKey=x=>M.cityIdentity(x.name)+"|"+(x.countryCode||x.country||"");
+   const fixedCountry=sameCountry?requestedStayCountry(v):null;
+   const country=sameCountry?fixedCountry||countryOf(selection[0]):null;
+   const countryToSearch=country||requestedCountry;
+   const cityKey=x=>M.cityIdentity(x.name)+"|"+(countryOf(x)?.countryCode||x.country||"");
    const withMatches=d=>{
     const matched=(d.tags||[]).filter(tag=>p.interests.includes(tag));
     return {...d,matched,score:matched.length};
@@ -873,17 +888,47 @@
     if(!singleStay)candidates.push(...M.itinerarySuggestions(knownCity,p,nights));
     candidates=candidates.map(withMatches);
    }else candidates=M.destinationIdeas(v.destinationMode,v.requestedDestinations,{...p,trip_nights:nights},Infinity);
+   if(country){
+    candidates=candidates.filter(city=>inStayCountry(city,country));
+    const local=M.recommendedCities(country,p);
+    candidates.push(...(v.destinationMode==="open"?M.rankOpenDestinations(local,p,nights)
+     :M.rankReachable(local,p,nights,{exclude:!fixedCountry})));
+   }
+   let internationalIdeas=[];
+   if(severalCountries&&v.destinationMode!=="open"){
+    const anchor=requestedCountry||countryOf(knownCity);
+    const others=M.destinationIdeas("open",[],{...p,trip_nights:nights},Infinity);
+    internationalIdeas=others.filter(city=>!anchor||!inStayCountry(city,anchor));
+    // Keep the starting country's cities ahead of other countries when the search completes.
+    if(!requestedCountry)candidates.push(...internationalIdeas);
+   }
+   const seen=new Set();
+   candidates=candidates.filter(city=>{
+    const key=cityKey(city);
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+   });
    const recommended=singleStay&&!requestedCountry&&M.bestStayCity(candidates,p,nights);
    const primary=selection.length?selection:recommended?[recommended]:[];
    if(primary.length){
     const seen=new Set(primary.map(cityKey));
     candidates=[...primary.map(withMatches),...candidates.filter(city=>!seen.has(cityKey(city)))];
    }
-   const ideas=v.destinationMode==="open"?candidates.slice(0,8):candidates;
-   const heading=requestedCountry?"Nos idées pour "+requestedCountry.name:singleStay?"Séjour sur place":v.destinationMode==="open"?"Destinations recommandées":"Choisir les villes";
+   const heading=country?"Nos idées pour "+country.name:requestedCountry&&!severalCountries?"Nos idées pour "+requestedCountry.name:singleStay?"Séjour sur place":v.destinationMode==="open"?"Destinations recommandées":"Choisir les villes";
    const instruction=singleStay?"Évasion sélectionne une ville selon tes préférences. Tu peux choisir une autre ville.":"Sélectionne les villes à inclure. La première retenue ouvre l’itinéraire.";
    review.append(make("h3",heading),make("p",instruction));
+   if(sameCountry){
+    const scope=make("div");scope.className="destination-country-scope";
+    scope.append(make("p",country?"Les villes sont limitées à ce pays · "+country.name+".":"La première ville retenue détermine le pays des étapes."));
+    if(country)scope.append(button("Changer de pays",()=>{
+     if(fixedCountry){show(1);return;}
+     selection=[];selected=null;chosenEvent=null;routeOptions=null;readPreferences.setDestination(null);
+     drawReview(v,p);msg.textContent="Choisis une ville dans le nouveau pays.";
+    }));
+    review.append(scope);
+   }
    const cards=make("div"),chosen=make("section");
+   cards.className="destination-proposals";
    chosen.className="panel";
    const options=[],seasonActions=new Map();
    refreshSelectedAdvice=()=>{
@@ -893,32 +938,43 @@
    };
    let seasonDelay=0,selectionEpoch=0;
    const highlights={
-    nature:"explorer les paysages et la nature",
+    nature:"découvrir les paysages naturels",
     beach:"profiter des plages",
     culture:"découvrir le patrimoine",
     food:"goûter aux spécialités locales",
-    adventure:"chercher des activités de plein air",
+    adventure:"faire des activités de plein air",
     wellness:"prévoir des moments de détente",
     shopping:"faire du shopping",
     nightlife:"sortir en soirée",
-    events:"chercher des événements",
-    romance:"organiser une escapade romantique",
-    family:"chercher des sorties en famille",
-    wildlife:"prévoir des sorties d’observation de la faune"
+    events:"découvrir les événements locaux",
+    romance:"profiter d’une escapade à deux",
+    family:"faire des sorties en famille",
+    wildlife:"observer la faune"
    };
    const list=new Intl.ListFormat("fr-FR");
-   function cityInterest(city){
-    const tags=(city.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
+   function citySummary(place){
+    const summary=make("div");summary.className="destination-introduction";
+    const tags=(place.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
+    if(!tags.length){
+     const note=M.geoPoint(place)
+      ?"Le lieu est identifié pour le calcul de l’itinéraire. Ses atouts pour ce voyage restent à documenter."
+      :"Le lieu reste à identifier pour préciser les activités et les trajets.";
+     summary.append(make("p",note));return summary;
+    }
     const matched=tags.filter(tag=>p.interests.includes(tag));
-    const selected=(matched.length?matched:tags).slice(0,3).map(tag=>highlights[tag]);
-    if(!selected.length)return "";
-    return "À envisager pour "+list.format(selected)+(matched.length?", en accord avec tes envies.":".");
-   }
-   function shortIntroduction(intro){
-    const sentence=intro.match(/^.{20,}?[.!?](?=\s|$)/u)?.[0]||intro;
-    if(sentence.length<=180)return sentence;
-    const end=sentence.lastIndexOf(" ",177);
-    return sentence.slice(0,end>90?end:177).trimEnd()+"…";
+    const first=(matched.length?matched:tags).slice(0,2);
+    const extra=[...matched,...tags.filter(tag=>!matched.includes(tag))].filter(tag=>!first.includes(tag)).slice(0,2);
+    const activities=items=>list.format(items.map(tag=>highlights[tag]));
+    summary.append(make("p",matched.length
+     ?place.name+" est une bonne option si tu veux "+activities(first)+"."
+     :place.name+" se prête bien à un séjour pour "+activities(first)+"."));
+    if(extra.length)summary.append(make("p","Tu peux aussi y "+activities(extra)+"."));
+    if(tags.includes("nightlife")&&p.interests.includes("wellness")){
+     const tradeoff=make("p");tradeoff.className="destination-fit-note";
+     tradeoff.append(make("strong","À savoir"),document.createTextNode(" · Les quartiers animés le soir se prêtent moins à un séjour axé sur la détente."));
+     summary.append(tradeoff);
+    }
+    return summary;
    }
    const visibleCards=new WeakMap();
    const observer=new IntersectionObserver(entries=>{
@@ -952,8 +1008,21 @@
     }else if(i>=0){
      if(!ensure){selection.splice(i,1);if(chosenEvent&&M.cityIdentity(chosenEvent.city)===M.cityIdentity(d.name))chosenEvent=null}
     }else{
+     const nextCountry=countryOf(d);
+     if(sameCountry&&(!nextCountry||!inStayCountry(d,country))){
+      msg.textContent=country?"Choisis une ville dans le pays retenu · "+country.name+".":"Choisis une ville dont le pays est identifié.";
+      return false;
+     }
      if(selection.length>=Math.min(6,nights)){msg.textContent="Il faut garder au moins une nuit par ville (six villes maximum).";return false}
      selection.push(d);
+    }
+    if(sameCountry&&!fixedCountry&&countryOf(selection[0])?.countryCode!==country?.countryCode){
+     selected=null;
+     if(!selection.length)routeOptions=null;
+     readPreferences.setDestination(selection[0]||null);
+     drawReview(v,p);
+     if(!selection.length)msg.textContent="Choisis une ville dans le nouveau pays.";
+     return true;
     }
     durationWarning.hidden=true;editPreferences.hidden=false;
     syncSelection();
@@ -964,24 +1033,12 @@
      :selection.length?selection.map(x=>x.name).join(" · ")+" : villes retenues.":"Choisis au moins une ville.";
     return true;
    }
-   function select(d){selected=d;city.value=d.name;zone.value=d.timezone;currency.value=d.currency;chosen.hidden=false;readPreferences.setDestination(d);const token=++selectionEpoch;selectedDetails.replaceChildren();const photo=photoCard(d.name,d);if(photo)selectedDetails.append(photo);const weatherBackground=make("div");weatherBackground.hidden=true;selectedDetails.append(weatherBackground);const forecastStart=v.period.mode==="exact"||v.period.mode==="flex"?v.period.start:v.period.earliestDeparture,forecastEnd=v.period.mode==="exact"||v.period.mode==="flex"?v.period.end:v.period.latestReturn;if(forecastStart&&forecastEnd)automaticWeather(weatherBackground,d,forecastStart,M.shift(forecastEnd,1),()=>token===selectionEpoch&&stage===3,true);guide(d.name,d).then(g=>{if(g?.intro&&g.source&&token===selectionEpoch&&selectedDetails.isConnected&&stage===3){selectedDetails.append(make("p",g.intro),make("small","Source : Wikipédia · CC BY-SA"));externalLink(selectedDetails,"Présentation de la destination",g.source)}});seasonActions.get(d)?.();msg.textContent=d.timezone&&d.currency?d.name+" sélectionné.":"Lieu à confirmer dans les propositions."}
+   function select(d){selected=d;city.value=d.name;zone.value=d.timezone;currency.value=d.currency;chosen.hidden=false;readPreferences.setDestination(d);const token=++selectionEpoch;selectedDetails.replaceChildren();const photo=photoCard(d.name,d);if(photo)selectedDetails.append(photo);const weatherBackground=make("div");weatherBackground.hidden=true;selectedDetails.append(weatherBackground);const forecastStart=v.period.mode==="exact"||v.period.mode==="flex"?v.period.start:v.period.earliestDeparture,forecastEnd=v.period.mode==="exact"||v.period.mode==="flex"?v.period.end:v.period.latestReturn;if(forecastStart&&forecastEnd)automaticWeather(weatherBackground,d,forecastStart,M.shift(forecastEnd,1),()=>token===selectionEpoch&&stage===3,true);seasonActions.get(d)?.();msg.textContent=d.timezone&&d.currency?d.name+" sélectionné.":"Lieu à confirmer dans les propositions."}
    // Fare research and comfort comparisons are internal; show only requested trip choices.
    if(p.event_wish?.date){const options=M.eventDateOptions(v.period,p.event_wish);if(options.status==="outside"||options.status==="travel-day"){const n=make("p",options.status==="outside"?"Ton événement souhaité est hors de la période sélectionnée.":"Ton événement souhaité tombe sur une journée de transport.");review.append(n,button("Revoir les dates",()=>show(1)))}}
-   function addCard(d,parent){const fit=M.travelFit(M.originLocation(p),d,v.period.nights);const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
-    const interest=cityInterest(d),intro=make("div");
-    intro.className="destination-introduction";
-    const note=make("p",interest||"Présentation de la ville à vérifier.");note.className="destination-interest";
-    item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),note,intro,b,notice);
-    visibleCards.set(item,async()=>{
-     const account=auth.localAccountId();
-     item.prepend(photoCard(d.name,d,{compact:true}));
-     const info=await guide(d.name,d);
-     if(!item.isConnected||auth.localAccountId()!==account||!info?.intro||!info.source)return;
-     if(!interest)note.remove();
-     const credit=make("small");
-     externalLink(credit,"Wikipédia · CC BY-SA",info.source);
-     intro.append(make("p",shortIntroduction(info.intro)),credit);
-    });
+   function addCard(d,parent){if(!inStayCountry(d,country))return;const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
+    item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),citySummary(d),b,notice);
+    visibleCards.set(item,()=>item.prepend(photoCard(d.name,d,{compact:true})));
     observer.observe(item);
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
      const check=()=>{if(item.isConnected&&stage===3)void seasonalFor(d).catch(()=>{})};
@@ -995,48 +1052,81 @@
     const best=M.bestStayCity(cities,p,nights);
     if(best)changeCity(best,true);
    }
-   for(const d of ideas)addCard(d,cards);
-   if(requestedCountry){
-    const loading=make("p","Recherche de villes dans "+requestedCountry.name+"…");loading.setAttribute("role","status");cards.append(loading);
+   const pageSize=8,endOfProposals=make("p","Toutes les propositions disponibles sont affichées.","muted");
+   endOfProposals.setAttribute("role","status");
+   // Keep the automatically recommended city and its advice visible for an explicitly chosen country.
+   let shown=0,limit=singleStay&&requestedCountry?Infinity:pageSize,countryPending=Boolean(countryToSearch);
+   const more=button("Charger plus de destinations",()=>{
+    const firstNewIndex=shown;
+    limit=shown+pageSize;
+    drawProposals();
+    const firstNewChoice=cards.querySelectorAll(".destination-choice")[firstNewIndex];
+    firstNewChoice?.focus({preventScroll:true});
+    firstNewChoice?.scrollIntoView({block:"center"});
+   });
+   more.className="wizard-next";
+   function drawProposals(){
+    for(;shown<Math.min(limit,candidates.length);shown++)addCard(candidates[shown],cards);
+    const remaining=candidates.length-shown;
+    more.hidden=remaining===0;
+    more.disabled=countryPending&&remaining<pageSize;
+    endOfProposals.hidden=countryPending||remaining>0||shown===0;
+   }
+   function appendProposals(places){
+    const knownKeys=new Set(candidates.map(cityKey));
+    for(const place of places){
+     const key=cityKey(place);
+     if(knownKeys.has(key))continue;
+     candidates.push(place);knownKeys.add(key);
+    }
+    countryPending=false;drawProposals();
+   }
+   drawProposals();
+   if(countryToSearch){
+    const loading=make("p","Recherche de villes dans "+countryToSearch.name+"…");loading.setAttribute("role","status");cards.append(loading);
     setTimeout(async()=>{
      if(stage!==3||!cards.isConnected)return;
      try{
-      const payload=await auth.searchCountryCities(requestedCountry.countryCode);
+      const payload=await auth.searchCountryCities(countryToSearch.countryCode);
       if(stage!==3||!cards.isConnected)return;
-      const rows=M.normalizeLocationResults(payload).filter(x=>x.countryCode===requestedCountry.countryCode);
+      const rows=M.normalizeLocationResults(payload).filter(x=>x.countryCode===countryToSearch.countryCode);
       const countryCities=rows.map(city=>{
        const known=M.exactCity({name:city.name,countryCode:city.countryCode});
        const distance=known?M.geoDistance(city,known):null;
        const tags=distance!==null&&distance<35?known.tags:[];
-       return withMatches({...city,country:requestedCountry.name,tags});
+       return withMatches({...city,country:countryToSearch.name,tags});
       });
-      const additions=M.rankReachable(countryCities,p,nights,{exclude:false}).filter(city=>!ideas.some(existing=>cityKey(existing)===cityKey(city)));
-      loading.remove();for(const city of additions)addCard(city,cards);
-      recommendCountryCity([...ideas,...additions]);
-      if(!ideas.length&&!additions.length)cards.append(make("p","Aucune ville trouvée. Recherche une ville ci-dessous."));
+      const ranked=country&&!fixedCountry&&v.destinationMode==="open"
+       ? M.rankOpenDestinations(countryCities,p,nights)
+       : M.rankReachable(countryCities,p,nights,{exclude:false});
+      loading.remove();appendProposals([...ranked,...internationalIdeas]);
+      recommendCountryCity(candidates);
+      if(!candidates.length)cards.append(make("p","Aucune ville trouvée. Recherche une ville ci-dessous."));
      }catch{
       if(stage!==3||!cards.isConnected)return;
       loading.textContent="Recherche de villes indisponible. Recherche une ville ci-dessous.";
-      recommendCountryCity(ideas);
+      appendProposals(internationalIdeas);
+      recommendCountryCity(candidates);
      }
     },1600);
    }
    const live=make("section");live.className="panel";live.append(make("h3",singleStay?"Chercher une autre ville":"Ajouter une autre ville"));const q=input(live,"Nom de ville","search",v.destinationMode==="known"&&!v.knownLocation?v.requestedDestinations[0]||"":"",{maxLength:100,placeholder:"Ex. Luang Prabang"}),found=make("div"),note=make("p");note.setAttribute("role","status");let lookupTurn=0;
-   const lookup=button("Rechercher",async()=>{const turn=++lookupTurn,query=q.value.trim();if(query.length<2){note.textContent="Saisis au moins deux caractères.";return}lookup.disabled=true;note.textContent="Recherche géographique…";found.replaceChildren();try{const rows=M.locationCandidates(query,M.normalizeLocationResults(await auth.searchLocations(query)));if(turn!==lookupTurn||stage!==3||!live.isConnected)return;note.textContent=rows.length?"Choisis une destination.":"Aucun lieu trouvé.";for(const d of rows){if(d.type==="country"){for(const x of M.recommendedCities(d,p).slice(0,6))addCard(x,found)}else addCard(d,found)}}catch{if(turn===lookupTurn&&live.isConnected)note.textContent="Service indisponible. La sélection manuelle reste possible."}finally{lookup.disabled=false}});
+   const lookup=button("Rechercher",async()=>{
+    const turn=++lookupTurn,query=q.value.trim();
+    if(query.length<2){note.textContent="Saisis au moins deux caractères.";return;}
+    lookup.disabled=true;note.textContent="Recherche géographique…";found.replaceChildren();
+    try{
+     const rows=M.locationCandidates(query,M.normalizeLocationResults(await auth.searchLocations(query)));
+     if(turn!==lookupTurn||stage!==3||!live.isConnected)return;
+     const cities=rows.filter(place=>inStayCountry(place,country)).flatMap(place=>place.type==="country"?M.recommendedCities(place,p).slice(0,6):[place]);
+     note.textContent=cities.length?"Choisis une destination.":country?"Aucune ville trouvée dans le pays retenu · "+country.name+".":"Aucun lieu trouvé.";
+     for(const place of cities)addCard(place,found);
+    }catch{if(turn===lookupTurn&&live.isConnected)note.textContent="Service indisponible. La sélection manuelle reste possible."}
+    finally{lookup.disabled=false;}
+   });
    q.oninput=()=>{lookupTurn++;found.replaceChildren();note.textContent=""};live.append(lookup,note,found);let searchTimer=null;q.addEventListener("input",()=>{clearTimeout(searchTimer);if(q.value.trim().length>=2)searchTimer=setTimeout(()=>{if(live.isConnected&&stage===3)lookup.click()},1600)});
-   if(!ideas.length&&!requestedCountry)cards.append(make("p","Aucune ville suggérée pour cette recherche. Recherche une ville ci-dessous."));
-   review.append(cards);
-   if(v.destinationMode==="open"&&ideas.length<candidates.length){
-    let offset=ideas.length;
-    const more=button("Voir d’autres propositions",()=>{
-     const extra=candidates.slice(offset,offset+6);
-     for(const city of extra)addCard(city,cards);
-     offset+=extra.length;
-     more.hidden=offset>=candidates.length;
-    });
-    review.append(more);
-   }
-   review.append(live,chosen);
+   if(!candidates.length&&!countryToSearch)cards.append(make("p","Aucune ville suggérée pour cette recherche. Recherche une ville ci-dessous."));
+   review.append(cards,live,chosen);
    chosen.hidden=true;
    chosen.append(make("h3",singleStay?"Ville retenue":"Villes retenues"));
    if(!singleStay)chosen.append(picks);
@@ -1065,11 +1155,11 @@
      checkedAdvice(selection);show(4);drawRoute(first,selection.slice(1));
     }
     catch(e){msg.textContent=e.message}
-   });nextRoute.className="primary wizard-next";review.append(nextRoute);
+   });nextRoute.className="primary wizard-next";review.append(endOfProposals,more,nextRoute);
    if(selection.length){select(selection[0]);syncSelection()}
    else if(recommended)changeCity(recommended,true);
-   else if(!singleStay&&knownCity?.timezone&&knownCity.currency)changeCity(ideas[0],true);
-   else if(!singleStay&&v.destinationMode==="known"&&ideas.length===1&&ideas[0].timezone&&ideas[0].currency)changeCity(ideas[0],true);
+   else if(!singleStay&&knownCity?.timezone&&knownCity.currency)changeCity(candidates[0],true);
+   else if(!singleStay&&v.destinationMode==="known"&&candidates.length===1&&candidates[0].timezone&&candidates[0].currency)changeCity(candidates[0],true);
 
   }
   function selectedCity(place){
@@ -1144,19 +1234,24 @@
    geo.append(make("summary","Options de trajet"),returnLabel,lastLabel,
     button("Réoptimiser l’ordre",()=>{manualOrder=false;optimize();draw()}),geoStatus);
    route.append(geo);
-   if(stayMode==="stages"){
+   if(stayMode!=="stay"){
+    const country=stayMode==="same-country"?requestedStayCountry(v)||countryOf(first):null;
     const extra=make("div"),name=input(extra,"Ajouter une étape de ton choix","search","",{maxLength:100,placeholder:"Ville ou quartier"}),suggested=make("div"),locationMsg=make("small");
+    locationMsg.setAttribute("role","status");
     let lookupSeq=0,lookupTimer=null;
     function appendStage(place){
+     if(!inStayCountry(place,country)){locationMsg.textContent="Choisis une ville dans le pays retenu · "+country.name+".";return;}
      if(stops.length>=6){locationMsg.textContent="Six étapes maximum.";return}
      stops.push(M.sameCityStage(stops,place));
      if(!manualOrder)optimize();
      name.value="";suggested.replaceChildren();locationMsg.textContent="";
      draw();
     }
-    function drawOptions(rows){
+    function drawOptions(rows,complete=false){
      suggested.replaceChildren();
-     for(const x of rows.filter(x=>x.type!=="country"&&x.timezone&&x.currency)){
+     const cities=rows.filter(x=>x.type!=="country"&&x.timezone&&x.currency&&inStayCountry(x,country));
+     if(country)locationMsg.textContent=complete&&!cities.length?"Aucune ville trouvée dans le pays retenu · "+country.name+".":"";
+     for(const x of cities){
       suggested.append(button([x.name,x.country].filter(Boolean).join(" · "),()=>appendStage(x)));
      }
     }
@@ -1169,7 +1264,7 @@
      if(term.length>=2)lookupTimer=setTimeout(async()=>{
       try{
        const rows=M.locationCandidates(term,M.normalizeLocationResults(await auth.searchLocations(term)));
-       if(seq===lookupSeq&&extra.isConnected&&stage===4)drawOptions(rows);
+       if(seq===lookupSeq&&extra.isConnected&&stage===4)drawOptions(rows,true);
       }catch{if(seq===lookupSeq&&extra.isConnected)locationMsg.textContent="Recherche indisponible."}
      },1600);
     };

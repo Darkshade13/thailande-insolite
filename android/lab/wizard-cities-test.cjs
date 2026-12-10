@@ -15,7 +15,14 @@ const cities=[
 ].map(x=>({...x,country:"Colombie",countryCode:"CO",region:"",timezone:"America/Bogota",currency:"COP"}));
 const fake={
  connected:()=>true,localAccountId:()=>"test-account",signIn:async()=>{},trips:async()=>[],
- searchCountryCities:async()=>({source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results:CITIES.slice(0,2)}),
+ searchCountryCities:async country=>{
+  const extras=["Almería","Cadix","Córdoba","Grenade","Malaga","Murcie","Salamanque","Saragosse","Alicante","Nantes"];
+  const results=country==="ES"&&window.testSpanishProposals
+   ? extras.map((name,index)=>({name,id:"fixture-"+index,latitude:37+index/3,longitude:-2,country:index===9?"France":"Espagne",
+    countryCode:index===9?"FR":"ES",region:"",timezone:"Europe/Madrid",currency:"EUR"}))
+   : CITIES.slice(0,2);
+  return {source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results};
+ },
  searchLocations:async q=>({source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results:CITIES.filter(x=>x.name===q)}),
  travelAdvice:async country=>{
   const slug={CO:"colombia",JP:"japan",ES:"spain"}[country];
@@ -114,9 +121,15 @@ const fake={
   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
   await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
   await page.getByRole("button",{name:"Standard",exact:true}).click();
-  await page.getByRole("button",{name:"Séjour à étapes",exact:true}).click();
+  assert.deepEqual(await page.getByRole("group",{name:"Quel type de séjour veux-tu ?"}).getByRole("button").allTextContents(),
+   ["Une seule ville","Plusieurs villes, même pays","Plusieurs pays"]);
+  await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
   await page.getByRole("button",{name:"Voir les propositions",exact:true}).click();
   for(const name of ["Bogotá","Cali"])await page.getByRole("button",{name:"Choisir "+name,exact:true}).click();
+  await page.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
+  await page.getByRole("button",{name:"Rechercher",exact:true}).click();
+  await page.getByText("Aucune ville trouvée dans le pays retenu · Colombie.",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Choisir Alicante",exact:true}).count(),0);
   await page.getByLabel("Nom de ville",{exact:true}).fill("Popayán");
   await page.getByRole("button",{name:"Rechercher",exact:true}).click();
   await page.getByRole("button",{name:"Choisir Popayán",exact:true}).click();
@@ -126,6 +139,11 @@ const fake={
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await page.locator(".route-timeline .route-node strong").allTextContents(),["Bogotá","Cali","Popayán"]);
+  const extraStage=page.getByLabel("Ajouter une étape de ton choix",{exact:true});
+  await extraStage.fill("Alicante");
+  await page.getByText("Aucune ville trouvée dans le pays retenu · Colombie.",{exact:true}).filter({visible:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).count(),0);
+  await extraStage.fill("");
   const timeline=page.locator(".route-timeline .route-node strong");
   await page.getByText("Voiture suggérée.",{exact:true}).waitFor();
   await page.getByText("Retour · Popayán → Bogotá",{exact:true}).waitFor();
@@ -205,7 +223,7 @@ const fake={
   }
   const proposals=page.getByRole("button",{name:"Voir les propositions",exact:true});
   const directItinerary=page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true});
-  const stay=page.getByRole("button",{name:"Séjour sur place",exact:true});
+  const stay=page.getByRole("button",{name:"Une seule ville",exact:true});
   const city=page.getByLabel("Ville du séjour");
   const matches=page.locator(".route-timeline .route-node strong");
 
@@ -227,11 +245,133 @@ const fake={
 
   {
    await newTrip();
+   await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+   await preferences("7");
+   await page.getByLabel("Adultes",{exact:true}).fill("2");
+   await page.getByLabel("Enfants",{exact:true}).fill("0");
+   await page.getByRole("checkbox",{name:"Gastronomie",exact:true}).check();
+   await page.getByRole("button",{name:"Standard",exact:true}).click();
+   await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").fill("2100");
+   await page.getByRole("button",{name:"Plusieurs pays",exact:true}).click();
+   await proposals.click();
+   const results=page.locator(".destination-proposals .destination-choice");
+   const more=page.getByRole("button",{name:"Charger plus de destinations",exact:true});
+   const end=page.getByText("Toutes les propositions disponibles sont affichées.",{exact:true});
+   const expected=await page.evaluate(()=>LabModel.destinationIdeas("open",[],{
+    origin:"Toulouse",adults:2,children:0,interests:["food"],budget:2100,budget_currency:"EUR",comfort:"standard",trip_nights:7
+   },Infinity).map(x=>"Choisir "+x.name));
+   assert(expected.length>24&&expected.length%8!==0);
+   assert.deepEqual(await results.allTextContents(),expected.slice(0,8));
+   assert.equal(await more.evaluate(el=>el.nextElementSibling.textContent),"Continuer · mon itinéraire");
+   await results.first().click();
+   for(const shown of [16,24]){
+    await more.tap();
+    assert.deepEqual(await results.allTextContents(),expected.slice(0,shown));
+    assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+    assert(await results.nth(shown-8).evaluate(button=>button===document.activeElement));
+   }
+   for(let shown=24;shown<expected.length;shown+=8){
+    await more.tap();
+    assert.deepEqual(await results.allTextContents(),expected.slice(0,shown+8));
+   }
+   assert(await end.isVisible());
+   assert.equal(await more.isVisible(),false);
+   assert.equal(new Set(await results.allTextContents()).size,expected.length);
+
+   await newTrip();
+   await page.evaluate(()=>{window.testSpanishProposals=true});
+   await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+   await preferences("12");
+   await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
+   await proposals.click();
+   const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
+   await search.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
+   await search.getByRole("button",{name:"Rechercher",exact:true}).click();
+   await search.getByRole("button",{name:"Choisir Alicante",exact:true}).click();
+   await more.waitFor();
+   const firstPage=await results.allTextContents();
+   assert.equal(firstPage.length,8);
+   await more.tap();
+   const spain=await results.allTextContents();
+   assert.deepEqual(spain.slice(0,8),firstPage);
+   assert.equal(spain.length,13);
+   assert.equal(new Set(spain).size,13);
+   assert.equal(spain.includes("Choisir Nantes"),false);
+   assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+   assert(await end.isVisible());
+   console.log("PASS: ordered batches of eight, preserved selections, final short batch and deduplicated live results limited to the chosen country.");
+  }
+
+  {
+   await newTrip();
+   await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
+   await preferences("12");
+   const sameCountry=page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true});
+   const manualBudget=page.getByLabel("Budget total pour tous les voyageurs (facultatif)");
+   await manualBudget.fill("2500");
+   await page.getByRole("button",{name:"Équilibré",exact:true}).click();
+   await sameCountry.click();
+   await proposals.click();
+   const scope=page.locator(".destination-country-scope");
+   const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
+   async function chooseSearch(name){
+    await search.getByLabel("Nom de ville",{exact:true}).fill(name);
+    await search.getByRole("button",{name:"Rechercher",exact:true}).click();
+    await search.getByRole("button",{name:"Choisir "+name,exact:true}).click();
+   }
+   const picks=page.locator(".selected-city-list:visible button");
+   await scope.getByText(/La première ville retenue détermine le pays/).waitFor();
+   await chooseSearch("Alicante");
+   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   await page.getByRole("button",{name:"Choisir Valence",exact:true}).click();
+   assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer","2. Valence · Retirer"]);
+   await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+   assert.equal(await sameCountry.getAttribute("aria-pressed"),"true");
+   assert.equal(await manualBudget.inputValue(),"2500");
+   assert.equal(await page.getByRole("button",{name:"Équilibré",exact:true}).getAttribute("aria-pressed"),"true");
+   await proposals.click();
+   await picks.first().click();
+   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   await scope.getByRole("button",{name:"Changer de pays",exact:true}).click();
+   assert.deepEqual(await picks.allTextContents(),[]);
+   await chooseSearch("Lisbonne");
+   await scope.getByText(/limitées à ce pays · Portugal/).waitFor();
+   assert.deepEqual(await picks.allTextContents(),["1. Lisbonne · Retirer"]);
+   await page.getByRole("button",{name:"Modifier les destinations et dates",exact:true}).click();
+   await page.getByRole("button",{name:"Je sais où partir",exact:true}).click();
+   await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
+   await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).click();
+   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+   assert.equal(await manualBudget.inputValue(),"2500");
+   await proposals.click();
+   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer"]);
+   console.log("PASS: the first city anchors an open same-country trip; preferences and budget survive and changing the country drops incompatible selections.");
+
+   await newTrip();
+   await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
+   await page.getByRole("button",{name:/Colombie · Pays/}).click();
+   await preferences("12");
+   await page.getByRole("button",{name:"Plusieurs pays",exact:true}).click();
+   await proposals.click();
+   await page.getByRole("button",{name:"Choisir Bogotá",exact:true}).click();
+   await chooseSearch("Alicante");
+   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
+   await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(node=>node.textContent.includes("Consultation")));
+   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
+   assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
+   await page.getByRole("button",{name:"Retour · destination",exact:true}).click();
+   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
+   console.log("PASS: several countries can be selected and restored in a trip that started with a known country.");
+  }
+
+  {
+   await newTrip();
    await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
    await page.getByRole("button",{name:/Colombie · Pays/}).click();
    await preferences("10");
    await page.getByRole("button",{name:"Détendu",exact:true}).click();
-   await page.getByRole("button",{name:"Séjour à étapes",exact:true}).click();
+   await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
    await proposals.click();
    for(const name of ["Bogotá","Cali"])await page.getByRole("button",{name:"Choisir "+name,exact:true}).click();
    await page.getByLabel("Nom de ville",{exact:true}).fill("Popayán");
@@ -292,6 +432,7 @@ const fake={
 
   await newTrip();
   await page.getByRole("button",{name:"J’hésite",exact:true}).click();
+  await page.setViewportSize({width:393,height:854});
   await page.getByLabel(/Destinations à comparer/).fill("Tokyo\nAlicante");
   await preferences("14");
   await page.getByRole("checkbox",{name:"Shopping",exact:true}).check();
@@ -304,25 +445,36 @@ const fake={
   assert.equal(await city.inputValue(),"Tokyo");
   const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
   const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
-  await tokyoCard.getByText("À envisager pour faire du shopping, en accord avec tes envies.",{exact:true}).waitFor();
+  const tokyoSummary=tokyoCard.locator(".destination-introduction");
+  await tokyoSummary.getByText("Tokyo est une bonne option si tu veux faire du shopping.",{exact:true}).waitFor();
+  assert.equal(await tokyoSummary.locator("p").count(),2);
   await tokyoCard.getByRole("img",{name:"Image de test de Tokyo",exact:true}).waitFor();
-  await tokyoCard.getByText("Tokyo réunit des quartiers commerçants et des sites historiques.",{exact:true}).waitFor();
-  assert.equal(await tokyoCard.getByText(/Cette seconde phrase/).count(),0);
-  assert.equal(await tokyoCard.getByRole("link",{name:"Wikipédia · CC BY-SA"}).getAttribute("href"),"https://fr.wikipedia.org/wiki/Tokyo");
+  assert.equal(await page.getByText(/Tokyo réunit des quartiers commerçants|Cette seconde phrase/).count(),0);
+  await tokyoCard.getByText("Crédit photo",{exact:true}).click();
+  assert(await tokyoCard.getByText(/Auteur de test · CC BY-SA 4.0/).isVisible());
   await alicanteCard.scrollIntoViewIfNeeded();
   await alicanteCard.getByRole("img",{name:"Image de test de Alicante",exact:true}).waitFor();
-  await alicanteCard.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:true}).waitFor();
-  assert((await alicanteCard.locator(".destination-interest").textContent()).includes("profiter des plages"));
+  assert((await alicanteCard.locator(".destination-introduction").textContent()).includes("profiter des plages"));
+  assert.equal(await page.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:false}).count(),0);
   assert.equal(await alicanteCard.getByRole("button",{name:"Choisir Alicante",exact:true}).getAttribute("aria-pressed"),"false");
   assert(await alicanteCard.getByText("Crédit photo",{exact:true}).isVisible());
   assert.deepEqual(await page.evaluate(()=>window.testBriefCalls.slice().sort()),["Alicante","Tokyo"]);
-  console.log("PASS: suggestions show their own photos, credits, short introductions and activity highlights before selection.");
+  console.log("PASS: cards summarize documented attractions and display their own credited photos without copying the supplied articles.");
   await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).waitFor();
   assert(await tokyoCard.getByText(/Motif publié par le FCDO.*simulated alert/).isVisible());
   assert.equal(await tokyoCard.getByRole("link",{name:"Lire l’avis officiel",exact:true}).getAttribute("href"),
    "https://www.gov.uk/foreign-travel-advice/japan");
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert(await page.getByText("Consulte l’avertissement affiché sous la ville retenue.",{exact:true}).isVisible());
+  await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+  await page.getByRole("checkbox",{name:"Shopping",exact:true}).uncheck();
+  await page.getByRole("checkbox",{name:"Culture et patrimoine",exact:true}).check();
+  await page.getByRole("checkbox",{name:"Bien-être",exact:true}).check();
+  await proposals.click();
+  await tokyoSummary.locator("p").first().getByText(/si tu veux découvrir le patrimoine/).waitFor();
+  await tokyoSummary.getByText(/Les quartiers animés le soir.*détente/).waitFor();
+  assert.equal(await tokyoCard.locator(".destination-advice").getByText("À savoir",{exact:true}).count(),0);
+  assert.equal(await alicanteCard.getByText("À savoir",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Choisir Alicante",exact:true}).click();
   assert(!(await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).isVisible()));
   assert.equal(await city.inputValue(),"Alicante");
@@ -331,7 +483,7 @@ const fake={
   assert.deepEqual(await matches.allTextContents(),["Alicante"]);
   assert.equal(await page.getByLabel("Ajouter une étape de ton choix").count(),0);
   assert(!(await stay.isVisible()),"The stay-type controls stay in preferences");
-  console.log("PASS: stay type precedes proposals; Shopping selects Tokyo and choosing Alicante replaces the single stay.");
+  console.log("PASS: changing the preferences changes Tokyo's opening sentence and shows only a documented tradeoff, separate from safety. Alicante can still replace the city.");
 
   await newTrip();
   await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
@@ -342,6 +494,9 @@ const fake={
   await city.waitFor();
   const recommendation=await city.inputValue();
   assert(["Bogotá","Cali"].includes(recommendation));
+  const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
+  await unprofiled.getByText(/Ses atouts pour ce voyage restent à documenter/).waitFor();
+  assert.equal(await unprofiled.getByText("À savoir",{exact:true}).count(),0);
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await matches.allTextContents(),[recommendation]);
@@ -365,7 +520,7 @@ const fake={
   assert.equal(await page.locator(".destination-suggestion").count(),0);
   await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
   assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 2 sur 5");
-  await page.getByRole("button",{name:"Séjour à étapes",exact:true}).click();
+  await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
   await proposals.click();
   assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
   console.log("PASS: known single city goes from preferences to itinerary after the early official warning; a staged stay still opens city selection.");
