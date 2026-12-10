@@ -366,6 +366,7 @@ const fake={
 
   await newTrip();
   await page.getByRole("button",{name:"J’hésite",exact:true}).click();
+  await page.setViewportSize({width:393,height:854});
   await page.getByLabel(/Destinations à comparer/).fill("Tokyo\nAlicante");
   await preferences("14");
   await page.getByRole("checkbox",{name:"Shopping",exact:true}).check();
@@ -378,25 +379,36 @@ const fake={
   assert.equal(await city.inputValue(),"Tokyo");
   const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
   const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
-  await tokyoCard.getByText("À envisager pour faire du shopping, en accord avec tes envies.",{exact:true}).waitFor();
+  const tokyoSummary=tokyoCard.locator(".destination-introduction");
+  await tokyoSummary.getByText("Tokyo est une bonne option si tu veux faire du shopping.",{exact:true}).waitFor();
+  assert.equal(await tokyoSummary.locator("p").count(),2);
   await tokyoCard.getByRole("img",{name:"Image de test de Tokyo",exact:true}).waitFor();
-  await tokyoCard.getByText("Tokyo réunit des quartiers commerçants et des sites historiques.",{exact:true}).waitFor();
-  assert.equal(await tokyoCard.getByText(/Cette seconde phrase/).count(),0);
-  assert.equal(await tokyoCard.getByRole("link",{name:"Wikipédia · CC BY-SA"}).getAttribute("href"),"https://fr.wikipedia.org/wiki/Tokyo");
+  assert.equal(await page.getByText(/Tokyo réunit des quartiers commerçants|Cette seconde phrase/).count(),0);
+  await tokyoCard.getByText("Crédit photo",{exact:true}).click();
+  assert(await tokyoCard.getByText(/Auteur de test · CC BY-SA 4.0/).isVisible());
   await alicanteCard.scrollIntoViewIfNeeded();
   await alicanteCard.getByRole("img",{name:"Image de test de Alicante",exact:true}).waitFor();
-  await alicanteCard.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:true}).waitFor();
-  assert((await alicanteCard.locator(".destination-interest").textContent()).includes("profiter des plages"));
+  assert((await alicanteCard.locator(".destination-introduction").textContent()).includes("profiter des plages"));
+  assert.equal(await page.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:false}).count(),0);
   assert.equal(await alicanteCard.getByRole("button",{name:"Choisir Alicante",exact:true}).getAttribute("aria-pressed"),"false");
   assert(await alicanteCard.getByText("Crédit photo",{exact:true}).isVisible());
   assert.deepEqual(await page.evaluate(()=>window.testBriefCalls.slice().sort()),["Alicante","Tokyo"]);
-  console.log("PASS: suggestions show their own photos, credits, short introductions and activity highlights before selection.");
+  console.log("PASS: cards summarize documented attractions and display their own credited photos without copying the supplied articles.");
   await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).waitFor();
   assert(await tokyoCard.getByText(/Motif publié par le FCDO.*simulated alert/).isVisible());
   assert.equal(await tokyoCard.getByRole("link",{name:"Lire l’avis officiel",exact:true}).getAttribute("href"),
    "https://www.gov.uk/foreign-travel-advice/japan");
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert(await page.getByText("Consulte l’avertissement affiché sous la ville retenue.",{exact:true}).isVisible());
+  await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+  await page.getByRole("checkbox",{name:"Shopping",exact:true}).uncheck();
+  await page.getByRole("checkbox",{name:"Culture et patrimoine",exact:true}).check();
+  await page.getByRole("checkbox",{name:"Bien-être",exact:true}).check();
+  await proposals.click();
+  await tokyoSummary.locator("p").first().getByText(/si tu veux découvrir le patrimoine/).waitFor();
+  await tokyoSummary.getByText(/Les quartiers animés le soir.*détente/).waitFor();
+  assert.equal(await tokyoCard.locator(".destination-advice").getByText("À savoir",{exact:true}).count(),0);
+  assert.equal(await alicanteCard.getByText("À savoir",{exact:true}).count(),0);
   await page.getByRole("button",{name:"Choisir Alicante",exact:true}).click();
   assert(!(await tokyoCard.getByText("Voyage déconseillé dans tout le pays.",{exact:true}).isVisible()));
   assert.equal(await city.inputValue(),"Alicante");
@@ -405,7 +417,7 @@ const fake={
   assert.deepEqual(await matches.allTextContents(),["Alicante"]);
   assert.equal(await page.getByLabel("Ajouter une étape de ton choix").count(),0);
   assert(!(await stay.isVisible()),"The stay-type controls stay in preferences");
-  console.log("PASS: stay type precedes proposals; Shopping selects Tokyo and choosing Alicante replaces the single stay.");
+  console.log("PASS: changing the preferences changes Tokyo's opening sentence and shows only a documented tradeoff, separate from safety. Alicante can still replace the city.");
 
   await newTrip();
   await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
@@ -416,6 +428,9 @@ const fake={
   await city.waitFor();
   const recommendation=await city.inputValue();
   assert(["Bogotá","Cali"].includes(recommendation));
+  const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
+  await unprofiled.getByText(/Ses atouts pour ce voyage restent à documenter/).waitFor();
+  assert.equal(await unprofiled.getByText("À savoir",{exact:true}).count(),0);
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(n=>n.textContent.includes("Consultation")));
   await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
   assert.deepEqual(await matches.allTextContents(),[recommendation]);

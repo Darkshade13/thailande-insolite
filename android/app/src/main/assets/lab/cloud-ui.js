@@ -937,32 +937,43 @@
    };
    let seasonDelay=0,selectionEpoch=0;
    const highlights={
-    nature:"explorer les paysages et la nature",
+    nature:"découvrir les paysages naturels",
     beach:"profiter des plages",
     culture:"découvrir le patrimoine",
     food:"goûter aux spécialités locales",
-    adventure:"chercher des activités de plein air",
+    adventure:"faire des activités de plein air",
     wellness:"prévoir des moments de détente",
     shopping:"faire du shopping",
     nightlife:"sortir en soirée",
-    events:"chercher des événements",
-    romance:"organiser une escapade romantique",
-    family:"chercher des sorties en famille",
-    wildlife:"prévoir des sorties d’observation de la faune"
+    events:"découvrir les événements locaux",
+    romance:"profiter d’une escapade à deux",
+    family:"faire des sorties en famille",
+    wildlife:"observer la faune"
    };
    const list=new Intl.ListFormat("fr-FR");
-   function cityInterest(city){
-    const tags=(city.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
+   function citySummary(place){
+    const summary=make("div");summary.className="destination-introduction";
+    const tags=(place.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
+    if(!tags.length){
+     const note=M.geoPoint(place)
+      ?"Le lieu est identifié pour le calcul de l’itinéraire. Ses atouts pour ce voyage restent à documenter."
+      :"Le lieu reste à identifier pour préciser les activités et les trajets.";
+     summary.append(make("p",note));return summary;
+    }
     const matched=tags.filter(tag=>p.interests.includes(tag));
-    const selected=(matched.length?matched:tags).slice(0,3).map(tag=>highlights[tag]);
-    if(!selected.length)return "";
-    return "À envisager pour "+list.format(selected)+(matched.length?", en accord avec tes envies.":".");
-   }
-   function shortIntroduction(intro){
-    const sentence=intro.match(/^.{20,}?[.!?](?=\s|$)/u)?.[0]||intro;
-    if(sentence.length<=180)return sentence;
-    const end=sentence.lastIndexOf(" ",177);
-    return sentence.slice(0,end>90?end:177).trimEnd()+"…";
+    const first=(matched.length?matched:tags).slice(0,2);
+    const extra=[...matched,...tags.filter(tag=>!matched.includes(tag))].filter(tag=>!first.includes(tag)).slice(0,2);
+    const activities=items=>list.format(items.map(tag=>highlights[tag]));
+    summary.append(make("p",matched.length
+     ?place.name+" est une bonne option si tu veux "+activities(first)+"."
+     :place.name+" se prête bien à un séjour pour "+activities(first)+"."));
+    if(extra.length)summary.append(make("p","Tu peux aussi y "+activities(extra)+"."));
+    if(tags.includes("nightlife")&&p.interests.includes("wellness")){
+     const tradeoff=make("p");tradeoff.className="destination-fit-note";
+     tradeoff.append(make("strong","À savoir"),document.createTextNode(" · Les quartiers animés le soir se prêtent moins à un séjour axé sur la détente."));
+     summary.append(tradeoff);
+    }
+    return summary;
    }
    const visibleCards=new WeakMap();
    const observer=new IntersectionObserver(entries=>{
@@ -1021,24 +1032,12 @@
      :selection.length?selection.map(x=>x.name).join(" · ")+" : villes retenues.":"Choisis au moins une ville.";
     return true;
    }
-   function select(d){selected=d;city.value=d.name;zone.value=d.timezone;currency.value=d.currency;chosen.hidden=false;readPreferences.setDestination(d);const token=++selectionEpoch;selectedDetails.replaceChildren();const photo=photoCard(d.name,d);if(photo)selectedDetails.append(photo);const weatherBackground=make("div");weatherBackground.hidden=true;selectedDetails.append(weatherBackground);const forecastStart=v.period.mode==="exact"||v.period.mode==="flex"?v.period.start:v.period.earliestDeparture,forecastEnd=v.period.mode==="exact"||v.period.mode==="flex"?v.period.end:v.period.latestReturn;if(forecastStart&&forecastEnd)automaticWeather(weatherBackground,d,forecastStart,M.shift(forecastEnd,1),()=>token===selectionEpoch&&stage===3,true);guide(d.name,d).then(g=>{if(g?.intro&&g.source&&token===selectionEpoch&&selectedDetails.isConnected&&stage===3){selectedDetails.append(make("p",g.intro),make("small","Source : Wikipédia · CC BY-SA"));externalLink(selectedDetails,"Présentation de la destination",g.source)}});seasonActions.get(d)?.();msg.textContent=d.timezone&&d.currency?d.name+" sélectionné.":"Lieu à confirmer dans les propositions."}
+   function select(d){selected=d;city.value=d.name;zone.value=d.timezone;currency.value=d.currency;chosen.hidden=false;readPreferences.setDestination(d);const token=++selectionEpoch;selectedDetails.replaceChildren();const photo=photoCard(d.name,d);if(photo)selectedDetails.append(photo);const weatherBackground=make("div");weatherBackground.hidden=true;selectedDetails.append(weatherBackground);const forecastStart=v.period.mode==="exact"||v.period.mode==="flex"?v.period.start:v.period.earliestDeparture,forecastEnd=v.period.mode==="exact"||v.period.mode==="flex"?v.period.end:v.period.latestReturn;if(forecastStart&&forecastEnd)automaticWeather(weatherBackground,d,forecastStart,M.shift(forecastEnd,1),()=>token===selectionEpoch&&stage===3,true);seasonActions.get(d)?.();msg.textContent=d.timezone&&d.currency?d.name+" sélectionné.":"Lieu à confirmer dans les propositions."}
    // Fare research and comfort comparisons are internal; show only requested trip choices.
    if(p.event_wish?.date){const options=M.eventDateOptions(v.period,p.event_wish);if(options.status==="outside"||options.status==="travel-day"){const n=make("p",options.status==="outside"?"Ton événement souhaité est hors de la période sélectionnée.":"Ton événement souhaité tombe sur une journée de transport.");review.append(n,button("Revoir les dates",()=>show(1)))}}
    function addCard(d,parent){if(!inStayCountry(d,country))return;const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
-    const interest=cityInterest(d),intro=make("div");
-    intro.className="destination-introduction";
-    const note=make("p",interest||"Présentation de la ville à vérifier.");note.className="destination-interest";
-    item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),note,intro,b,notice);
-    visibleCards.set(item,async()=>{
-     const account=auth.localAccountId();
-     item.prepend(photoCard(d.name,d,{compact:true}));
-     const info=await guide(d.name,d);
-     if(!item.isConnected||auth.localAccountId()!==account||!info?.intro||!info.source)return;
-     if(!interest)note.remove();
-     const credit=make("small");
-     externalLink(credit,"Wikipédia · CC BY-SA",info.source);
-     intro.append(make("p",shortIntroduction(info.intro)),credit);
-    });
+    item.append(make("strong",[d.name,d.region,d.country].filter(Boolean).join(" · ")),citySummary(d),b,notice);
+    visibleCards.set(item,()=>item.prepend(photoCard(d.name,d,{compact:true})));
     observer.observe(item);
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
      const check=()=>{if(item.isConnected&&stage===3)void seasonalFor(d).catch(()=>{})};
