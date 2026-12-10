@@ -526,6 +526,12 @@
    }
    message.textContent="";
    const form=make("fieldset");
+   const disclosure=make("p","Pour vérifier les offres, Évasion transmet à LiteAPI les dates et zones du séjour, la devise, la composition des chambres, la nationalité du voyageur principal et, le cas échéant, l’âge des enfants. Aucun nom ni e-mail n’est envoyé.");
+   disclosure.className="hotel-search-disclosure";
+   form.append(disclosure);
+   const limitMessage=value=>value==="quota-reached"?"Le plafond de recherches hôtelières est atteint."
+    :value==="search-limit"?"Seule une partie des dates a pu être vérifiée pour limiter le nombre de recherches."
+    :value==="quota-unavailable"?"Le plafond hôtelier ne peut pas être vérifié. Réessaie plus tard.":"";
    const nationality=input(form,"Nationalité du voyageur principal (code pays, ex. FR)","text",session.nationality,{maxLength:2});
    nationality.autocapitalize="characters";
    const ages=Array.from({length:profile.children},(_,i)=>
@@ -552,18 +558,18 @@
     try{
      const key=JSON.stringify(query);
      const cached=session.searches.get(key);
-     const raw=M.liveHotelPlan(cached,query)?cached:await auth.hotelSandbox({action:"availability",...query});
+     const raw=!cached?.limitReason&&M.liveHotelPlan(cached,query)?cached:await auth.hotelSandbox({action:"availability",...query});
      if(!guard())return;
      plan=M.liveHotelPlan(raw,query);
      if(!plan){
       message.textContent=raw?.status==="outside-dates"?"Dates hors de la période couverte par le fournisseur."
-       :"Disponibilités momentanément indisponibles.";
+       :limitMessage(raw?.status)||"Disponibilités momentanément indisponibles.";
       return;
      }
      session.searches.set(key,raw);
      adopted=plan.offset===0;
      selected=plan.legs.map((leg,i)=>M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null)[0]||null);
-     message.textContent="";
+     message.textContent=limitMessage(raw.limitReason);
      render();
     }catch{if(guard())message.textContent="Disponibilités momentanément indisponibles."}
     finally{
@@ -576,7 +582,6 @@
     if(event.key==="Enter"&&event.target.matches("input")){event.preventDefault();void search()}
    };
    form.append(button("Vérifier la disponibilité",search));section.insertBefore(form,results);
-   if(request())void search();
   }
   function submission(){
    if(!plan||!adopted)return {offset:0,hotels:[]};
@@ -1033,42 +1038,59 @@
     }
    };
    let seasonDelay=0,selectionEpoch=0;
-   const highlights={
-    nature:"découvrir les paysages naturels",
-    beach:"profiter des plages",
-    culture:"découvrir le patrimoine",
-    food:"goûter aux spécialités locales",
-    adventure:"faire des activités de plein air",
-    wellness:"prévoir des moments de détente",
-    shopping:"faire du shopping",
-    nightlife:"sortir en soirée",
-    events:"découvrir les événements locaux",
-    romance:"profiter d’une escapade à deux",
-    family:"faire des sorties en famille",
-    wildlife:"observer la faune"
-   };
+   // Évasion editorial catalogue: stable named attractions, not copied articles.
+   const cityExamples=new Map([["JP","Tokyo",[["shopping","parcourir les boutiques de Ginza et Shibuya"],["culture","visiter le temple Sensō-ji à Asakusa"],["food","explorer le marché extérieur de Tsukiji"],["nightlife","découvrir les ruelles animées de Shinjuku"]]],["JP","Kyoto",[["culture","visiter les sanctuaires Fushimi Inari et Kiyomizu-dera"],["nature","se promener dans la bambouseraie d’Arashiyama"],["food","découvrir le marché Nishiki"],["romance","flâner dans les ruelles de Gion"]]],["JP","Osaka",[["food","goûter les takoyaki à Dōtonbori"],["culture","explorer le château d’Osaka"],["shopping","parcourir Shinsaibashi"],["nightlife","découvrir les enseignes lumineuses de Dōtonbori"]]],["TH","Bangkok",[["culture","visiter le Grand Palais et Wat Pho"],["food","goûter la cuisine de rue à Yaowarat"],["shopping","explorer le marché de Chatuchak"],["wellness","prévoir un massage traditionnel thaïlandais"]]],["TH","Chiang Mai",[["culture","visiter Wat Phra That Doi Suthep"],["nature","explorer les montagnes du Doi Inthanon en excursion"],["food","goûter le khao soi dans la vieille ville"],["wellness","découvrir les massages traditionnels du nord"]]],["TH","Krabi",[["beach","se détendre sur la plage de Railay"],["nature","découvrir les falaises calcaires et les îles voisines"],["adventure","faire du kayak dans les mangroves d’Ao Thalane"],["romance","admirer le coucher du soleil à Ao Nang"]]],["PT","Lisbonne",[["culture","découvrir Belém et le monastère des Hiéronymites"],["food","goûter les pastéis de nata à Belém"],["romance","flâner dans Alfama et ses belvédères"],["beach","prévoir une excursion sur le littoral de Cascais"]]],["PT","Porto",[["culture","explorer la Ribeira et la gare de São Bento"],["food","goûter une francesinha"],["romance","traverser le pont Dom-Luís et longer le Douro"]]],["IT","Rome",[["culture","visiter le Colisée et le Forum romain"],["food","découvrir les trattorias de Trastevere"],["romance","flâner autour de la fontaine de Trevi"],["shopping","explorer les boutiques de la via del Corso"]]],["IT","Florence",[["culture","visiter la galerie des Offices et le Duomo"],["food","découvrir le Mercato Centrale"],["romance","admirer Florence depuis la piazzale Michelangelo"]]],["ES","Barcelone",[["culture","découvrir la Sagrada Família et le parc Güell"],["beach","se promener sur la plage de la Barceloneta"],["food","explorer le marché de la Boqueria"],["shopping","parcourir le Passeig de Gràcia"]]],["ES","Séville",[["culture","visiter l’Alcázar et la cathédrale"],["food","goûter des tapas dans Triana"],["romance","flâner sur la Plaza de España"]]],["GR","Athènes",[["culture","visiter l’Acropole et son musée"],["food","découvrir les tavernes de Psyrri"],["romance","admirer la ville depuis le mont Lycabette"]]],["GR","Héraklion",[["culture","visiter le musée archéologique et le palais de Knossos"],["beach","se détendre sur la plage d’Ammoudara"],["nature","explorer les paysages de Crète en excursion"],["food","goûter les spécialités crétoises"]]],["MA","Marrakech",[["culture","visiter le palais de la Bahia et la médina"],["shopping","parcourir les souks autour de Jemaa el-Fna"],["food","goûter les tajines et la cuisine de rue"],["wellness","prévoir un hammam traditionnel"]]],["TR","Istanbul",[["culture","découvrir Sainte-Sophie et le palais de Topkapı"],["shopping","explorer le Grand Bazar"],["food","goûter les spécialités turques à Kadıköy"],["wellness","découvrir un hammam traditionnel"]]],["IS","Reykjavik",[["nature","partir découvrir le Cercle d’Or"],["wellness","profiter des bains géothermiques"],["wildlife","envisager une sortie d’observation des baleines selon la saison"],["adventure","prévoir une randonnée guidée sur les paysages volcaniques"]]],["US","New York",[["culture","visiter le Metropolitan Museum of Art"],["shopping","parcourir la Cinquième Avenue et SoHo"],["food","explorer les marchés et restaurants de Chelsea"],["events","voir un spectacle à Broadway"]]],["US","Los Angeles",[["culture","découvrir le Getty Center et l’observatoire Griffith"],["beach","profiter de Santa Monica et Venice Beach"],["shopping","explorer les boutiques de Melrose Avenue"],["events","prévoir un spectacle ou une visite de studio"]]],["CA","Montréal",[["culture","explorer le Vieux-Montréal"],["food","goûter les bagels du Mile End et la poutine"],["nightlife","découvrir les salles et bars du Quartier des spectacles"],["events","consulter la programmation des festivals"]]],["CA","Vancouver",[["nature","faire le tour de Stanley Park"],["adventure","explorer les sentiers des montagnes de North Shore"],["food","découvrir le marché de Granville Island"],["wildlife","observer les oiseaux du littoral ou envisager une excursion marine saisonnière"]]],["SG","Singapour",[["culture","explorer Chinatown et Kampong Glam"],["food","découvrir les hawker centres"],["shopping","parcourir Orchard Road"],["family","visiter Gardens by the Bay ou Sentosa"]]],["VN","Hanoï",[["culture","visiter le Temple de la Littérature et le vieux quartier"],["food","goûter le phở et le café aux œufs"],["adventure","prévoir une excursion dans les paysages karstiques de Ninh Bình"]]],["VN","Da Nang",[["beach","se détendre sur My Khe"],["nature","découvrir les montagnes de Marbre"],["food","goûter le mì Quảng"],["wellness","prévoir un séjour reposant sur le littoral"]]],["ID","Ubud",[["culture","découvrir le palais d’Ubud et les temples balinais"],["nature","explorer les rizières de Tegallalang"],["wellness","prévoir des séances de yoga ou de spa"],["romance","faire une promenade dans les paysages de Campuhan Ridge"]]],["ID","Denpasar",[["culture","visiter le musée de Bali"],["food","explorer le marché Badung"],["beach","profiter du littoral voisin de Sanur"],["wellness","prévoir une pause spa à Sanur"]]],["ZA","Cape Town",[["nature","explorer la montagne de la Table"],["beach","se promener à Camps Bay"],["wildlife","observer les manchots à Boulders Beach en excursion"],["food","découvrir les marchés du V&A Waterfront"]]],["AU","Sydney",[["culture","découvrir l’Opéra et le quartier The Rocks"],["beach","profiter de Bondi Beach"],["nature","suivre la promenade côtière Bondi–Coogee"],["wildlife","visiter le zoo de Taronga"]]],["AE","Dubaï",[["shopping","explorer le Dubai Mall et les souks de Deira"],["beach","profiter du littoral de Jumeirah"],["family","visiter Dubai Aquarium"],["wellness","prévoir une journée spa"]]],["MX","Mexico",[["culture","visiter le musée national d’anthropologie et le centre historique"],["food","goûter les tacos dans les marchés de la ville"],["events","consulter la programmation des salles de spectacle de Mexico"]]],["MX","Cancún",[["beach","profiter de Playa Delfines"],["nature","explorer les mangroves de la lagune Nichupté"],["adventure","envisager une sortie snorkeling selon les conditions"],["romance","prévoir une excursion à Isla Mujeres"]]],["FR","Paris",[["culture","visiter le Louvre et le musée d’Orsay"],["shopping","parcourir les grands magasins du boulevard Haussmann"],["food","découvrir les boulangeries et marchés parisiens"],["romance","se promener le long de la Seine"]]],["ES","Alicante",[["beach","profiter de la plage du Postiguet"],["culture","visiter le château de Santa Bárbara"],["food","goûter les plats de riz au marché central et dans les restaurants"],["romance","flâner sur l’Esplanade d’Espagne"]]],["ES","Valence",[["culture","visiter la Cité des arts et des sciences"],["beach","profiter de la plage de la Malvarrosa"],["food","découvrir le marché central et la paella valencienne"]]],["EG","Le Caire",[["culture","visiter les pyramides de Gizeh en excursion et les musées égyptiens"],["food","goûter le koshari"],["adventure","explorer les paysages désertiques avec un guide"]]],["EG","Louxor",[["culture","découvrir Karnak et la vallée des Rois"],["adventure","envisager une montgolfière selon les conditions"],["romance","admirer le Nil au coucher du soleil"]]],["EG","Assouan",[["culture","visiter le temple de Philae"],["nature","découvrir les îles du Nil"],["romance","faire une balade en felouque selon les conditions"]]],["EG","Hurghada",[["beach","profiter du littoral de la mer Rouge"],["adventure","découvrir les récifs en plongée ou snorkeling selon les conditions"],["wellness","prévoir une pause spa dans un resort"]]],["MA","Essaouira",[["culture","explorer la médina et les remparts"],["beach","se promener sur la plage d’Essaouira"],["food","découvrir le poisson et les spécialités du port"]]],["MA","Agadir",[["beach","profiter de la grande plage d’Agadir"],["wellness","prévoir une pause hammam ou spa"],["food","découvrir le souk El Had et ses spécialités"]]],["MA","Fès",[["culture","explorer Fès el-Bali et la médersa Bou Inania"],["shopping","découvrir les ateliers artisanaux et les souks"],["food","goûter la cuisine fassie"]]],["MA","Casablanca",[["culture","visiter la mosquée Hassan II selon les conditions d’accès"],["food","découvrir le marché central"],["shopping","explorer le quartier des Habous"]]],["FR","Toulouse",[["culture","visiter la basilique Saint-Sernin et la place du Capitole"],["food","explorer le marché Victor Hugo et les spécialités du Sud-Ouest"]]],["FR","Nice",[["beach","se promener sur la promenade des Anglais"],["culture","explorer le Vieux-Nice et le musée Matisse"],["food","goûter la socca au cours Saleya"],["romance","admirer la baie depuis la colline du Château"]]],["FR","Bordeaux",[["culture","explorer la place de la Bourse et la Cité du Vin"],["food","goûter les canelés et découvrir le marché des Capucins"],["romance","flâner sur les quais de la Garonne"]]],["FR","Carcassonne",[["culture","visiter la cité médiévale et ses remparts"],["romance","flâner dans les ruelles de la cité"]]],["FR","Biarritz",[["beach","profiter de la Grande Plage et du littoral basque"],["wellness","prévoir une séance de thalassothérapie"],["romance","admirer l’océan depuis le Rocher de la Vierge"]]],["ES","San Sebastián",[["beach","se promener sur la baie de La Concha"],["food","goûter les pintxos de la vieille ville"],["romance","admirer la baie depuis le mont Igueldo"]]],["US","Las Vegas",[["nightlife","découvrir les lumières du Strip et Fremont Street"],["events","consulter les spectacles du Strip"],["food","explorer les restaurants du Strip"],["shopping","parcourir les galeries commerciales des grands hôtels"]]],["FI","Helsinki",[["culture","visiter la forteresse de Suomenlinna et la cathédrale"],["food","découvrir les halles du vieux marché"],["shopping","explorer les boutiques du Design District"]]],["FI","Turku",[["culture","visiter le château de Turku et la cathédrale"],["food","découvrir les halles de Turku"],["romance","se promener le long de la rivière Aura"]]],["FI","Rovaniemi",[["nature","explorer les forêts et paysages de Laponie"],["adventure","prévoir des activités de neige en hiver ou de randonnée en été"]]]].map(([country,name,ideas])=>[country+"|"+M.cityIdentity(name),ideas]));
    const list=new Intl.ListFormat("fr-FR");
    function citySummary(place){
     const summary=make("div");summary.className="destination-introduction";
-    const tags=(place.tags||[]).filter(tag=>Object.hasOwn(highlights,tag));
-    if(!tags.length){
-     const note=M.geoPoint(place)
+    const interests=Array.isArray(p.interests)?p.interests:[];
+    const code=place.countryCode||place.country_code;
+    const known=M.exactCity({name:place.name,countryCode:code});
+    const same=known&&M.geoPoint(place)&&M.geoDistance(known,place)<35;
+    const examples=same?cityExamples.get(code+"|"+M.cityIdentity(place.name))||[]:[];
+    if(examples.length){
+     const relevant=examples.filter(([tag])=>interests.includes(tag)),other=examples.filter(([tag])=>!interests.includes(tag));
+     const first=(relevant.length?relevant:other).slice(0,2);
+     const rest=[...relevant,...other].filter(x=>!first.includes(x)).slice(0,2);
+     summary.append(make("p",(relevant.length?"Pour tes envies, "+place.name+" te permet de ":"À "+place.name+", tu peux ")+list.format(first.map(x=>x[1]))+"."));
+     if(rest.length)summary.append(make("p","À découvrir aussi : "+list.format(rest.map(x=>x[1]))+"."));
+     if(!relevant.length&&interests.length)summary.append(make("p","Ces idées ne correspondent pas directement aux centres d’intérêt sélectionnés ; d’autres activités restent à explorer."));
+     if((place.tags||[]).includes("nightlife")&&interests.includes("wellness")){
+      const tradeoff=make("p");tradeoff.className="destination-fit-note";
+      tradeoff.append(make("strong","À savoir"),document.createTextNode(" · Les quartiers animés le soir se prêtent moins à un séjour axé sur la détente."));
+      summary.append(tradeoff);
+     }
+     summary.append(make("small","Idées Évasion · accès, horaires et disponibilités à vérifier."));
+    }else{
+     summary.append(make("p",M.geoPoint(place)
       ?"Le lieu est identifié pour le calcul de l’itinéraire. Ses atouts pour ce voyage restent à documenter."
-      :"Le lieu reste à identifier pour préciser les activités et les trajets.";
-     summary.append(make("p",note));return summary;
+      :"Le lieu reste à identifier pour préciser les activités et les trajets."));
     }
-    const matched=tags.filter(tag=>p.interests.includes(tag));
-    const first=(matched.length?matched:tags).slice(0,2);
-    const extra=[...matched,...tags.filter(tag=>!matched.includes(tag))].filter(tag=>!first.includes(tag)).slice(0,2);
-    const activities=items=>list.format(items.map(tag=>highlights[tag]));
-    summary.append(make("p",matched.length
-     ?place.name+" est une bonne option si tu veux "+activities(first)+"."
-     :place.name+" se prête bien à un séjour pour "+activities(first)+"."));
-    if(extra.length)summary.append(make("p","Tu peux aussi y "+activities(extra)+"."));
-    if(tags.includes("nightlife")&&p.interests.includes("wellness")){
-     const tradeoff=make("p");tradeoff.className="destination-fit-note";
-     tradeoff.append(make("strong","À savoir"),document.createTextNode(" · Les quartiers animés le soir se prêtent moins à un séjour axé sur la détente."));
-     summary.append(tradeoff);
+    // A user-triggered, quota-conscious OSM-only lookup for any city, including unknown cities.
+    // The photo pipeline can retrieve a licensed photo, but its article text is never rendered here.
+    if(M.geoPoint(place)&&auth.discoverExperiences){
+     const results=make("div"),status=make("p");status.setAttribute("role","status");
+     const check=button("Découvrir les lieux à visiter",async()=>{
+      if(check.disabled||!summary.isConnected||stage!==3)return;
+      const account=auth.localAccountId();check.disabled=true;results.replaceChildren();status.textContent="Recherche de lieux cartographiés…";
+      try{
+       const raw=await auth.discoverExperiences(place.latitude,place.longitude,"designer");
+       if(!summary.isConnected||stage!==3||account!==auth.localAccountId())return;
+       const data=M.normalizeDesigner(raw,place,{interests});
+       const allowed=data.activities.filter(x=>x.source==="OpenStreetMap"&&M.placeEvidence(x).some(e=>e.source==="OpenStreetMap"));
+       const chosen=[],categories=new Set();
+       for(const entry of allowed){const tag=entry.tags?.[0];if(categories.has(tag))continue;chosen.push(entry);categories.add(tag);if(chosen.length===4)break;}
+       if(!chosen.length){status.textContent=data.status==="limited"?"Limite de recherche atteinte. Réessaie plus tard.":"Aucun lieu cartographié exploitable pour le moment. Aucun texte de remplacement n’est affiché.";return;}
+       status.textContent="Lieux répertoriés à proximité du centre · OpenStreetMap";
+       for(const entry of chosen){
+        const line=make("p");externalLink(line,entry.title,entry.sourceUrl);
+        line.append(document.createTextNode(" · "+entry.type+(entry.matched.length?" · correspond à tes envies":"")));results.append(line);
+       }
+       results.append(make("small","© contributeurs OpenStreetMap · accès et horaires non vérifiés."));
+      }catch{if(summary.isConnected&&stage===3&&account===auth.localAccountId())status.textContent="Recherche indisponible. Aucun texte de remplacement n’est affiché.";}
+      finally{if(summary.isConnected)check.disabled=false;}
+     });
+     summary.append(check,status,results);
     }
     return summary;
    }

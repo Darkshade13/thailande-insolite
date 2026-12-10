@@ -115,7 +115,21 @@ export function normalizeLive(raw:any,rooms:any[],currency:string){
 
 let liveInFlight=false,lastLiveSearch=0;
 const liteApi="https://api.liteapi.travel/v3.0";
-async function availability(raw:any,key:string){
+const maxSearchCalls=12;
+type QuotaStatus="allowed"|"quota-reached"|"quota-unavailable";
+type LiveQuota={base:string;serverKey:string;monthlyLimit:number};
+async function reserveLiveCalls(quota:LiveQuota,count:number):Promise<QuotaStatus>{
+ if(count>quota.monthlyLimit)return "quota-reached";
+ try{
+  const r=await fetch(quota.base+"/rest/v1/rpc/evasion_reserve_liteapi_live_calls",{
+   method:"POST",headers:{Authorization:"Bearer "+quota.serverKey,apikey:quota.serverKey,"Content-Type":"application/json"},
+   body:JSON.stringify({p_calls:count,p_monthly_limit:quota.monthlyLimit}),redirect:"error",signal:AbortSignal.timeout(3000)});
+  if(!r.ok)return "quota-unavailable";
+  const allowed=await r.json();
+  return allowed===true?"allowed":allowed===false?"quota-reached":"quota-unavailable";
+ }catch{return "quota-unavailable"}
+}
+async function availability(raw:any,key:string,quota:LiveQuota){
  const req=validateAvailability(raw);
  if(!req)return reply({error:"Recherche hôtel invalide"},400);
  if(!req.offsets.length)return liveStatus("outside-dates");
@@ -137,14 +151,25 @@ async function availability(raw:any,key:string){
    }));
    return {offset,legs};
   }
+  let used=0;
+  async function permit(batch:number):Promise<QuotaStatus|"search-limit">{
+   if(used+batch>maxSearchCalls)return "search-limit";
+   const permission=await reserveLiveCalls(quota,batch);
+   if(permission==="allowed")used+=batch;
+   return permission;
+  }
+  const first=await permit(req.stages.length);
+  if(first!=="allowed")return liveStatus(first);
   const preferred=await search(req.offsets[0]);
   const complete=(result:typeof preferred)=>result.legs.every(leg=>leg.offers?.length);
-  let best=preferred;
+  let best=preferred,limitReason:QuotaStatus|"search-limit"|null=null;
   if(!complete(preferred)&&preferred.legs.every(leg=>leg.offers!==null)){
    // Keep the requested dates first. Parallelize only the equally distant offsets.
    for(const distance of [1,2,3]){
     const offsets=req.offsets.filter(n=>Math.abs(n)===distance);
     if(!offsets.length)continue;
+    const permission=await permit(offsets.length*req.stages.length);
+    if(permission!=="allowed"){limitReason=permission;break}
     const matches=await Promise.all(offsets.map(search));
     const candidate=matches.find(complete);
     if(candidate){best=candidate;break}
@@ -152,12 +177,14 @@ async function availability(raw:any,key:string){
    }
   }
   return reply({status:"ok",mode:"live",provider:"LiteAPI",observedAt:new Date().toISOString(),
-   currency:req.currency,...best});
+   currency:req.currency,...best,...(limitReason?{limitReason}:{})});
  }finally{liveInFlight=false}
 }
 
-async function photos(id:unknown,key:string){
+async function photos(id:unknown,key:string,quota:LiveQuota){
  if(!hotelId(id))return reply({error:"Hôtel invalide"},400);
+ const permission=await reserveLiveCalls(quota,1);
+ if(permission!=="allowed")return liveStatus(permission);
  const query=new URLSearchParams({hotelId:id,timeout:"4",language:"fr"});
  const r=await fetch(liteApi+"/data/hotel?"+query,{headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(5000)});
  if(!r.ok)return liveStatus("unavailable");
@@ -190,8 +217,13 @@ Deno.serve(async(req:Request)=>{
    const liveKey=Deno.env.get("LITEAPI_LIVE_KEY")||"";
    const liveEnabled=Deno.env.get("LITEAPI_LIVE_ENABLED")==="true"&&/^[A-Za-z0-9_-]+$/.test(liveKey)&&!/^sand/i.test(liveKey);
    if(!liveEnabled)return liveStatus("not-configured");
+   const serverKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+   const configured=Deno.env.get("LITEAPI_LIVE_MONTHLY_CALL_LIMIT")||"";
+   const monthlyLimit=/^[1-9][0-9]{0,6}$/.test(configured)?Number(configured):0;
+   if(!serverKey||monthlyLimit<1||monthlyLimit>1000000)return liveStatus("quota-unavailable");
+   const quota={base,serverKey,monthlyLimit};
    if(raw.action==="availability-status")return liveStatus("ready");
-   try{return await (raw.action==="availability"?availability(raw,liveKey):photos(raw.id,liveKey))}
+   try{return await (raw.action==="availability"?availability(raw,liveKey,quota):photos(raw.id,liveKey,quota))}
    catch{return liveStatus("unavailable")}
   }
   // A capability check never contacts the supplier.

@@ -67,6 +67,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/startup-weather-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/designer-render-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/country-render-test.cjs
+          NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/wizard-cities-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" LIBRARY_QA_SCREENSHOT="$RUNNER_TEMP/evasion-library-render.png" node android/lab/trip-selection-test.cjs
           NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/planning-day-render-test.cjs
           QA_FLEX=1 QA_CAPTURE="$RUNNER_TEMP/evasion-flex-planning.png" NODE_PATH="$RUNNER_TEMP/evasion-browser/node_modules" node android/lab/planning-day-render-test.cjs
