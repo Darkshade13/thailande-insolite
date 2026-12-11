@@ -349,7 +349,8 @@ const fake={
    await proposals.click();
    assert(await page.locator(".destination-country-proposals .destination-choice").count()>1);
    assert.equal(await page.getByLabel("Nom de ville",{exact:true}).count(),0);
-   await page.getByRole("button",{name:"Choisir Espagne",exact:true}).click();
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
    await search.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
    await search.getByRole("button",{name:"Rechercher",exact:true}).click();
@@ -363,7 +364,7 @@ const fake={
    assert.equal(spain.length,13);
    assert.equal(new Set(spain).size,13);
    assert.equal(spain.includes("Choisir Nantes"),false);
-   assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+   assert.equal(await results.filter({hasText:/^Choisir Alicante$/}).getAttribute("aria-pressed"),"true");
    assert(await end.isVisible());
    console.log("PASS: ordered batches of eight, preserved selections, final short batch and deduplicated live results limited to the chosen country.");
   }
@@ -388,7 +389,8 @@ const fake={
    const picks=page.locator(".selected-city-list:visible button");
    await page.getByRole("heading",{name:"Choisir un pays",exact:true}).waitFor();
    assert(await page.locator(".destination-country-proposals .destination-choice").count()>1);
-   await page.getByRole("button",{name:"Choisir Espagne",exact:true}).click();
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    await chooseSearch("Alicante");
    await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
