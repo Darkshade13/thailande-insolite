@@ -40,11 +40,17 @@ async function verify(M,source,assert){
  await lookup.click();assert(summary.textContent.includes("Musée de test")&&summary.textContent.includes("correspond à tes envies"),"OSM result prioritized");
  assert(!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"article ignored even with valid OSM payload");
  response={...base,source:"Wikipedia",places:[museum],intro:"WIKIPEDIA_FIXTURE"};await lookup.click();
- assert(summary.textContent.includes("Aucun lieu cartographié")&&!summary.textContent.includes("Musée de test")&&!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"non-OSM fallback blocked");
+ assert(/Aucun lieu touristique documenté|sources touristiques sont momentanément indisponibles/.test(summary.textContent)&&!summary.textContent.includes("Musée de test")&&!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"non-OSM fallback blocked");
  response={...base,places:[{...museum,sourceUrl:"https://fr.wikipedia.org/wiki/Test"}]};await lookup.click();
- assert(summary.textContent.includes("Aucun lieu cartographié"),"wrong URL rejected");
- response={status:"limited",source:"OpenStreetMap",places:[]};await lookup.click();assert(summary.textContent.includes("Limite de recherche atteinte"),"rate limit");
- fail=true;await lookup.click();assert(summary.textContent.includes("Aucun texte de remplacement"),"offline fallback blocked");
+ assert(/Aucun lieu touristique documenté|sources touristiques sont momentanément indisponibles/.test(summary.textContent),"wrong URL rejected");
+ response={status:"limited",source:"OpenStreetMap",places:[]};await lookup.click();assert(summary.textContent.includes("Recherche limitée"),"rate limit");
+ const structured={status:"ok",source:"Wikidata",kind:"highlights",radiusMeters:10000,latitude:loc.latitude,longitude:loc.longitude,observedAt:new Date().toISOString(),places:[{id:"Q123",title:"Musée documenté",tag:"museum",latitude:loc.latitude,longitude:loc.longitude,sourceUrl:"https://www.wikidata.org/wiki/Q123"}],intro:"WIKIPEDIA_FIXTURE"};
+ response=structured;await lookup.click();assert(summary.textContent.includes("Musée documenté")&&!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"structured independent fallback");
+ response={...structured,places:[{...structured.places[0],sourceUrl:"https://fr.wikipedia.org/wiki/Test"}]};await lookup.click();assert(!summary.textContent.includes("Musée documenté"),"wrong Wikidata URL rejected");
+ const abu=citySummary({name:"Abou Dabi",countryCode:"AE",latitude:24.45,longitude:54.37});assert(abu.textContent.includes("Louvre Abu Dhabi"),"Abu Dhabi editorial");
+ const ajman=citySummary({name:"Ajman",countryCode:"AE",latitude:25.4,longitude:55.51});assert(ajman.textContent.includes("musée d’Ajman"),"Ajman editorial");
+ assert(M.destinationPhoto("Abou Dabi")&&M.destinationPhoto("Abu Dhabi")&&M.destinationPhoto("Ajman"),"licensed photos");
+ fail=true;await lookup.click();assert(summary.textContent.includes("sources touristiques sont momentanément indisponibles"),"offline fallback blocked");
  return {cities:covered,checks:"personalization, no article fallback, OSM results, invalid source/URL, rate limit, offline"};
 }
 verify(M,source,assert.ok).then(result=>console.log("PASS: "+result.cities+" city summaries; "+result.checks)).catch(e=>{console.error(e);process.exitCode=1});
