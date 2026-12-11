@@ -3,3 +3,4 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-11 — Compilation APK consolidée : descriptions touristiques personnalisées, tests anti-régression, garde LiteAPI et migration Lab déployée.
 2026-12-11 22:16 CET — APK signé consolidé : parcours hôtels Sandbox, type de séjour strict, maintien des corrections antérieures et tests de non-régression.
 2026-12-11 — Relance après correction des sélecteurs Chromium ambigus ; aucun changement du code applicatif, tous les tests conservés.
+2026-12-11 23:26 CET — QA consolidée : choix pays avant villes, photos et atouts touristiques, file prioritaire pour l’itinéraire. Tous les contrôles Chromium et Android maintenus.
