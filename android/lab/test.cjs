@@ -325,3 +325,20 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert(M.designerReasons(ranked[0],{...profile,nearbyActivities:found.activities}).some(x=>x.includes("Musée choisi")));
  console.log("PASS: hotels ranked near relevant activities rather than town center");
 }
+
+// Mode selection must remain valid through review, route edits and creation.
+{
+ const a={name:"Alicante",countryCode:"ES"},b={name:"Valence",countryCode:"ES"},c={name:"Lisbonne",countryCode:"PT"},repeat={...a,name:"Alicante · étape 2"};
+ assert.equal(M.stayModeCheck("stay",[a]).ok,true);
+ assert.equal(M.stayModeCheck("stay",[a,b]).ok,false);
+ assert.equal(M.stayModeCheck("stay",[a,repeat]).ok,false);
+ assert.equal(M.stayModeCheck("same-country",[a]).ok,false);
+ assert.equal(M.stayModeCheck("same-country",[a,repeat]).ok,false);
+ assert.equal(M.stayModeCheck("same-country",[a,b]).ok,true);
+ assert.equal(M.stayModeCheck("same-country",[a,c]).ok,false);
+ assert.equal(M.stayModeCheck("countries",[a,b]).ok,false);
+ assert.equal(M.stayModeCheck("countries",[a,c]).ok,true);
+ assert.equal(M.stayModeCheck("countries",[a,{name:"Unknown"}]).ok,false);
+ assert.equal(M.stayModeCheck("",[a]).ok,false);
+ console.log("PASS: strict stay mode validation across distinct cities and countries");
+}
