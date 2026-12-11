@@ -1,3 +1,4 @@
 Version Lab 21.1.14 demandée pour le test sur Samsung.
 Relance avec les vérifications Chromium compatibles avec la politique de sécurité.
 2026-12-11 — Compilation APK consolidée : descriptions touristiques personnalisées, tests anti-régression, garde LiteAPI et migration Lab déployée.
+2026-12-11 22:16 CET — APK signé consolidé : parcours hôtels Sandbox, type de séjour strict, maintien des corrections antérieures et tests de non-régression.
