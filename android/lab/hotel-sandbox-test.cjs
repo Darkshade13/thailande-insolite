@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const M=require("../app/src/main/assets/lab/model.js");
 const source=fs.readFileSync(path.join(__dirname,"../../supabase/functions/evasion-hotel-sandbox/index.ts"),"utf8").replace(/export function /g,"function ");
 let providerCalls=0,enabled=false,accountEnabled=true,secret="sand_fixture",liveEnabled=false,liveSecret="live_fixture";
-let liveMonthlyLimit="20",sharedUsed=0,quotaOffline=false,emptyRates=false,photoCalls=0,serverKey="server-fixture";
+let liveMonthlyLimit="20",sharedUsed=0,quotaOffline=false,emptyRates=false,photoCalls=0,serverKey="server-fixture",sandboxPlanCalls=0,sandboxPhotoCalls=0,sandboxWrongMarker=false;
 const liveCalls=[];
 const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10),end=new Date(Date.now()+13*86400000).toISOString().slice(0,10);
 const request={latitude:44.84,longitude:-.58,checkin:future,checkout:end,adults:2,children:0,nationality:"FR"};
@@ -49,6 +49,8 @@ function makeInstance(){let handler;const context=vm.createContext({URL,URLSearc
   assert(stage);
   return Response.json(!emptyRates&&body.checkin===shift(stage.checkin,1)?inventory:{...inventory,data:[]});
  }
+ if(options.headers["X-API-Key"]===secret&&url.startsWith("https://api.liteapi.travel/v3.0/data/hotel?")){sandboxPhotoCalls++;return Response.json({data:{id:"lpValid",main_photo:media[0]}})}
+ if(options.headers["X-API-Key"]===secret&&JSON.parse(options.body||"{}").limit===15){sandboxPlanCalls++;const body=JSON.parse(options.body);assert.deepEqual(body.occupancies,rooms);return Response.json({...inventory,sandbox:!sandboxWrongMarker})}
  assert.equal(url,"https://api.liteapi.travel/v3.0/hotels/rates");assert.equal(options.headers["X-API-Key"],secret);assert.equal(options.redirect,"error");providerCalls++;const p=JSON.parse(options.body);assert.deepEqual(p.occupancies,[{adults:2}]);assert.equal(p.checkin,future);assert.equal(p.checkout,end);assert.equal(p.currency,"EUR");assert.equal(p.limit,12);assert(!("email" in p));return Response.json(fixture);
 }});
 vm.runInContext(compiled,context);
@@ -78,6 +80,17 @@ const {context,call}=makeInstance();
  assert.equal(context.normalizeSandbox({...fixture,sandbox:false},request).status,"unavailable");
  assert.equal(context.normalizeSandbox({...fixture,hotels:[]},request).offers.length,0);
  console.log("PASS: sandbox remains disabled by default, rejects a live key and returns simulated offers only.");
+ const sandboxRequest={...liveRequest,action:"sandbox-availability"};
+ assert.equal((await(await call({action:"sandbox-availability-status"})).json()).status,"ready");
+ const simulated=await(await makeInstance().call(sandboxRequest)).json();
+ assert.equal(simulated.mode,"sandbox");assert.equal(simulated.legs.length,2);assert.equal(simulated.legs[0].offers[0].amount,450);
+ assert.equal(M.liveHotelPlan(simulated,sandboxRequest),null);
+ assert.equal(M.liveHotelPlan(simulated,sandboxRequest,Date.now(),"sandbox").legs[0].offers[0].name,"Hôtel disponible");
+ assert.equal((await(await makeInstance().call({action:"sandbox-hotel-photos",id:"lpValid"})).json()).mode,"sandbox");
+ assert.equal(sandboxPlanCalls,2);assert.equal(sandboxPhotoCalls,1);assert.equal(sharedUsed,0);assert.equal(liveCalls.length,0);
+ sandboxWrongMarker=true;const wrong=await(await makeInstance().call(sandboxRequest)).json();assert(wrong.legs.every(x=>x.offers===null));sandboxWrongMarker=false;
+ enabled=false;assert.equal((await(await call(sandboxRequest)).json()).status,"not-configured");enabled=true;
+ console.log("PASS: full sandbox itinerary, photos, strict response marker, zero live calls and zero quota usage.");
 
  assert.equal((await call(liveRequest,false)).status,401);
  assert.equal((await(await call(liveRequest)).json()).status,"not-configured");

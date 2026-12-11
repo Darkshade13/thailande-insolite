@@ -883,8 +883,8 @@ function hotelProviderPhoto(url){
  if(match[1]==="liteapi-travel-static-data.s3.amazonaws.com"&&!match[2].startsWith("/images/hotels/"))return null;
  return url;
 }
-function liveHotelPlan(raw,request,now=Date.now()){
- if(raw?.status!=="ok"||raw.mode!=="live"||raw.provider!=="LiteAPI"||raw.currency!==request.currency||
+function liveHotelPlan(raw,request,now=Date.now(),mode="live"){
+ if(!["live","sandbox"].includes(mode)||raw?.status!=="ok"||raw.mode!==mode||raw.provider!=="LiteAPI"||raw.currency!==request.currency||
     !request.offsets.includes(raw.offset)||!Array.isArray(raw.legs)||raw.legs.length!==request.stages.length)return null;
  const verifiedAt=Date.parse(raw.observedAt);
  if(!Number.isFinite(verifiedAt)||verifiedAt>now+60000||now-verifiedAt>900000)return null;
@@ -910,7 +910,7 @@ function liveHotelPlan(raw,request,now=Date.now()){
   legs.push({checkin:leg.checkin,checkout:leg.checkout,offers,checked:leg.offers!==null});
  }
  if(raw.offset!==0&&legs.some(leg=>!leg.offers.length))return null;
- return {offset:raw.offset,verifiedAt,currency:request.currency,legs};
+ return {offset:raw.offset,verifiedAt,currency:request.currency,legs,mode};
 }
 function rankLiveHotels(offers,profile,target=null){
  const cheap=profile.priority==="price"||profile.comfort==="budget";

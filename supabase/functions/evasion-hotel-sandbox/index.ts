@@ -73,8 +73,8 @@ export function validateAvailability(raw:any,now=Date.now()){
 function roomKey(adults:number,children:number[]){
  return adults+":"+children.slice().sort((a,b)=>a-b).join(",");
 }
-export function normalizeLive(raw:any,rooms:any[],currency:string){
- if(raw?.sandbox!==false||!Array.isArray(raw.data)||!Array.isArray(raw.hotels))return null;
+export function normalizeLive(raw:any,rooms:any[],currency:string,sandbox=false){
+ if(raw?.sandbox!==sandbox||!Array.isArray(raw.data)||!Array.isArray(raw.hotels))return null;
  const wanted=rooms.map(room=>roomKey(room.adults,room.children)).sort().join("|");
  const options=new Map<string,any>();
  for(const entry of raw.data.slice(0,30)){
@@ -113,7 +113,7 @@ export function normalizeLive(raw:any,rooms:any[],currency:string){
  return offers;
 }
 
-let liveInFlight=false,lastLiveSearch=0;
+let liveInFlight=false,lastLiveSearch=0,sandboxInFlight=false,lastSandboxSearch=0;
 const liteApi="https://api.liteapi.travel/v3.0";
 const maxSearchCalls=12;
 type QuotaStatus="allowed"|"quota-reached"|"quota-unavailable";
@@ -129,12 +129,14 @@ async function reserveLiveCalls(quota:LiveQuota,count:number):Promise<QuotaStatu
   return allowed===true?"allowed":allowed===false?"quota-reached":"quota-unavailable";
  }catch{return "quota-unavailable"}
 }
-async function availability(raw:any,key:string,quota:LiveQuota){
+async function availability(raw:any,key:string,quota:LiveQuota|null,sandbox=false){
+ const mode=sandbox?"sandbox":"live";
+ const resultStatus=(s:string)=>reply({status:s,mode,provider:"LiteAPI"});
  const req=validateAvailability(raw);
  if(!req)return reply({error:"Recherche hôtel invalide"},400);
- if(!req.offsets.length)return liveStatus("outside-dates");
- if(liveInFlight||Date.now()-lastLiveSearch<3000)return liveStatus("limited");
- liveInFlight=true;lastLiveSearch=Date.now();
+ if(!req.offsets.length)return resultStatus("outside-dates");
+ if(sandbox?sandboxInFlight||Date.now()-lastSandboxSearch<3000:liveInFlight||Date.now()-lastLiveSearch<3000)return resultStatus("limited");
+ if(sandbox){sandboxInFlight=true;lastSandboxSearch=Date.now()}else{liveInFlight=true;lastLiveSearch=Date.now()}
  try{
   async function search(offset:number){
    const legs=await Promise.all(req!.stages.map(async stage=>{
@@ -146,7 +148,7 @@ async function availability(raw:any,key:string,quota:LiveQuota){
      const r=await fetch(liteApi+"/hotels/rates",{method:"POST",
       headers:{"X-API-Key":key,"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(5000)});
-     return {...dates,offers:r.ok?normalizeLive(await r.json(),req!.occupancies,req!.currency):null};
+     return {...dates,offers:r.ok?normalizeLive(await r.json(),req!.occupancies,req!.currency,sandbox):null};
     }catch{return {...dates,offers:null}}
    }));
    return {offset,legs};
@@ -154,12 +156,12 @@ async function availability(raw:any,key:string,quota:LiveQuota){
   let used=0;
   async function permit(batch:number):Promise<QuotaStatus|"search-limit">{
    if(used+batch>maxSearchCalls)return "search-limit";
-   const permission=await reserveLiveCalls(quota,batch);
+   const permission=sandbox?"allowed":quota?await reserveLiveCalls(quota,batch):"quota-unavailable";
    if(permission==="allowed")used+=batch;
    return permission;
   }
   const first=await permit(req.stages.length);
-  if(first!=="allowed")return liveStatus(first);
+  if(first!=="allowed")return resultStatus(first);
   const preferred=await search(req.offsets[0]);
   const complete=(result:typeof preferred)=>result.legs.every(leg=>leg.offers?.length);
   let best=preferred,limitReason:QuotaStatus|"search-limit"|null=null;
@@ -176,23 +178,25 @@ async function availability(raw:any,key:string,quota:LiveQuota){
     if(matches.some(result=>result.legs.some(leg=>leg.offers===null)))break;
    }
   }
-  return reply({status:"ok",mode:"live",provider:"LiteAPI",observedAt:new Date().toISOString(),
+  return reply({status:"ok",mode,provider:"LiteAPI",observedAt:new Date().toISOString(),
    currency:req.currency,...best,...(limitReason?{limitReason}:{})});
- }finally{liveInFlight=false}
+ }finally{if(sandbox)sandboxInFlight=false;else liveInFlight=false}
 }
 
-async function photos(id:unknown,key:string,quota:LiveQuota){
+async function photos(id:unknown,key:string,quota:LiveQuota|null,sandbox=false){
+ const mode=sandbox?"sandbox":"live";
+ const resultStatus=(s:string)=>reply({status:s,mode,provider:"LiteAPI"});
  if(!hotelId(id))return reply({error:"Hôtel invalide"},400);
- const permission=await reserveLiveCalls(quota,1);
- if(permission!=="allowed")return liveStatus(permission);
+ const permission=sandbox?"allowed":quota?await reserveLiveCalls(quota,1):"quota-unavailable";
+ if(permission!=="allowed")return resultStatus(permission);
  const query=new URLSearchParams({hotelId:id,timeout:"4",language:"fr"});
  const r=await fetch(liteApi+"/data/hotel?"+query,{headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(5000)});
- if(!r.ok)return liveStatus("unavailable");
+ if(!r.ok)return resultStatus("unavailable");
  const {data}=await r.json();
- if(data?.id!==id)return liveStatus("unavailable");
+ if(data?.id!==id)return resultStatus("unavailable");
  const images=Array.isArray(data.hotelImages)?data.hotelImages.slice(0,15):[];
  const urls=[...new Set([hotelPhoto(data.main_photo),...images.map((image:any)=>hotelPhoto(image?.url))].filter(Boolean))].slice(0,3);
- return reply({status:"ok",mode:"live",provider:"LiteAPI",id,photos:urls});
+ return reply({status:"ok",mode,provider:"LiteAPI",id,photos:urls});
 }
 
 Deno.serve(async(req:Request)=>{
@@ -230,6 +234,13 @@ Deno.serve(async(req:Request)=>{
   const key=Deno.env.get("LITEAPI_SANDBOX_KEY")||"";
   const enabled=Deno.env.get("LITEAPI_SANDBOX_ENABLED")==="true"&&/^(sand_|sandbox_)[A-Za-z0-9_-]+$/.test(key);
   if(raw?.action==="status")return status(enabled?"ready":"not-configured");
+  if(["sandbox-availability-status","sandbox-availability","sandbox-hotel-photos"].includes(raw?.action)){
+   const resultStatus=(s:string)=>reply({status:s,mode:"sandbox",provider:"LiteAPI"});
+   if(!enabled)return resultStatus("not-configured");
+   if(raw.action==="sandbox-availability-status")return resultStatus("ready");
+   try{return await (raw.action==="sandbox-availability"?availability(raw,key,null,true):photos(raw.id,key,null,true))}
+   catch{return resultStatus("unavailable")}
+  }
   const p=validateSearch(raw);if(!p)return reply({error:"Recherche invalide"},400);
   if(!enabled)return status("not-configured");
   const now=Date.now();if(inFlight||now-last<15000)return status("limited");last=now;inFlight=true;

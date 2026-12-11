@@ -72,11 +72,11 @@ const fake={
    observedAt:new Date().toISOString(),places};
  },
  hotelSandbox:async request=>{
-  const live={mode:"live",provider:"LiteAPI"};
-  if(request.action==="availability-status")return {...live,status:"ready"};
-  if(request.action==="hotel-photos")return {...live,status:"ok",id:request.id,
+  const live={mode:"sandbox",provider:"LiteAPI"};
+  if(request.action==="sandbox-availability-status")return {...live,status:"ready"};
+  if(request.action==="sandbox-hotel-photos")return {...live,status:"ok",id:request.id,
    photos:["https://static.cupid.travel/hotels/101.jpg","https://static.cupid.travel/hotels/102.jpg"]};
-  if(request.action!=="availability")throw Error("unexpected supplier request");
+  if(request.action!=="sandbox-availability")throw Error("unexpected supplier request");
   window.testHotelRequest=request;
   const offset=request.offsets.includes(1)?1:0;
   const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
@@ -701,6 +701,8 @@ const fake={
   });
   const [bookedStage]=checked.payload.p_preferences.itinerary_draft.stops;
   assert.equal(checked.payload.p_preferences.stay_mode,"stay");
+  assert.equal(checked.request.action,"sandbox-availability");
+  assert(checked.pending.some(x=>x.p_kind==="hotel"&&x.p_notes.includes("TEST SANDBOX")));
   assert.equal(checked.payload.p_trip.p_start,checked.request.stages[0].checkin);
   assert.notEqual(bookedStage.arrival,checked.payload.p_trip.p_start);
   const booking=checked.pending.find(x=>x.p_kind==="hotel");
