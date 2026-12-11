@@ -5,7 +5,55 @@ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status
 
 
 const cache=new Map<string,{time:number,body:unknown}>();let requestTimes:number[]=[];let inFlight=false;
-const types:Record<string,string>={designer:'',hotel:'tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$',food:'amenity"~"^(restaurant|cafe|ice_cream|food_court)$',wellness:'leisure"~"^(spa|sauna|fitness_centre)$',adventure:'leisure"~"^(water_park|climbing|adventure_park)$',family:'tourism"~"^(theme_park|aquarium|zoo)$',culture:'tourism"~"^(museum|gallery|attraction|viewpoint|artwork)$',nature:'leisure"~"^(park|nature_reserve|garden)$',shopping:'amenity"="marketplace',beach:'natural"="beach'};
+const types:Record<string,string>={highlights:'',designer:'',hotel:'tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$',food:'amenity"~"^(restaurant|cafe|ice_cream|food_court)$',wellness:'leisure"~"^(spa|sauna|fitness_centre)$',adventure:'leisure"~"^(water_park|climbing|adventure_park)$',family:'tourism"~"^(theme_park|aquarium|zoo)$',culture:'tourism"~"^(museum|gallery|attraction|viewpoint|artwork)$',nature:'leisure"~"^(park|nature_reserve|garden)$',shopping:'amenity"="marketplace',beach:'natural"="beach'};
+// Independent, small tourist-only search. No article text or hotel-only fallback.
+async function destinationHighlights(lat:number,lon:number){
+ const result=(source:string,places:any[])=>({status:"ok",source,kind:"highlights",latitude:lat,longitude:lon,radiusMeters:10000,observedAt:new Date().toISOString(),places});
+ const agent="EvasionLab/21.1 (https://github.com/Darkshade13/thailande-insolite; private destination discovery)";
+ const tourist=/^(museum|gallery|attraction|viewpoint|theme_park|aquarium|zoo)$/;
+ const historical=/^(castle|monument|archaeological_site|fort)$/;
+ const natural=/^(park|garden|nature_reserve)$/;
+ const query='[out:json][timeout:7];(nwr["tourism"~"^(museum|gallery|attraction|viewpoint|theme_park|aquarium|zoo)$"]["name"](around:10000,'+lat+','+lon+');nwr["historic"~"^(castle|monument|archaeological_site|fort)$"]["name"](around:10000,'+lat+','+lon+');nwr["leisure"~"^(park|garden|nature_reserve)$"]["name"](around:8000,'+lat+','+lon+');nwr["natural"="beach"]["name"](around:10000,'+lat+','+lon+');nwr["amenity"="marketplace"]["name"](around:8000,'+lat+','+lon+'););out center 65;';
+ let osmSucceeded=false;
+ try{
+  const url=new URL("https://overpass-api.de/api/interpreter");url.search=new URLSearchParams({data:query}).toString();
+  const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":agent},signal:AbortSignal.timeout(8500),redirect:"error"});
+  if(response.ok){
+   const data=await response.json();if(!data.remark&&Array.isArray(data.elements)){
+    osmSucceeded=true;const places=[];
+    for(const e of data.elements.slice(0,65)){
+     const t=e.tags||{},a=e.type==="node"?e.lat:e.center?.lat,b=e.type==="node"?e.lon:e.center?.lon;
+     const title=typeof t["name:fr"]==="string"?t["name:fr"]:t.name;
+     if(!["node","way","relation"].includes(e.type)||!Number.isSafeInteger(e.id)||e.id<=0||typeof title!=="string"||!title.trim()||!Number.isFinite(a)||!Number.isFinite(b)||["private","no","customers_only"].includes(t.access)||t.disused==="yes"||t.abandoned==="yes"||t.construction)continue;
+     const tag=tourist.test(t.tourism||"")?t.tourism:historical.test(t.historic||"")?(t.historic==="fort"?"castle":t.historic):natural.test(t.leisure||"")?t.leisure:t.natural==="beach"?"beach":t.amenity==="marketplace"?"marketplace":null;
+     if(tag)places.push({id:e.type+"/"+e.id,title:title.trim().slice(0,160),latitude:a,longitude:b,tag,sourceUrl:"https://www.openstreetmap.org/"+e.type+"/"+e.id});
+    }
+    if(places.length)return result("OpenStreetMap",places);
+   }
+  }
+ }catch{console.warn("destination-highlights-osm-unavailable")}
+ // Wikidata is used as structured geographical facts, not Wikipedia excerpts.
+ try{
+  const classes='(wd:Q33506 "museum") (wd:Q207694 "museum") (wd:Q1007870 "gallery") (wd:Q4989906 "monument") (wd:Q23413 "castle") (wd:Q839954 "archaeological_site") (wd:Q32815 "mosque") (wd:Q16970 "church") (wd:Q22698 "park") (wd:Q179049 "nature_reserve") (wd:Q40080 "beach") (wd:Q43501 "zoo") (wd:Q2281788 "aquarium") (wd:Q194195 "theme_park") (wd:Q330284 "marketplace")';
+  const query='SELECT DISTINCT ?place ?placeLabel ?location ?tag WHERE { SERVICE wikibase:around { ?place wdt:P625 ?location. bd:serviceParam wikibase:center "Point('+lon+' '+lat+')"^^geo:wktLiteral; wikibase:radius "10". } VALUES (?class ?tag) { '+classes+' } ?place wdt:P31 ?class. FILTER NOT EXISTS { ?place wdt:P576 ?closed. } SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 65';
+  const url=new URL("https://query.wikidata.org/sparql");url.search=new URLSearchParams({query,format:"json"}).toString();
+  const response=await fetch(url,{headers:{Accept:"application/sparql-results+json","User-Agent":agent},signal:AbortSignal.timeout(10000),redirect:"error"});
+  if(response.ok){
+   const data=await response.json(),rows=Array.isArray(data?.results?.bindings)?data.results.bindings:[];
+   const places=[];
+   for(const row of rows.slice(0,65)){
+    const id=typeof row?.place?.value==="string"?row.place.value.match(/^https?:\/\/www\.wikidata\.org\/entity\/(Q[1-9][0-9]*)$/)?.[1]:null;
+    const pos=typeof row?.location?.value==="string"?row.location.value.match(/^Point\((-?[0-9.]+) (-?[0-9.]+)\)$/):null;
+    const title=typeof row?.placeLabel?.value==="string"?row.placeLabel.value.trim():"",tag=row?.tag?.value;
+    if(!id||!pos||!title||/^Q\d+$/.test(title)||typeof tag!=="string")continue;
+    const longitude=Number(pos[1]),latitude=Number(pos[2]);if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)continue;
+    places.push({id,title:title.slice(0,160),latitude,longitude,tag,sourceUrl:"https://www.wikidata.org/wiki/"+id});
+   }
+   return result("Wikidata",places);
+  }
+ }catch{console.warn("destination-highlights-wikidata-unavailable")}
+ return osmSucceeded?result("OpenStreetMap",[]):{status:"unavailable",source:"OpenStreetMap",places:[]};
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
@@ -37,6 +85,7 @@ Deno.serve(async req=>{
   // Public instance for this small private Lab only; switch to a dedicated provider before scaling.
   requestTimes.push(now);inFlight=true;
   try{
+   if(kind==="highlights"){const result=await destinationHighlights(lat,lon);if(result.status==="ok"&&result.places.length){if(cache.size>=40)cache.clear();cache.set(keyCache,{time:now,body:result})}return reply(result)}
    const query=kind==="designer"?'[out:json][timeout:12];nwr["tourism"~"^(hotel|resort|guest_house|hostel|apartment|motel)$"]["name"](around:5000,'+lat+','+lon+');out center 70;nwr["tourism"~"^(museum|gallery|attraction|viewpoint|theme_park|aquarium|zoo)$"]["name"](around:5000,'+lat+','+lon+');out center 60;nwr["leisure"~"^(park|nature_reserve|garden|spa|water_park|adventure_park)$"]["name"](around:5000,'+lat+','+lon+');out center 45;nwr["amenity"~"^(restaurant|cafe|marketplace)$"]["name"](around:2500,'+lat+','+lon+');out center 30;nwr["natural"="beach"]["name"](around:5000,'+lat+','+lon+');out center 20;nwr["historic"~"^(castle|monument|archaeological_site|fort|memorial)$"]["name"](around:5000,'+lat+','+lon+');out center 40;':'[out:json][timeout:8];nwr["'+types[kind]+'"]["name"](around:3000,'+lat+','+lon+');out center 60;';
    let data:any=null,endpoint:string|null=null,partial=false,blocked=false;
    // Small private prototype: two fixed public endpoints, no repeated requests on rate limiting.

@@ -582,7 +582,10 @@ const fake={
   assert(["Bogotá","Cali"].includes(recommendation));
   const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
   await unprofiled.getByText(/Ses atouts pour ce voyage restent à documenter/).waitFor();
-  await unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true}).click();
+  if(!await unprofiled.getByRole("link",{name:/Musée local/}).count()){
+   const lookup=unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true});
+   if(await lookup.isEnabled())await lookup.click();
+  }
   await unprofiled.getByRole("link",{name:/Musée local/}).waitFor();
   assert.match(await unprofiled.getByRole("link",{name:/Musée local/}).getAttribute("href"),/^https:\/\/www\.openstreetmap\.org\/node\//);
   assert.equal(await unprofiled.locator(".destination-introduction").getByText(/Wikipédia|Cette seconde phrase/).count(),0);

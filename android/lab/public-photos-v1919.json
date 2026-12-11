@@ -150,5 +150,29 @@
       "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Dubai_skyline_at_sunset.jpg/960px-Dubai_skyline_at_sunset.jpg",
       "https://upload.wikimedia.org/wikipedia/commons/d/d6/Dubai_skyline_at_sunset.jpg"
     ]
+  },
+  "abou dabi": {
+    "name": "Abou Dabi · Corniche et skyline",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/87/Skyline_Abu_Dhabi.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Skyline_Abu_Dhabi.jpg",
+    "author": "Kimmyuandooo",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "local": "photos/abou-dabi.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/8/87/Skyline_Abu_Dhabi.jpg"
+    ]
+  },
+  "ajman": {
+    "name": "Ajman · plage",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Ajman_beach_view.jpg",
+    "file": "https://commons.wikimedia.org/wiki/File:Ajman_beach_view.jpg",
+    "author": "Abdul Shafeek Alayan",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "local": "photos/ajman.jpg",
+    "alternatives": [
+      "https://upload.wikimedia.org/wikipedia/commons/2/2b/Ajman_beach_view.jpg"
+    ]
   }
 }
