@@ -388,7 +388,7 @@ const fake={
    await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
-   await page.getByText("Choisis au moins deux villes différentes dans le même pays.",{exact:true}).waitFor();
+   await page.getByRole("status").filter({hasText:/^Choisis au moins deux villes différentes dans le même pays\.$/}).waitFor();
    await page.getByRole("button",{name:"Choisir Valence",exact:true}).click();
    assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer","2. Valence · Retirer"]);
    await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
@@ -423,7 +423,7 @@ const fake={
    await page.getByRole("button",{name:"Choisir Bogotá",exact:true}).click();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
-   await page.getByText("Choisis au moins deux pays différents pour ce type de séjour.",{exact:true}).waitFor();
+   await page.getByRole("status").filter({hasText:/^Choisis au moins deux pays différents pour ce type de séjour\.$/}).waitFor();
    await chooseSearch("Alicante");
    assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
    await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(node=>node.textContent.includes("Consultation")));
@@ -431,7 +431,7 @@ const fake={
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
    await page.locator("[data-route-index=\"1\"]").getByRole("button",{name:"Retirer",exact:true}).click();
    assert(await page.getByRole("button",{name:"Voir mon séjour",exact:true}).isDisabled());
-   await page.getByText("Choisis au moins deux pays différents pour ce type de séjour.",{exact:true}).filter({visible:true}).waitFor();
+   await page.locator(".itinerary-preview").getByRole("alert").filter({hasText:/^Choisis au moins deux pays différents pour ce type de séjour\.$/}).waitFor();
    await page.getByLabel("Ajouter une étape de ton choix").fill("Alicante");
    await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).click();
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
