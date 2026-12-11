@@ -743,7 +743,7 @@
   const step=make("div"),basics=make("section"),prefs=make("section"),review=make("section"),route=make("section"),designer=make("section");step.className="wizard-progress";fields.classList.add("wizard-fields");for(const s of [basics,prefs,review,route,designer])s.className="wizard-stage";fields.append(step,basics,prefs,review,route,designer);
   const read=buildTripFields(basics,async q=>M.normalizeLocationResults(await auth.searchLocations(q)),renderKnownAdvice),readPreferences=buildPreferenceFields(prefs,read,async q=>M.normalizeLocationResults(await auth.searchLocations(q)));
   const submit=make("button","Créer ce voyage"),cancel=button("Retour aux voyages",()=>showOnline());submit.type="submit";submit.className="primary";const bottom=make("div");bottom.className="wizard-actions";bottom.append(submit,cancel);f.append(bottom);const msg=status(f,"");
-  let selection=[],stayMode="",directRoute=false,destinationKey=null,routeOptions=null;
+  let selection=[],stayMode="",chosenStayCountry=null,directRoute=false,destinationKey=null,routeOptions=null;
   let rememberRoute=()=>{};
   const hotelSession={nationality:"",ages:[],ready:null,searches:new Map(),photos:new Map()};
   let stage=1,selected=null,attempt=null,submitting=false,zone,currency,city,chosenEvent=null,draft=null,routeMetadata=[],routeFirst=null,adviceGate=null,designerChoices=[],designerSignature="",designerView=null;
@@ -943,7 +943,7 @@
     if(p.origin_location)readPreferences.setOrigin(p.origin_location);
     const key=requestedTripKey(v);
     if(destinationKey!==key){
-     destinationKey=key;selection=[];chosenEvent=null;routeOptions=null;
+     destinationKey=key;selection=[];chosenStayCountry=null;chosenEvent=null;routeOptions=null;
     }else if(chosenEvent&&M.eventDateOptions(v.period,chosenEvent).status==="outside"){
      chosenEvent=null;
     }
@@ -976,7 +976,43 @@
     : null;
    const knownCity=requestedCountry?null:v.knownLocation;
    const fixedCountry=sameCountry?requestedStayCountry(v):null;
-   const country=sameCountry?fixedCountry||countryOf(selection[0]):null;
+   const country=sameCountry?fixedCountry||chosenStayCountry||countryOf(selection[0]):null;
+   if(sameCountry&&!country){
+    refreshSelectedAdvice=()=>{};
+    review.append(make("h3","Choisir un pays"),make("p","Choisis le pays qui te plaît. Évasion te proposera ensuite ses villes les plus intéressantes selon tes envies, ton budget et la durée du séjour."));
+    const scope=make("div");scope.className="destination-country-scope";
+    scope.append(make("p","Un seul pays pour toutes les étapes de ce voyage."));
+    const list=make("div");list.className="destination-country-proposals destination-proposals";
+    const choices=M.stayCountryIdeas(v.destinationMode,v.requestedDestinations,{...p,trip_nights:nights});
+    function chooseCountry(place){
+     if(!place?.countryCode)return;
+     chosenStayCountry={name:place.name,countryCode:place.countryCode};
+     selection=[];selected=null;chosenEvent=null;routeOptions=null;readPreferences.setDestination(null);
+     drawReview(v,p);window.scrollTo(0,0);
+    }
+    function countryCard(place,host){
+     const item=make("section");item.className="panel destination-suggestion";
+     item.append(make("h4",place.name));
+     if(place.examples?.length)item.append(make("p","Idées de villes : "+place.examples.join(" · ")));
+     if(place.matched?.length)item.append(make("small","Selon tes envies : "+place.matched.map(t=>M.interestLabels[t]).filter(Boolean).join(" · ")));
+     const choose=button("Choisir "+place.name,()=>chooseCountry(place));choose.className="destination-choice";item.append(choose);host.append(item);
+    }
+    let shown=0;const more=button("Charger plus de pays",()=>drawCountries());
+    function drawCountries(){const next=Math.min(choices.length,shown+8);for(;shown<next;shown++)countryCard(choices[shown],list);more.hidden=shown>=choices.length}
+    drawCountries();
+    const search=make("section");search.className="panel";search.append(make("h3","Chercher un autre pays"));
+    const q=input(search,"Nom du pays","search","",{maxLength:100,placeholder:"Ex. Espagne"}),found=make("div"),note=make("p");note.setAttribute("role","status");
+    function lookup(){
+     found.replaceChildren();const term=q.value.trim();
+     const exact=M.countryChoice(term);
+     const rows=exact?[exact]:M.locationChoices(term).filter(x=>x.type==="country");
+     for(const place of rows)countryCard(place,found);
+     note.textContent=rows.length?"":"Aucun pays reconnu. Saisis son nom complet.";
+    }
+    q.oninput=lookup;search.append(button("Rechercher un pays",lookup),note,found);
+    review.append(scope,list,more,search,button("Modifier mes préférences",()=>show(2)),button("Modifier les destinations et dates",()=>show(1)));
+    return;
+   }
    const countryToSearch=country||requestedCountry;
    const cityKey=x=>M.cityIdentity(x.name)+"|"+(countryOf(x)?.countryCode||x.country||"");
    const withMatches=d=>{
@@ -1021,11 +1057,11 @@
    review.append(make("h3",heading),make("p",instruction));
    if(sameCountry){
     const scope=make("div");scope.className="destination-country-scope";
-    scope.append(make("p",country?"Les villes sont limitées à ce pays · "+country.name+".":"La première ville retenue détermine le pays des étapes."));
+    scope.append(make("p","Les villes sont limitées à ce pays · "+country.name+"."));
     if(country)scope.append(button("Changer de pays",()=>{
      if(fixedCountry){show(1);return;}
-     selection=[];selected=null;chosenEvent=null;routeOptions=null;readPreferences.setDestination(null);
-     drawReview(v,p);msg.textContent="Choisis une ville dans le nouveau pays.";
+     selection=[];selected=null;chosenStayCountry=null;chosenEvent=null;routeOptions=null;readPreferences.setDestination(null);
+     drawReview(v,p);msg.textContent="Choisis un autre pays.";
     }));
     review.append(scope);
    }
@@ -1137,7 +1173,7 @@
      if(selection.length>=Math.min(6,nights)){msg.textContent="Il faut garder au moins une nuit par ville (six villes maximum).";return false}
      selection.push(d);
     }
-    if(sameCountry&&!fixedCountry&&countryOf(selection[0])?.countryCode!==country?.countryCode){
+    if(sameCountry&&!fixedCountry&&!chosenStayCountry&&countryOf(selection[0])?.countryCode!==country?.countryCode){
      selected=null;
      if(!selection.length)routeOptions=null;
      readPreferences.setDestination(selection[0]||null);
@@ -1727,7 +1763,7 @@
     const hotelPlan=designerView.hotels.submission();
     const accepted=hotelPlan.offset?{...draft,start:M.shift(draft.start,hotelPlan.offset),end:M.shift(draft.end,hotelPlan.offset),
      stops:draft.stops.map(stop=>({...stop,arrival:M.shift(stop.arrival,hotelPlan.offset),departure:M.shift(stop.departure,hotelPlan.offset)}))}:draft;
-    const ids=accepted.stops.map(()=>crypto.randomUUID()),materialized=M.materializeDraft(accepted,routeMetadata,ids);payload={p_trip:{p_id:crypto.randomUUID(),p_destination_id:ids[0],p_title:v.title||(M.countryChoice(v.requestedDestinations?.[0])?.name||destination),p_destination:destination,p_timezone:tz,p_currency:destinationCurrency,p_mode:p.mode,p_start:p.mode==="month"?null:p.start,p_end:p.mode==="month"?null:p.end,p_month_from:p.mode==="month"?p.monthFrom+"-01":null,p_month_to:p.mode==="month"?p.monthTo+"-01":null,p_nights:p.mode==="month"?p.nights:null},p_preferences:{...profile,geographic_stops:draft.stops.map((x,i)=>({name:x.name,id:ids[i],country:x.country,timezone:routeMetadata[i].timezone,currency:routeMetadata[i].currency,...(M.exactCity({name:x.name,timezone:routeMetadata[i].timezone,currency:routeMetadata[i].currency})||{}),...(Number.isFinite(routeMetadata[i].latitude)&&Number.isFinite(routeMetadata[i].longitude)?{latitude:routeMetadata[i].latitude,longitude:routeMetadata[i].longitude}:{}),...(routeMetadata[i].countryCode?{countryCode:routeMetadata[i].countryCode}:{})})),destination_mode:v.destinationMode,stay_mode:stayMode,requested_destinations:v.requestedDestinations,itinerary_draft:materialized,travel_advice:travelAdvice,...(chosenEvent?{selected_event:chosenEvent}:{}),...(routeFirst.source?{selected_location:{id:routeFirst.id,name:routeFirst.name,country:routeFirst.country,region:routeFirst.region,country_code:routeFirst.countryCode,latitude:routeFirst.latitude,longitude:routeFirst.longitude,timezone:routeFirst.timezone,currency:routeFirst.currency,source:routeFirst.source,observed_at:routeFirst.observedAt}}:{})}};const items=M.designerDrafts(accepted.stops,designerChoices,{...profile,assignDesignerDates:true}).map(d=>({p_id:d.id,p_trip:payload.p_trip.p_id,p_destination:ids[d.stageIndex],p_kind:d.kind,p_title:d.title,p_day:d.day,p_end_day:d.endDay,p_time:null,p_confirmed:false,p_url:d.sourceUrl,p_notes:d.notes,p_expense:null}));
+    const ids=accepted.stops.map(()=>crypto.randomUUID()),materialized=M.materializeDraft(accepted,routeMetadata,ids);payload={p_trip:{p_id:crypto.randomUUID(),p_destination_id:ids[0],p_title:v.title||(M.countryChoice(v.requestedDestinations?.[0])?.name||destination),p_destination:destination,p_timezone:tz,p_currency:destinationCurrency,p_mode:p.mode,p_start:p.mode==="month"?null:p.start,p_end:p.mode==="month"?null:p.end,p_month_from:p.mode==="month"?p.monthFrom+"-01":null,p_month_to:p.mode==="month"?p.monthTo+"-01":null,p_nights:p.mode==="month"?p.nights:null},p_preferences:{...profile,geographic_stops:draft.stops.map((x,i)=>({name:x.name,id:ids[i],country:x.country,timezone:routeMetadata[i].timezone,currency:routeMetadata[i].currency,...(M.exactCity({name:x.name,timezone:routeMetadata[i].timezone,currency:routeMetadata[i].currency})||{}),...(Number.isFinite(routeMetadata[i].latitude)&&Number.isFinite(routeMetadata[i].longitude)?{latitude:routeMetadata[i].latitude,longitude:routeMetadata[i].longitude}:{}),...(routeMetadata[i].countryCode?{countryCode:routeMetadata[i].countryCode}:{})})),destination_mode:v.destinationMode,stay_mode:stayMode,...(stayMode==="same-country"?{stay_country:M.advisoryCountry(routeFirst)}:{}),requested_destinations:v.requestedDestinations,itinerary_draft:materialized,travel_advice:travelAdvice,...(chosenEvent?{selected_event:chosenEvent}:{}),...(routeFirst.source?{selected_location:{id:routeFirst.id,name:routeFirst.name,country:routeFirst.country,region:routeFirst.region,country_code:routeFirst.countryCode,latitude:routeFirst.latitude,longitude:routeFirst.longitude,timezone:routeFirst.timezone,currency:routeFirst.currency,source:routeFirst.source,observed_at:routeFirst.observedAt}}:{})}};const items=M.designerDrafts(accepted.stops,designerChoices,{...profile,assignDesignerDates:true}).map(d=>({p_id:d.id,p_trip:payload.p_trip.p_id,p_destination:ids[d.stageIndex],p_kind:d.kind,p_title:d.title,p_day:d.day,p_end_day:d.endDay,p_time:null,p_confirmed:false,p_url:d.sourceUrl,p_notes:d.notes,p_expense:null}));
     for(const [i,hotel] of hotelPlan.hotels.entries())if(hotel){
      items.push({p_id:crypto.randomUUID(),p_trip:payload.p_trip.p_id,p_destination:ids[i],p_kind:"hotel",
       p_title:hotel.name,p_day:accepted.stops[i].arrival,p_end_day:accepted.stops[i].departure,
