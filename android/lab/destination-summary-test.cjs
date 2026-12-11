@@ -13,7 +13,7 @@ async function verify(M,source,assert){
  const p={interests:[]},document={createTextNode:v=>String(v)},make=(tag,text)=>node(tag,text),button=(label,fn)=>Object.assign(node("button",label),{click:fn}),externalLink=(parent,label,href)=>{const a=Object.assign(node("a",label),{href});parent.append(a);return a};
  let response=null,fail=false,calls=0;
  const auth={localAccountId:()=>"test",discoverExperiences:async()=>{calls++;if(fail)throw Error("fixture offline");return response}};
- const {citySummary,cityExamples}=new Function("M","make","button","externalLink","auth","p","stage","document",section+";return {citySummary,cityExamples};")(M,make,button,externalLink,auth,p,3,document);
+ const {citySummary,cityExamples}=new Function("M","make","button","externalLink","auth","p","stage","document","queueTourism",section+";return {citySummary,cityExamples};")(M,make,button,externalLink,auth,p,3,document,(_priority,current,run)=>current()?run():Promise.reject(Error("cancelled")));
  assert(cityExamples.size===52,"catalog contains all 52 cities");
  const find=(name,country)=>M.destinationMatches(name).find(x=>M.cityIdentity(x.name)===M.cityIdentity(name)&&x.countryCode===country);
  let covered=0;
@@ -54,3 +54,52 @@ async function verify(M,source,assert){
  return {cities:covered,checks:"personalization, no article fallback, OSM results, invalid source/URL, rate limit, offline"};
 }
 verify(M,source,assert.ok).then(result=>console.log("PASS: "+result.cities+" city summaries; "+result.checks)).catch(e=>{console.error(e);process.exitCode=1});
+
+// Drive the real scheduler with a fake clock and a deliberately held upstream response.
+async function verifyTourismQueue(){
+ const start=source.indexOf(" function createTourismQueue("),end=source.indexOf(" const queueTourism=",start);
+ assert(start>=0&&end>start,"shared tourism scheduler");
+ const makeQueue=new Function(source.slice(start,end)+";return createTourismQueue;")();
+ let clock=0,active=0,slowComplete,valid=true;
+ const timers=[],started=[];
+ const enqueue=makeQueue(()=>clock,(run,delay)=>{timers.push({at:clock+delay,run});return timers.length});
+ const flush=async()=>{for(let turn=0;turn<8;turn++)await Promise.resolve()};
+ async function advance(to){
+  for(;;){
+   timers.sort((a,b)=>a.at-b.at);
+   if(!timers.length||timers[0].at>to)break;
+   const next=timers.shift();clock=next.at;void next.run();await flush();
+  }
+  clock=to;await flush();
+ }
+ const work=(label,slow=false)=>async()=>{
+  assert.equal(++active,1,"provider requests must not overlap");
+  started.push([label,clock]);
+  try{if(slow)await new Promise(r=>{slowComplete=r});return label}
+  finally{active--}
+ };
+ const first=enqueue(2,()=>true,work("slow highlight",true));
+ await advance(0);
+ const background=enqueue(2,()=>valid,work("obsolete city")).catch(e=>e.message);
+ const readyBackground=enqueue(2,()=>true,work("other highlight"));
+ const manual=enqueue(1,()=>true,work("manual lookup"));
+ const itinerary=enqueue(0,()=>true,work("itinerary activities"));
+ await advance(17000);
+ assert.deepEqual(started,[["slow highlight",0]],"slow fallback stays exclusive after cooldown");
+ valid=false;slowComplete();await flush();await advance(17000);
+ assert.equal(await background,"Recherche annulée.");
+ assert.equal(await itinerary,"itinerary activities");
+ await advance(32999);assert.equal(started.length,2,"fast responses still honor the server cooldown");
+ await advance(33000);assert.equal(await manual,"manual lookup");
+ await advance(49000);assert.equal(await readyBackground,"other highlight");
+ assert.equal(await first,"slow highlight");
+ assert.deepEqual(started,[["slow highlight",0],["itinerary activities",17000],["manual lookup",33000],["other highlight",49000]]);
+ const failure=enqueue(1,()=>true,()=>{throw Error("fixture unavailable")}).catch(e=>e.message);
+ const afterFailure=enqueue(0,()=>true,work("after failure"));
+ await advance(65000);assert.equal(await afterFailure,"after failure");
+ await advance(81000);assert.equal(await failure,"fixture unavailable");
+ const recovered=enqueue(0,()=>true,work("queue recovers"));
+ await advance(97000);assert.equal(await recovered,"queue recovers");
+ console.log("PASS: slow source, priority, cooldown, stale guards and error recovery");
+}
+verifyTourismQueue().catch(e=>{console.error(e);process.exitCode=1});

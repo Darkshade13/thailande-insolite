@@ -349,29 +349,56 @@
  }
  function restrictedLeisure(advice){return ["avoid-country","essential-country"].includes(advice?.level)}
 
+ // Highlights and the designer share a server cooldown and concurrency limit.
+ function createTourismQueue(now=()=>performance.now(),later=setTimeout){
+  const pending=[];
+  let running=false,timer=null,nextStart=0;
+  function schedule(){
+   if(running||timer!==null||!pending.length)return;
+   timer=later(dispatch,Math.max(0,nextStart-now()));
+  }
+  async function dispatch(){
+   timer=null;
+   // Recheck on dispatch: the user may have picked a route or left a card while waiting.
+   for(let i=pending.length-1;i>=0;i--){
+    if(!pending[i].current())pending.splice(i,1)[0].reject(Error("Recherche annulée."));
+   }
+   if(!pending.length)return;
+   if(now()<nextStart){schedule();return}
+   const index=pending.reduce((first,job,i)=>job.priority<pending[first].priority?i:first,0);
+   const job=pending.splice(index,1)[0];
+   running=true;nextStart=now()+16000;
+   try{job.resolve(await job.run())}catch(e){job.reject(e)}
+   finally{running=false;schedule()}
+  }
+  return (priority,current,run)=>new Promise((resolve,reject)=>{
+   pending.push({priority,current,run,resolve,reject});schedule();
+  });
+ }
+ const queueTourism=createTourismQueue();
+
  // Designer selections are suggestions, never confirmed reservations or estimated prices.
- const designerCache=new Map();let designerQueue=Promise.resolve(),designerLast=0;
+ const designerCache=new Map();
  function designerSearch(loc,profile,guard=()=>true,refresh=false){
   const account=auth.localAccountId(),key=account+":"+loc.latitude+":"+loc.longitude;
   if(!account||!M.geoPoint(loc))return Promise.reject(Error("Lieu non identifié."));
+  const current=()=>auth.localAccountId()===account&&guard();
+  if(!current())return Promise.reject(Error("Recherche annulée."));
   const merge=entry=>M.mergeDesignerSources(entry.osm,entry.wiki,loc,profile,Date.now(),entry.wikidata);
   const hit=designerCache.get(key);if(!refresh&&hit&&Date.now()-hit.at<1800000)return Promise.resolve(merge(hit));
-  const job=designerQueue.then(async()=>{
+  return queueTourism(0,current,async()=>{
    const cached=designerCache.get(key);if(!refresh&&cached&&Date.now()-cached.at<1800000)return merge(cached);
-   const delay=Math.max(0,15500-(Date.now()-designerLast));if(delay)await new Promise(r=>setTimeout(r,delay));
-   if(auth.localAccountId()!==account||!guard())throw Error("Recherche annulée.");
-   designerLast=Date.now();const language=["US","GB","AU","CA","NZ","SG","IE"].includes(loc.countryCode)?"en":"fr";
+   const language=["US","GB","AU","CA","NZ","SG","IE"].includes(loc.countryCode)?"en":"fr";
    const [osm,wiki,wikidata]=await Promise.all([
     auth.discoverExperiences(loc.latitude,loc.longitude,"designer").catch(()=>null),
     auth.discoverPlaces(loc.latitude,loc.longitude,language).catch(()=>null),
     Promise.resolve(auth.discoverWikidataHotels?.(loc.latitude,loc.longitude,language)).catch(()=>null)
    ]);
-   if(auth.localAccountId()!==account)throw Error("Session modifiée.");
+   if(!current())throw Error("Recherche annulée.");
    const entry={at:Date.now(),osm,wiki,wikidata},found=merge(entry);
    if(found.status==="ok"){designerCache.set(key,entry);while(designerCache.size>20)designerCache.delete(designerCache.keys().next().value)}
    return found;
   });
-  designerQueue=job.catch(()=>null);return job;
  }
  function designerDetails(card,p,s,profile){const why=make("details");why.className="designer-research";why.append(make("summary","Pourquoi ce choix ?"));for(const reason of M.designerReasons(p,profile))why.append(make("p",reason));for(const link of M.designerResearchLinks(p,s,profile)){const a=make("a",link.label);a.href=link.url;a.rel="noreferrer noopener";a.referrerPolicy="no-referrer";a.className="research-link";why.append(a)}const source=make("a","Source : "+p.source);source.href=p.sourceUrl;source.rel="noreferrer noopener";source.referrerPolicy="no-referrer";why.append(source,make("small","Les liens ouvrent une recherche externe, pas une offre ni une réservation vérifiée."));card.append(why);const request=M.designerArticleRequest(p);if(request){let started=false;why.addEventListener("toggle",async()=>{if(!why.open||started||!card.isConnected)return;started=true;const account=auth.localAccountId(),figure=make("figure");figure.className="designer-verified-photo";const status=make("small","Recherche d’une photographie du lieu…");figure.append(status);why.prepend(figure);try{const result=M.normalizeDestinationBrief(await auth.destinationBrief(request));if(account!==auth.localAccountId()||!card.isConnected)return;if(!result?.photo){status.textContent="Aucune photographie vérifiée disponible.";return}const img=make("img");img.alt=p.title;figure.replaceChildren(img,photoCredit(result.photo));loadPhoto(img,result.photo,()=>{},()=>{figure.replaceChildren(make("small","Photo momentanément indisponible."))})}catch{if(card.isConnected)status.textContent="Photographie indisponible."}})}}
  function wizardHotels(parent,stages,profile,period,draft,event,session,guard,onDates,onBusy){
@@ -1115,12 +1142,16 @@
     // The photo pipeline can retrieve a licensed photo, but its article text is never rendered here.
     if(M.geoPoint(place)&&auth.discoverExperiences){
      const results=make("div"),status=make("p");status.setAttribute("role","status");let loaded=false;
-     const check=button("Découvrir les lieux à visiter",async()=>{
+     async function findHighlights(background){
       if(check.disabled||!summary.isConnected||stage!==3)return;
-      const account=auth.localAccountId();check.disabled=true;results.replaceChildren();status.textContent="Recherche de lieux cartographiés…";
+      const account=auth.localAccountId(),current=()=>summary.isConnected&&stage===3&&account===auth.localAccountId();
+      check.disabled=true;results.replaceChildren();status.textContent="Recherche en attente…";
       try{
-       const raw=await auth.discoverExperiences(place.latitude,place.longitude,"highlights");
-       if(!summary.isConnected||stage!==3||account!==auth.localAccountId())return;
+       const raw=await queueTourism(background?2:1,current,()=>{
+        status.textContent="Recherche de lieux cartographiés…";
+        return auth.discoverExperiences(place.latitude,place.longitude,"highlights");
+       });
+       if(!current())return;
        const data=M.normalizeDestinationHighlights(raw,place,{interests});
        const allowed=data.activities.filter(x=>["OpenStreetMap","Wikidata"].includes(x.source)&&M.placeEvidence(x).some(e=>e.source===x.source));
        const chosen=[],categories=new Set();
@@ -1132,11 +1163,12 @@
         line.append(document.createTextNode(" · "+entry.type+(entry.matched.length?" · correspond à tes envies":"")));results.append(line);
        }
        results.append(make("small",(chosen[0].source==="OpenStreetMap"?"© contributeurs OpenStreetMap":"Données structurées Wikidata")+" · accès et horaires non vérifiés."));
-      }catch{if(summary.isConnected&&stage===3&&account===auth.localAccountId())status.textContent="Les sources touristiques sont momentanément indisponibles. Réessaie.";}
+      }catch{if(current())status.textContent="Les sources touristiques sont momentanément indisponibles. Réessaie.";}
       finally{if(summary.isConnected)check.disabled=false;}
-     });
+     }
+     const check=button("Découvrir les lieux à visiter",()=>findHighlights(false));
      summary.append(check,status,results);
-     if(!examples.length)summary.autoLoad=()=>{if(!loaded&&!check.disabled)check.click()};
+     if(!examples.length)summary.autoLoad=()=>{if(!loaded&&!check.disabled)void findHighlights(true)};
     }
     return summary;
    }
@@ -1205,7 +1237,7 @@
    function addCard(d,parent){if(!inStayCountry(d,country))return;const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
     const summary=citySummary(d);
     item.append(make("strong",[...new Set([d.name,d.region,d.country].filter(Boolean))].join(" · ")),summary,b,notice);
-    visibleCards.set(item,()=>{item.prepend(photoCard(d.name,d,{compact:true}));if(summary.autoLoad&&automaticHighlights<3){const delay=automaticHighlights++*16000;setTimeout(()=>{if(item.isConnected&&stage===3)summary.autoLoad()},delay)}});
+    visibleCards.set(item,()=>{item.prepend(photoCard(d.name,d,{compact:true}));if(summary.autoLoad&&automaticHighlights<3){automaticHighlights++;summary.autoLoad()}});
     observer.observe(item);
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
      const check=()=>{if(item.isConnected&&stage===3)void seasonalFor(d).catch(()=>{})};
