@@ -347,6 +347,10 @@ const fake={
    await preferences("12");
    await page.getByRole("button",{name:"Plusieurs villes, même pays",exact:true}).click();
    await proposals.click();
+   assert(await page.locator(".destination-country-proposals .destination-choice").count()>1);
+   assert.equal(await page.getByLabel("Nom de ville",{exact:true}).count(),0);
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
    await search.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
    await search.getByRole("button",{name:"Rechercher",exact:true}).click();
@@ -360,7 +364,7 @@ const fake={
    assert.equal(spain.length,13);
    assert.equal(new Set(spain).size,13);
    assert.equal(spain.includes("Choisir Nantes"),false);
-   assert.equal(await results.first().getAttribute("aria-pressed"),"true");
+   assert.equal(await results.filter({hasText:/^Choisir Alicante$/}).getAttribute("aria-pressed"),"true");
    assert(await end.isVisible());
    console.log("PASS: ordered batches of eight, preserved selections, final short batch and deduplicated live results limited to the chosen country.");
   }
@@ -383,7 +387,10 @@ const fake={
     await search.getByRole("button",{name:"Choisir "+name,exact:true}).click();
    }
    const picks=page.locator(".selected-city-list:visible button");
-   await scope.getByText(/La première ville retenue détermine le pays/).waitFor();
+   await page.getByRole("heading",{name:"Choisir un pays",exact:true}).waitFor();
+   assert(await page.locator(".destination-country-proposals .destination-choice").count()>1);
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    await chooseSearch("Alicante");
    await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
@@ -400,6 +407,9 @@ const fake={
    await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
    await scope.getByRole("button",{name:"Changer de pays",exact:true}).click();
    assert.deepEqual(await picks.allTextContents(),[]);
+   await page.getByRole("heading",{name:"Choisir un pays",exact:true}).waitFor();
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Portugal");
+   await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Portugal",exact:true}).click();
    await chooseSearch("Lisbonne");
    await scope.getByText(/limitées à ce pays · Portugal/).waitFor();
    assert.deepEqual(await picks.allTextContents(),["1. Lisbonne · Retirer"]);
@@ -412,7 +422,7 @@ const fake={
    await proposals.click();
    await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
    assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer"]);
-   console.log("PASS: the first city anchors an open same-country trip; preferences and budget survive and changing the country drops incompatible selections.");
+   console.log("PASS: explicit country-first selection, several suggested countries, country scope retained on back, and changing country drops incompatible selections.");
 
    await newTrip();
    await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");

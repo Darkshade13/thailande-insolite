@@ -342,3 +342,12 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.equal(M.stayModeCheck("",[a]).ok,false);
  console.log("PASS: strict stay mode validation across distinct cities and countries");
 }
+
+{
+ const p={origin:"Toulouse",adults:2,children:0,interests:["food","culture"],budget:2500,budget_currency:"EUR",comfort:"standard",trip_nights:12};
+ const ideas=M.stayCountryIdeas("open",[],p);
+ assert(ideas.length>1);assert.equal(new Set(ideas.map(x=>x.countryCode)).size,ideas.length);
+ assert(ideas.every(x=>x.type==="country"&&x.examples.length>0&&x.cities.every(c=>c.countryCode===x.countryCode)));
+ assert.deepEqual(M.stayCountryIdeas("known",["Espagne"],p).map(x=>x.countryCode),["ES"]);
+ console.log("PASS: country inspiration groups ranked cities without mixing countries.");
+}
