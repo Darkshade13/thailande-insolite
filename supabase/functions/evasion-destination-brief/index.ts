@@ -141,22 +141,22 @@ async function wikimediaLookup(name:string,kind:string,code:string,lat:number,lo
   return photos.find(Boolean)||null
  }
  // Geotagged Commons files are independent of article names and language.
- async function geographicPhoto(lat:number,lon:number){
+ async function geographicPhoto(name:string,lat:number,lon:number){
   const data=await api("commons.wikimedia.org",{action:"query",generator:"geosearch",ggscoord:lat+"|"+lon,ggsradius:"10000",ggsnamespace:"6",ggslimit:"40",prop:"coordinates"});
   const files=(data.query?.pages||[]).filter((page:any)=>{
    const point=page?.coordinates?.[0],file=String(page?.title||"").replace(/^File:/,"");
-   return point&&Number.isFinite(point.lat)&&Number.isFinite(point.lon)&&dist(lat,lon,point.lat,point.lon)<10&&/\.jpe?g$/i.test(file)&&scenicCoverScore({name:file,width:960,height:540})>=18;
+   return point&&Number.isFinite(point.lat)&&Number.isFinite(point.lon)&&dist(lat,lon,point.lat,point.lon)<(phrase(file,name)?10:3)&&/\.jpe?g$/i.test(file)&&scenicCoverScore({name:file,width:960,height:540})>=18;
   }).map((page:any)=>String(page.title).replace(/^File:/,"")).sort((a:string,b:string)=>scenicCoverScore({name:b,width:960,height:540})-scenicCoverScore({name:a,width:960,height:540})).slice(0,3);
   const photos=await Promise.all(files.map((file:string)=>photograph(file,"960").catch(()=>null)));
-  return photos.filter(p=>p&&scenicCoverScore(p)>=18).sort((a,b)=>scenicCoverScore(b)-scenicCoverScore(a))[0]||null;
+  const best=photos.filter(p=>p&&scenicCoverScore(p)>=18).sort((a,b)=>scenicCoverScore(b)-scenicCoverScore(a))[0];return best?{...best,verification:"geographic-nearby"}:null;
  }
  async function lookup(name:string,kind:string,code:string,lat:number,lon:number){
   const primary:any=await wikimediaLookup(name,kind,code,lat,lon).catch(()=>({status:"unavailable"}));
   if(primary?.photo||kind!=="city")return primary;
-  const [independent,geographic]=await Promise.all([independentPhoto(name,code).catch(()=>null),geographicPhoto(lat,lon).catch(()=>null)]);
-  const photo=geographic||independent;
+  const [independent,geographic]=await Promise.all([independentPhoto(name,code).catch(()=>null),geographicPhoto(name,lat,lon).catch(()=>null)]);
+  const photo=independent||geographic;
   if(!photo)return primary;
-  console.info("destination-brief-result",geographic?"commons-geographic-photo-ok":"openverse-photo-ok");
+  console.info("destination-brief-result",independent?"openverse-photo-ok":"commons-geographic-photo-ok");
   return primary?.status==="ok"?{...primary,photo}:{status:"photo_only",title:name,photo,observedAt:new Date().toISOString()};
  }
 

@@ -68,7 +68,7 @@ const fake={
   const key=Math.round(latitude*100);
   const places=[place(key*10,"Musée local "+key,"culture","museum")];
   if(latitude!==2.44)places.push(place(key*10+1,"Hôtel cartographié "+key,"hotel","hotel"));
-  return {status:"ok",source:"OpenStreetMap",kind,radiusMeters:5000,latitude,longitude,
+  return {status:"ok",source:"OpenStreetMap",kind,radiusMeters:kind==="highlights"?10000:5000,latitude,longitude,
    observedAt:new Date().toISOString(),places};
  },
  hotelSandbox:async request=>{
@@ -581,7 +581,7 @@ const fake={
   const recommendation=await city.inputValue();
   assert(["Bogotá","Cali"].includes(recommendation));
   const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
-  await unprofiled.getByText(/Ses atouts pour ce voyage restent à documenter/).waitFor();
+  await unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true}).waitFor();
   if(!await unprofiled.getByRole("link",{name:/Musée local/}).count()){
    const lookup=unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true});
    if(await lookup.isEnabled())await lookup.click();
