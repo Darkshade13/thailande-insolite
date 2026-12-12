@@ -515,6 +515,9 @@ const fake={
    if(process.env.QA_NIGHT_RECOVERY==="1")return;
   }
 
+  // Isolate this cold-cache photo-provider assertion from earlier Alicante scenarios.
+  // Preserve production caching and all other browser assertions.
+  await page.evaluate(()=>localStorage.removeItem("evasion-public-photo-cache-v2:test-account"));
   await newTrip();
   await page.getByRole("button",{name:"J’hésite",exact:true}).click();
   await page.setViewportSize({width:393,height:854});
