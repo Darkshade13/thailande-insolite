@@ -1,6 +1,7 @@
 "use strict";
 (function(){
  const access=document.getElementById("accessScreen"),online=document.getElementById("onlineScreen"),section=document.getElementById("cloudPanel"),onlinePanel=document.getElementById("onlinePanel"),bottomNav=document.getElementById("tripBottomNav"),auth=LabAuth;
+ let wizardBack=null;
  let busy=false,version=0,expiryTimer=null,activeTrip=null;const budgetViews=new Map(),planningOpen=new Map();
  function make(tag,txt){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;return el}
  function button(txt,fn){const b=make("button",txt);b.type="button";b.onclick=fn;return b}
@@ -774,6 +775,8 @@
   let selection=[],stayMode="",chosenStayCountry=null,directRoute=false,destinationKey=null,routeOptions=null,automaticHighlights=0;
   let rememberRoute=()=>{};
   const hotelSession={nationality:"",ages:[],ready:null,searches:new Map(),photos:new Map()};
+  const wizardVersion=version;
+  wizardBack=()=>{if(version!==wizardVersion||!f.isConnected)return false;if(submitting||busy)return true;if(stage===1){if(confirm("Quitter la création de ce voyage ?"))showOnline();return true}if(stage===5){const back=Array.from(designer.querySelectorAll("button")).find(b=>b.textContent==="Retour · modifier l’itinéraire");if(back){back.click();return true}}show(stage===4&&directRoute?1:stage-1);return true};
   let stage=1,selected=null,attempt=null,submitting=false,zone,currency,city,chosenEvent=null,draft=null,routeMetadata=[],routeFirst=null,adviceGate=null,designerChoices=[],designerSignature="",designerView=null;
   const adviceByCountry=new Map(),confirmedAdvice=new Set();
   let adviceQueue=Promise.resolve(),lastAdviceRequest=0;
@@ -2219,5 +2222,15 @@
 
  }
  const bell=document.getElementById("headerBell"),accountButton=document.getElementById("headerAccount");bell.append(glyph("bell"));accountButton.append(glyph("user"));bell.onclick=()=>activeTrip?showReminders(activeTrip):showAccount();accountButton.onclick=showAccount;
+ window.evasionAndroidBack=()=>{
+  if(busy)return true;
+  if(!bottomNav.hidden){const extras=bottomNav.querySelector(".trip-nav-extras");if(extras&&!extras.hidden){extras.hidden=true;bottomNav.querySelector("[aria-controls=tripNavExtras]")?.setAttribute("aria-expanded","false");return true}}
+  if(wizardBack?.())return true;
+  const panel=online.hidden?section:onlinePanel;
+  const back=Array.from(panel.querySelectorAll("button")).find(b=>!b.disabled&&b.getClientRects().length>0&&/^(?:[‹←]\s*)?Retour(?:\s|$)/i.test(b.textContent.trim()));
+  if(back){back.click();return true}
+  if(activeTrip){showOnline();return true}
+  return false;
+ };
  login();
 })();
