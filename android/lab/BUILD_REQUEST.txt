@@ -6,3 +6,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-11 23:26 CET — QA consolidée : choix pays avant villes, photos et atouts touristiques, file prioritaire pour l’itinéraire. Tous les contrôles Chromium et Android maintenus.
 
 2026-12-12 — Compilation du correctif Chromium consolidé 51d2aa4 : file touristique de production dans le test, horloge virtuelle, tous les contrôles maintenus.
+
+2026-12-12 — Relance consolidée après isolation du cache photo dans le scénario Chromium ; assertions et code applicatif inchangés.
