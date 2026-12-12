@@ -105,7 +105,8 @@ public class MainActivity extends Activity {
   String q=u.getQueryParameter(key);return q!=null&&!q.trim().isEmpty()&&q.length()<=400;
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==801&&documentCallback!=null){ValueCallback<Uri[]> c=documentCallback;documentCallback=null;Uri u=resultCode==RESULT_OK&&data!=null?data.getData():null;c.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);}}
- @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+ @Override public void onBackPressed(){if(web==null||!HOME.equals(web.getUrl())){if(web!=null&&web.canGoBack())web.goBack();else confirmExit();return;}web.evaluateJavascript("typeof window.evasionAndroidBack === 'function' && window.evasionAndroidBack()",handled->{if(!"true".equals(handled)&&!isFinishing())confirmExit();});}
+ private void confirmExit(){new android.app.AlertDialog.Builder(this).setMessage("Quitter Évasion ?").setNegativeButton("Annuler",null).setPositiveButton("Quitter",(dialog,which)->finish()).show();}
  @Override protected void onStop(){docReader.close();super.onStop();}
  @Override protected void onDestroy(){deviceAccess.stop();docReader.close();if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
