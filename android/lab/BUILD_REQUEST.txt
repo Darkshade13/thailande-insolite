@@ -14,3 +14,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-13 — Relance de la validation après le blocage Pixel Launcher observé sur l’émulateur API 35. Les vérifications de connexion, de Retour et de signature restent obligatoires.
 
 2026-12-13 — Relance du contrôle Android. Le thème natif affiche les libellés Annuler et Quitter en capitales dans l’arbre d’accessibilité.
+
+2026-12-13 — Validation consolidée des parcours de visites à l’étape 5/5 et de leur ordre dans Mon voyage.
