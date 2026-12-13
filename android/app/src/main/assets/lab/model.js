@@ -986,11 +986,15 @@ function normalizeWikidataHotels(raw,loc,now=Date.now()){
  }
  return hotels;
 }
-function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now(),wikidata=null){
+function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now(),wikidata=null,highlights=null){
  const base=normalizeDesigner(osm,loc,profile,now),extra=normalizeDiscoveredPlaces(wiki,loc,profile,now),wikiHotels=designerWikiHotels(wiki,loc,profile,now);
  const list=extra.map(p=>({...p,kind:"activity",type:"Site documenté",price:null,articleTitle:p.title,articleId:p.id,score:p.matched.length*10+2-p.distanceKm/5}));
- const activities=mergePlaceCandidates(base.activities,list).map(p=>({...p,kind:"activity",type:p.type||"Site documenté",price:null}));
- const hotels=base.hotels.slice();for(const p of [...wikiHotels,...normalizeWikidataHotels(wikidata,loc,now)]){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||extra.length||hotels.length?"ok":base.status,partial:base.status!=="ok"||base.partial===true,hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
+ const primary=mergePlaceCandidates(base.activities,list);
+ const fallback=!primary.length&&highlights?.kind==="highlights"
+  ? normalizeDestinationHighlights(highlights,loc,profile,now).activities.filter(p=>geoDistance(loc,p)<=5.1)
+  : [];
+ const activities=(primary.length?primary:mergePlaceCandidates(fallback)).map(p=>({...p,kind:"activity",type:p.type||"Site documenté",price:null}));
+ const hotels=base.hotels.slice();for(const p of [...wikiHotels,...normalizeWikidataHotels(wikidata,loc,now)]){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||activities.length||hotels.length?"ok":base.status,partial:base.status!=="ok"||base.partial===true||fallback.length>0,hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
 }
 
 const designerHotelTypes={hotel:"Hôtel",resort:"Resort",guest_house:"Maison d’hôtes",hostel:"Auberge",apartment:"Appartement",motel:"Motel"};
@@ -1023,7 +1027,10 @@ function normalizeDestinationHighlights(raw,loc,profile={},now=Date.now()){
   const valid=raw.source==="Wikidata"?/^Q[1-9][0-9]*$/.test(x.id)&&x.sourceUrl==="https://www.wikidata.org/wiki/"+x.id:/^(node|way|relation)\/\d+$/.test(x.id)&&x.sourceUrl==="https://www.openstreetmap.org/"+x.id;
   const km=geoDistance(loc,x);if(!valid||km===null||km>10.1)continue;seen.add(x.id);
   const tags=[type[0]];if(["viewpoint","garden","beach"].includes(x.tag))tags.push("romance");if(["zoo","aquarium","nature_reserve"].includes(x.tag))tags.push("wildlife");if(x.tag==="marketplace")tags.push("food");
-  activities.push({title:x.title.trim(),type:type[1],tags,matched:tags.filter(t=>interests.includes(t)),source:raw.source,sourceUrl:x.sourceUrl,distanceKm:Math.round(km*10)/10});
+  const id=(raw.source==="Wikidata"?"wikidata:":"osm:")+x.id;
+  activities.push({id,title:x.title.trim(),type:type[1],tags,matched:tags.filter(t=>interests.includes(t)),
+   source:raw.source,sourceUrl:x.sourceUrl,observedAt:raw.observedAt,confirmed:false,
+   latitude:x.latitude,longitude:x.longitude,distanceKm:Math.round(km*10)/10});
  }
  return {status:activities.length?"ok":"empty",activities:activities.sort((a,b)=>b.matched.length-a.matched.length||a.distanceKm-b.distanceKm||a.title.localeCompare(b.title,"fr"))};
 }

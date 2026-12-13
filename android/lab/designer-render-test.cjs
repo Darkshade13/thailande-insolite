@@ -60,4 +60,45 @@ const requested=await page.evaluate(()=>window.multiRead().requestedDestinations
 assert.deepEqual(requested,["Tokyo"]);
 assert(await page.locator(".designer-stage").evaluate(el=>!!(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_PRECEDING)));
 console.log("PASS: actual designer UI auto-populates, selects hotel and visit, drafts correct dates, preserves confirmed=false, reuses only empty budget line and retries interrupted integration without duplicates (simulated services).");
+await page.evaluate(() => {
+ const city = LabModel.exactCity({name:"Florence", countryCode:"IT"});
+ const stage = {...city, id:"florence-stage", nights:13, arrival:"2099-01-15", departure:"2099-01-28",
+  existingActivities:["Visite réservée (fixture)"]};
+ const choices = [{hotel:null, activities:[]}];
+ const requests = [];
+ auth.discoverWikidataHotels = async () => null;
+ auth.discoverPlaces = async () => null;
+ auth.discoverExperiences = async (latitude, longitude, kind) => {
+  requests.push(kind);
+  const place = (id, title, offset = 0.002) => ({id, title, tag:"museum", latitude:latitude+offset, longitude,
+   sourceUrl:"https://www.wikidata.org/wiki/"+id});
+  return {status:"ok", kind, latitude, longitude, observedAt:new Date().toISOString(),
+   source:kind==="designer"?"OpenStreetMap":"Wikidata", radiusMeters:kind==="designer"?5000:10000,
+   places:kind==="designer"?[]:[
+    place("Q10","Musée de Florence (fixture)"),
+    place("Q11","Visite réservée (fixture)"),
+    place("Q12","Musée éloigné (fixture)",0.08)
+   ]};
+ };
+ const area = document.createElement("section");
+ area.id = "florence-designer";
+ document.body.append(area);
+ designerPanel(area,[stage],{...profile,autoDesigner:true,hotelProviderMode:"sandbox"},()=>true,choices);
+ window.florenceResult = () => ({requests, stage, activities:choices[0].activities,
+  drafts:LabModel.designerDrafts([stage],choices,profile)});
+});
+const florence=page.locator("#florence-designer");
+await florence.getByRole("heading",{name:"Florence · 13 nuit(s)"}).waitFor();
+await florence.getByText("0 hébergement(s) · 1 activité(s) sélectionné(s)").waitFor({timeout:5000});
+const florenceResult=await page.evaluate(()=>window.florenceResult());
+assert.deepEqual(florenceResult.requests,["designer","highlights"]);
+assert.deepEqual(florenceResult.activities.map(x=>[x.title,x.source,x.confirmed]),[
+ ["Musée de Florence (fixture)","Wikidata",false]
+]);
+assert.deepEqual(florenceResult.stage.existingActivities,["Visite réservée (fixture)"]);
+assert.equal(florenceResult.stage.departure,"2099-01-28");
+assert.deepEqual(florenceResult.drafts.map(x=>[x.day,x.sourceUrl]),[
+ ["2099-01-16","https://www.wikidata.org/wiki/Q10"]
+]);
+console.log("PASS: thirteen nights in Florence use sourced fallback visits when the primary catalogue is empty.");
 }finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs");require("./planning-day-render-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});
