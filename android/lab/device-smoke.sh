@@ -46,7 +46,31 @@ PY
     return 1
   fi
 }
+check_exit_prompt() {
+  adb shell input keyevent KEYCODE_BACK
+  adb shell uiautomator dump /sdcard/evasion-exit.xml >/dev/null
+  adb pull /sdcard/evasion-exit.xml "$OUT/root-exit-ui.xml" >/dev/null
+  python3 - "$OUT/root-exit-ui.xml" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+labels = {node.get("text") for node in ET.parse(sys.argv[1]).iter("node")}
+assert {"Quitter Évasion ?", "Annuler", "Quitter"} <= labels, labels
+PYTHON
+  adb shell input keyevent KEYCODE_BACK
+  adb shell uiautomator dump /sdcard/evasion-cancel-exit.xml >/dev/null
+  adb pull /sdcard/evasion-cancel-exit.xml "$OUT/root-exit-cancelled-ui.xml" >/dev/null
+  python3 - "$OUT/root-exit-cancelled-ui.xml" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+labels = {node.get("text") for node in ET.parse(sys.argv[1]).iter("node")}
+assert "Se connecter" in labels and "Quitter Évasion ?" not in labels, labels
+PYTHON
+  echo "PASS: Android KEYCODE_BACK shows the exit confirmation at login; dismissing it returns to login."
+}
 open_and_check first-open
+check_exit_prompt
 open_and_check cold-reopen
 adb shell logcat -b crash -d > "$OUT/crash-log.txt"
 if grep -Fq "Process: $PKG" "$OUT/crash-log.txt"; then

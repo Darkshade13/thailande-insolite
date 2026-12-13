@@ -14,6 +14,7 @@ import android.view.View;
 import java.util.Collections;
 public class MainActivity extends Activity {
  private WebView web;
+ private boolean webBackPending;
  private ValueCallback<Uri[]> documentCallback;
  private final LabDocumentReader docReader=new LabDocumentReader();
  private final LabAccess deviceAccess=new LabAccess();
@@ -26,6 +27,8 @@ public class MainActivity extends Activity {
  private static final String HOME="https://appassets.androidplatform.net/assets/lab/index.html";
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
+  if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+   android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
   java.io.File[] stale=getCacheDir().listFiles((dir,name)->name.startsWith("evpdf-")&&name.endsWith(".tmp"));if(stale!=null)for(java.io.File f:stale)f.delete();
   if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
   web=new WebView(this);
@@ -105,7 +108,20 @@ public class MainActivity extends Activity {
   String q=u.getQueryParameter(key);return q!=null&&!q.trim().isEmpty()&&q.length()<=400;
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==801&&documentCallback!=null){ValueCallback<Uri[]> c=documentCallback;documentCallback=null;Uri u=resultCode==RESULT_OK&&data!=null?data.getData():null;c.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);}}
- @Override public void onBackPressed(){if(web==null||!HOME.equals(web.getUrl())){if(web!=null&&web.canGoBack())web.goBack();else confirmExit();return;}web.evaluateJavascript("typeof window.evasionAndroidBack === 'function' && window.evasionAndroidBack()",handled->{if(!"true".equals(handled)&&!isFinishing())confirmExit();});}
+ @Override public void onBackPressed(){navigateBack();}
+ private void navigateBack(){
+  if(webBackPending||isFinishing())return;
+  if(web==null||!HOME.equals(web.getUrl())){
+   if(web!=null&&web.canGoBack())web.goBack();
+   else confirmExit();
+   return;
+  }
+  webBackPending=true;
+  web.evaluateJavascript("typeof window.evasionAndroidBack === 'function' && window.evasionAndroidBack()",handled->{
+   webBackPending=false;
+   if(!"true".equals(handled)&&!isFinishing()&&!isDestroyed())confirmExit();
+  });
+ }
  private void confirmExit(){new android.app.AlertDialog.Builder(this).setMessage("Quitter Évasion ?").setNegativeButton("Annuler",null).setPositiveButton("Quitter",(dialog,which)->finish()).show();}
  @Override protected void onStop(){docReader.close();super.onStop();}
  @Override protected void onDestroy(){deviceAccess.stop();docReader.close();if(web!=null){web.destroy();web=null;}super.onDestroy();}
