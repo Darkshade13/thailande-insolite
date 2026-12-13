@@ -71,8 +71,11 @@ check_exit_prompt() {
 import sys
 import xml.etree.ElementTree as ET
 
-labels = {node.get("text") for node in ET.parse(sys.argv[1]).iter("node")}
-assert {"Quitter Évasion ?", "Annuler", "Quitter"} <= labels, labels
+nodes = [node for node in ET.parse(sys.argv[1]).iter("node") if node.get("package") == "com.evasion.lab"]
+assert any(node.get("text") == "Quitter Évasion ?" for node in nodes)
+buttons = {node.get("text", "").casefold() for node in nodes
+           if node.get("class") == "android.widget.Button" and node.get("enabled") == "true"}
+assert {"annuler", "quitter"} <= buttons, buttons
 PYTHON
   adb shell input keyevent KEYCODE_BACK
   adb shell uiautomator dump /sdcard/evasion-cancel-exit.xml >/dev/null
