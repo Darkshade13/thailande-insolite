@@ -20,6 +20,7 @@ open_and_check() {
   adb shell am start -W -n "$ACTIVITY" | tee "$OUT/$label-start.txt"
   grep -q 'Status: ok' "$OUT/$label-start.txt"
   local found=0
+  local launcher_recovered=0
   for attempt in $(seq 1 12); do
     adb shell rm -f /sdcard/evasion-window.xml
     adb shell uiautomator dump /sdcard/evasion-window.xml >/dev/null 2>&1 || true
@@ -28,13 +29,29 @@ open_and_check() {
 import sys
 import xml.etree.ElementTree as ET
 try:
-    root = ET.parse(sys.argv[1]).getroot()
-    text = " ".join((n.get("text", "") + " " + n.get("content-desc", "")) for n in root.iter())
+    nodes = list(ET.parse(sys.argv[1]).iter("node"))
+    if any(n.get("package") == "android" and n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
+        sys.exit(42)
+    text = " ".join(n.get("text", "") + " " + n.get("content-desc", "")
+                    for n in nodes if n.get("package") == "com.evasion.lab")
     assert "Se connecter" in text and ("Adresse e-mail" in text or "Mot de passe" in text)
 except (AssertionError, OSError, ET.ParseError):
     sys.exit(1)
 PY
-      then found=1; break; fi
+      then
+        found=1
+        break
+      else
+        local view_status=$?
+        if [ "$view_status" = 42 ] && [ "$launcher_recovered" = 0 ] &&
+           [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ]; then
+          launcher_recovered=1
+          cp "$OUT/$label-ui.xml" "$OUT/$label-launcher-anr.xml"
+          echo "::warning::Pixel Launcher ANR on the emulator. Stopping the launcher and foregrounding Lab."
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          adb shell am start -W -n "$ACTIVITY" | tee "$OUT/$label-foreground.txt"
+        fi
+      fi
     fi
     sleep 2
   done
@@ -64,8 +81,10 @@ PYTHON
 import sys
 import xml.etree.ElementTree as ET
 
-labels = {node.get("text") for node in ET.parse(sys.argv[1]).iter("node")}
-assert "Se connecter" in labels and "Quitter Évasion ?" not in labels, labels
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+assert any(node.get("package") == "com.evasion.lab" and
+           "Se connecter" in (node.get("text"), node.get("content-desc")) for node in nodes)
+assert all(node.get("text") != "Quitter Évasion ?" for node in nodes)
 PYTHON
   echo "PASS: Android KEYCODE_BACK shows the exit confirmation at login; dismissing it returns to login."
 }
