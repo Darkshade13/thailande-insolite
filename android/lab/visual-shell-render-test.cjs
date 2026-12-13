@@ -10,9 +10,31 @@ const auth='globalThis.LabAuth={connected:()=>true,localAccountId:()=>"22222222-
 const executablePath=process.env.CHROMIUM_EXECUTABLE;
 const createTripFixture=`const discoverPlacesFixture=LabAuth.discoverPlaces;
 LabAuth.discoverPlaces=(...args)=>document.querySelector(".wizard-progress")?Promise.resolve(null):discoverPlacesFixture(...args);
-LabAuth.discoverExperiences=async()=>null;
+LabAuth.discoverExperiences=async(latitude,longitude,kind)=>{
+ if(!document.querySelector(".wizard-progress")||kind!=="designer")return null;
+ const place=(id,title,offset,opening_hours)=>({id:"node/"+id,title,latitude:latitude+offset,longitude,
+  kind:"culture",tag:"museum",sourceUrl:"https://www.openstreetmap.org/node/"+id,details:{opening_hours}});
+ return {status:"ok",kind,source:"OpenStreetMap",latitude,longitude,radiusMeters:5000,observedAt:new Date().toISOString(),
+  places:[place(101,"Zèle, musée fictif",0.001,"Fr 09:30-11:30"),place(102,"Musée distant fictif",0.024),
+   place(103,"Art, galerie fictive",0.003,"Fr 13:00-17:00"),place(104,"Cour fermée fictive",0.002,"Mo-Su off")]};
+};
 LabAuth.hotelSandbox=async()=>({status:"not-configured"});
-LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_trip.p_id;};`;
+const existingDestinations=LabAuth.destinations,existingReservations=LabAuth.reservationData;
+let createdItinerary=null;
+const createdEvents=[];
+LabAuth.createItineraryTrip=async payload=>{
+ window.fixtureCreatedTrip=payload.p_trip.p_id;
+ createdItinerary=payload.p_preferences.itinerary_draft;
+};
+LabAuth.destinations=async id=>id===window.fixtureCreatedTrip?createdItinerary.stops.map((stop,position)=>({
+ id:stop.id,name:stop.name,position,arrival_date:stop.arrival,departure_date:stop.departure,currency:stop.currency,timezone:stop.timezone
+})):existingDestinations(id);
+LabAuth.reservationData=async id=>id===window.fixtureCreatedTrip?{events:createdEvents.slice().reverse(),sources:[]}:existingReservations(id);
+LabAuth.addReservation=async row=>{
+ createdEvents.push({id:row.p_id,kind:row.p_kind,title:row.p_title,day:row.p_day,end_day:row.p_end_day,local_time:row.p_time,
+  confidence:row.p_confirmed?"confirmed":"pending",notes:row.p_notes,destination_id:row.p_destination});
+ return row.p_id;
+};`;
 (async()=>{const browser=await chromium.launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});try{
  for(const [theme,width] of [["light",320],["dark",393]]){
   const page=await browser.newPage({viewport:{width,height:854},colorScheme:theme,isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -102,6 +124,16 @@ LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_
   assert.equal(await androidBack(),true);
   await wizard.getByText("Étape 4 sur 5",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  const routeDay=page.locator('.designer-day[data-programme-key="0:2027-04-16"]');
+  await routeDay.getByText("Parcours proposé · horaires à confirmer",{exact:true}).waitFor({state:"attached"});
+  await routeDay.locator(":scope > summary").click();
+  const visitOrder=await routeDay.locator("ol li strong").allTextContents();
+  assert.deepEqual(visitOrder,["Zèle, musée fictif","Art, galerie fictive"]);
+  await routeDay.getByText(/Hypothèses pour la journée.*min de pause/).waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert(await page.locator('[data-programme-key="0:2027-04-17"] li').getByText("Musée distant fictif",{exact:true}).count());
+  await page.getByText("Activités proposées sans date",{exact:true}).waitFor();
+  await page.locator(".designer-stay-summary > ul").getByText("Cour fermée fictive",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   const checkHome=async()=>{
    await checkImage(".home-split-cover.photo-ready img");
@@ -124,6 +156,20 @@ LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_
   };
   await checkHome();
   assert(await page.evaluate(()=>Boolean(window.fixtureCreatedTrip)));
+  await nav("Mon voyage");
+  await check("parcours-enregistre",".planning-day-counter");
+  const nextDay=page.getByRole("button",{name:"Jour suivant",exact:true});
+  await nextDay.click();
+  const savedRoute=page.locator(".planning-day-untimed").filter({has:page.getByRole("heading",{name:"Parcours proposé · horaires à confirmer",exact:true})});
+  const persisted=savedRoute.locator(".planning-entry[data-kind=activity] summary");
+  await persisted.first().waitFor();
+  const savedOrder=await persisted.evaluateAll(rows=>rows.map(row=>
+   [...row.childNodes].find(node=>node.nodeType===Node.TEXT_NODE).textContent));
+  assert.deepEqual(savedOrder,visitOrder);
+  assert.equal(await page.locator(".planning-day-timed time").count(),0);
+  assert.equal(await page.evaluate(()=>createdEvents.find(event=>event.title==="Cour fermée fictive")?.day),null);
+  await page.locator(".planning-group").filter({has:page.getByRole("heading",{name:/Dates à confirmer/})})
+   .locator(".planning-entry summary").filter({hasText:"Cour fermée fictive"}).waitFor();
   await tripReturn.tap();
   await tripCard.click();
   await checkHome();
@@ -317,5 +363,5 @@ LabAuth.createItineraryTrip=async payload=>{window.fixtureCreatedTrip=payload.p_
   assert.equal(await page.evaluate(()=>window.fixtureBriefRequests.some(request=>request.pageId==="84")),false);
   await page.close();
  }
- console.log("PASS: core Lab layouts, trip return and verified destination places at 320px light and 393px dark.");
+ console.log("PASS: Lab layouts, saved day routes, trip return and verified destination places at 320px light and 393px dark.");
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

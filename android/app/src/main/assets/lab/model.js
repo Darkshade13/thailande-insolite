@@ -606,13 +606,47 @@ function optimizeDaySector(programme,places,settings={}){
  const minute=v=>typeof v==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):null;
  const start=minute(settings.start),end=minute(settings.end),buffer=settings.bufferMinutes,rest=settings.restMinutes,durations=settings.durations;
  if(start===null||end===null||end<=start||!Number.isInteger(buffer)||buffer<5||buffer>180||!Number.isInteger(rest)||rest<0||rest>240||!Array.isArray(durations)||durations.length!==places.length||durations.some(n=>!Number.isInteger(n)||n<15||n>480))return {status:"invalid-settings"};
- const items=places.map((p,i)=>({place:p,minutes:durations[i]}));let best=items.slice(),distance=Infinity;
- function permute(path,left){if(!left.length){const d=path.slice(1).reduce((sum,x,i)=>sum+geoDistance(path[i].place,x.place),0);if(d<distance-1e-8){distance=d;best=path.slice()}return}for(let i=0;i<left.length;i++)permute([...path,left[i]],left.filter((_,j)=>j!==i))}permute([],items);
- // Allow a buffer before the first and after the last visit as well as between visits.
- const visits=durations.reduce((a,b)=>a+b,0),transfer=(places.length+1)*buffer,total=visits+transfer+rest,available=end-start;
- const clock=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");let cursor=start+buffer;const fits=total<=available;
- const stops=best.map(x=>{const v={place:x.place,minutes:x.minutes,start:fits?clock(cursor):null,end:fits?clock(cursor+x.minutes):null};cursor+=x.minutes+buffer;return v});
- return {status:fits?"fits":"overloaded",stops,distanceKm:Math.round(distance*100)/100,metric:"straight-line",visitMinutes:visits,transferMinutes:transfer,restMinutes:rest,totalMinutes:total,availableMinutes:available,remainingMinutes:available-total,verified:false};
+ const windows=settings.openingWindows;
+ const validWindow=slot=>Array.isArray(slot)&&slot.length===2&&slot.every(Number.isInteger)&&0<=slot[0]&&slot[0]<slot[1]&&slot[1]<=1440;
+ if(windows!==undefined&&(!Array.isArray(windows)||windows.length!==places.length||
+  windows.some(w=>w!==null&&(!Array.isArray(w)||!w.every(validWindow)))))return {status:"invalid-settings"};
+ const items=places.map((place,i)=>({place,minutes:durations[i],windows:windows?.[i]??null}));
+ const visits=durations.reduce((a,b)=>a+b,0),transfer=(places.length+1)*buffer;
+ const minimum=visits+transfer+rest,available=end-start;
+ const clock=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+ function schedule(path){
+  const pauseBetween=windows!==undefined&&path.length>1;
+  const stops=[];
+  let cursor=start+buffer;
+  for(const [i,item] of path.entries()){
+   const slot=item.windows?.find(([opens,closes])=>Math.max(cursor,opens)+item.minutes<=closes);
+   if(item.windows&&!slot)return null;
+   const from=slot?Math.max(cursor,slot[0]):cursor,to=from+item.minutes;
+   stops.push({place:item.place,minutes:item.minutes,start:clock(from),end:clock(to)});
+   cursor=to+buffer+(pauseBetween&&i===0?rest:0);
+  }
+  if(!pauseBetween)cursor+=rest;
+  return cursor<=end?{stops,minutes:cursor-start}:null;
+ }
+ let best=items,distance=Infinity,selected=null;
+ function permute(path,left){
+  if(left.length){
+   for(const [i,item] of left.entries())permute([...path,item],left.filter((_,j)=>j!==i));
+   return;
+  }
+  const cost=path.slice(1).reduce((sum,item,i)=>sum+geoDistance(path[i].place,item.place),0);
+  if(cost>=distance-1e-8)return;
+  const plan=minimum<=available?schedule(path):null;
+  if(windows!==undefined&&minimum<=available&&!plan)return;
+  best=path;distance=cost;selected=plan;
+ }
+ permute([],items);
+ const stops=selected?.stops??best.map(({place,minutes})=>({place,minutes,start:null,end:null}));
+ const total=selected?.minutes??minimum;
+ const status=selected?"fits":minimum>available?"overloaded":"unavailable";
+ return {status,stops,distanceKm:Number.isFinite(distance)?Math.round(distance*100)/100:null,metric:"straight-line",
+  visitMinutes:visits,transferMinutes:transfer,restMinutes:rest,totalMinutes:total,availableMinutes:available,
+  remainingMinutes:available-total,verified:false};
 }
 // Adapt only uncommitted ideas to user-reported conditions; no inferred weather or live availability.
 function adaptiveDayIdeas(programme,places,bookings,profile,settings={}){
@@ -808,7 +842,30 @@ function tripHomeSummary(trip,stages,bookings,now=Date.now()){
  return {today,phase,daysUntil:phase==="prepare"?days(today,range.start):null,dayNumber:phase==="stay"?days(range.start,today)+1:null,active,next,nextHotel,todayEvents,stages:ordered,bookingCount:known?rows.length:null,pending:known?rows.filter(e=>e.confidence!=="confirmed").length:null,range,verified:false};
 }
 // V20.60: preserve checkout and multi-day events without inventing time or duration.
-function planningDayView(stages,bookings,date){if(!validDate(date)||!Array.isArray(stages)||!Array.isArray(bookings))return null;const active=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<=date&&date<s.departure_date),leaving=stages.filter(s=>validDate(s.arrival_date)&&s.arrival_date<date&&s.departure_date===date);const entries=bookings.filter(e=>validDate(e.day)&&e.day<=date&&(!validDate(e.end_day)?e.day===date:e.end_day>=date)).map(e=>({event:e,phase:e.day===date?"start":e.end_day===date&&e.kind==="hotel"?"checkout":"continuing",time:e.day===date&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(e.local_time||"")?e.local_time.slice(0,5):null}));entries.sort((a,b)=>(a.time||"99:99").localeCompare(b.time||"99:99")||a.event.title.localeCompare(b.event.title,"fr"));return {active,leaving,entries,overnight:entries.filter(x=>x.event.kind==="hotel"&&x.phase!=="checkout"),departure:entries.filter(x=>x.phase==="checkout")}}
+function planningDayView(stages,bookings,date){
+ if(!validDate(date)||!Array.isArray(stages)||!Array.isArray(bookings))return null;
+ const active=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<=date&&date<s.departure_date);
+ const leaving=stages.filter(s=>validDate(s.arrival_date)&&s.arrival_date<date&&s.departure_date===date);
+ const entries=bookings.filter(e=>validDate(e.day)&&e.day<=date&&(!validDate(e.end_day)?e.day===date:e.end_day>=date)).map(event=>{
+  const start=event.day===date;
+  const phase=start?"start":event.end_day===date&&event.kind==="hotel"?"checkout":"continuing";
+  const time=start&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(event.local_time||"")?event.local_time.slice(0,5):null;
+  const route=start&&!time&&event.kind==="activity"
+   ? String(event.notes??"").match(/^Parcours proposé le (\d{4}-\d{2}-\d{2}) \(([1-4])\/([2-4])\)\. Suggestion à confirmer · /)
+   : null;
+  const routePosition=route&&route[1]===date&&Number(route[2])<=Number(route[3])?Number(route[2]):0;
+  return {event,phase,time,routePosition};
+ });
+ entries.sort((a,b)=>{
+  const byTime=(a.time||"99:99").localeCompare(b.time||"99:99");
+  if(byTime)return byTime;
+  const byTitle=a.event.title.localeCompare(b.event.title,"fr");
+  if(a.routePosition&&b.routePosition)return String(a.event.destination_id??"").localeCompare(String(b.event.destination_id??""))||a.routePosition-b.routePosition||byTitle;
+  return Number(Boolean(a.routePosition))-Number(Boolean(b.routePosition))||byTitle;
+ });
+ return {active,leaving,entries,overnight:entries.filter(x=>x.event.kind==="hotel"&&x.phase!=="checkout"),
+  departure:entries.filter(x=>x.phase==="checkout")};
+}
 // V20.61: real recorded data only; no guessed hotel address or check-in hours.
 function hotelCardData(trip,stages,event,expenses,sources){if(event?.kind!=="hotel"||!Array.isArray(stages)||!Array.isArray(expenses)||!Array.isArray(sources))return null;const stage=stages.find(x=>x.id===event.destination_id),valid=validDate(event.day)&&validDate(event.end_day)&&event.end_day>event.day;return {event,stage:stage||null,nights:valid?days(event.day,event.end_day):null,status:reservationDateStatus(trip,event.day,event.end_day),source:sources.find(x=>x.id===event.source_id)||null,expense:expenses.find(x=>x.event_id===event.id)||null,confirmed:event.confidence==="confirmed"}}
 // Convert an explicitly recorded local time only if it resolves unambiguously in its IANA timezone.
@@ -1110,18 +1167,131 @@ function designerAutoChoice(stage,found,profile={},excluded=[]){
  const hotel=stage.existingHotel?null:hotels.find(p=>p.needsCurrentCheck!==true&&(!criteria.length||profile.requireHotelCriteria===false||designerHotelFit(p,criteria).allKnown))||null;
  return {hotel,activities:picked,initialized:true};
 }
+// Interpret simple weekly hours only. Complex rules and holidays require confirmation.
+function designerOpeningWindows(place,date){
+ const raw=osmExperienceDetails(place.osmDetails).opening_hours;
+ if(!raw)return null;
+ if(raw==="24/7")return [[0,1440]];
+ const weekdays=["Mo","Tu","We","Th","Fr","Sa","Su"];
+ const day=(new Date(date+"T00:00:00Z").getUTCDay()+6)%7;
+ const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ let windows=[];
+ for(const part of raw.split(";")){
+  const match=part.trim().match(/^(?:([A-Za-z,-]+)\s+)?(.+)$/);
+  if(!match)return null;
+  const active=match[1]?new Set():new Set(weekdays);
+  for(const range of match[1]?.split(",")??[]){
+   const endpoints=range.split("-");
+   if(endpoints.length>2)return null;
+   const first=weekdays.indexOf(endpoints[0]),last=weekdays.indexOf(endpoints.at(-1));
+   if(first<0||last<0)return null;
+   for(let step=0;step<=(last-first+7)%7;step++)active.add(weekdays[(first+step)%7]);
+  }
+  const hours=[];
+  if(!["off","closed"].includes(match[2])){
+   for(const interval of match[2].split(",")){
+    const span=interval.trim().match(/^((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/);
+    if(!span||minute(span[1])>=minute(span[2]))return null;
+    hours.push([minute(span[1]),minute(span[2])]);
+   }
+  }
+  if(active.has(weekdays[day]))windows=hours.sort((a,b)=>a[0]-b[0]);
+ }
+ return windows;
+}
+function designerDayRestriction(stages,index,profile,date){
+ if(stages.some((s,i)=>i!==index&&validDate(s.arrival)&&validDate(s.departure)&&s.arrival<=date&&date<=s.departure))return "transfer";
+ if(index===stages.length-1&&profile.itinerary_draft?.flight_gateway?.returnTransfer&&date===shift(stages[index].departure,-1))return "transfer";
+ if(profile.selected_event?.date===date||profile.event_wish?.date===date)return "occupied";
+ const reservations=Array.isArray(profile.reservations)?profile.reservations:[];
+ if(reservations.some(e=>e.kind!=="hotel"&&validDate(e.day)&&e.day<=date&&date<=(validDate(e.end_day)?e.end_day:e.day)))return "occupied";
+ return null;
+}
+function designerDayRoutes(stages,index,places,profile){
+ const stage=stages[index],remaining=new Set(places),routes=[];
+ if(profile.assignDesignerDates!==true||!validDate(stage.arrival)||!validDate(stage.departure)||stage.arrival>=stage.departure)return {routes,remaining};
+ const sectors=nearbyGroups(places),pace=profile.pace;
+ const limit=({relaxed:1,balanced:2,intense:3,any:2})[pace]??2;
+ const end=pace==="relaxed"?"15:30":pace==="intense"?"18:00":"16:30";
+ const restMinutes=pace==="relaxed"?60:45,bufferMinutes=20;
+ const stayDay={type:"stay",stages:[stage],nonHotelBookingCount:0,ideas:[{kind:"idea"}]};
+ for(let n=1;n<Math.min(366,days(stage.arrival,stage.departure))&&remaining.size;n++){
+  const date=shift(stage.arrival,n);
+  if(designerDayRestriction(stages,index,profile,date))continue;
+  let best=null;
+  for(const sector of sectors){
+   const windows=new Map(sector.places.filter(p=>remaining.has(p)).map(p=>[p,designerOpeningWindows(p,date)]));
+   // A sector has at most four places. Try its biggest feasible subset first.
+   const subsets=[[]];
+   for(const [place,hours] of windows){
+    if(hours?.length===0)continue;
+    subsets.push(...subsets.map(group=>[...group,place]));
+   }
+   subsets.sort((a,b)=>b.length-a.length);
+   for(const group of subsets){
+    if(group.length>limit||group.length<=(best?.stops.length??0))continue;
+    const durations=group.map(p=>p.tags?.includes("adventure")?180:p.tags?.includes("culture")?90:60);
+    const plan=optimizeDaySector(stayDay,group,{start:"09:30",end,bufferMinutes,restMinutes,durations,
+     openingWindows:group.map(p=>windows.get(p))});
+    if(plan.status==="fits"){best=plan;break}
+   }
+   if(best?.stops.length===limit)break;
+  }
+  if(best){
+   routes.push({...best,date});
+   for(const {place} of best.stops)remaining.delete(place);
+  }
+ }
+ return {routes,remaining};
+}
 function designerProgramme(stages,choices,profile={}){
  const drafts=designerDrafts(stages,choices,profile,()=>null);
- return stages.map((s,i)=>{const items=drafts.filter(x=>x.stageIndex===i),dated=validDate(s.arrival)&&validDate(s.departure)&&s.departure>s.arrival;
- const daysOut=dated?Array.from({length:Math.min(366,days(s.arrival,s.departure)+1)},(_,n)=>{const date=shift(s.arrival,n),last=date===s.departure;return {date,type:n===0?"arrival":last?"departure":"stay",activities:items.filter(x=>x.kind==="activity"&&x.day===date)}}):[];
- return {stageIndex:i,name:s.name,hotel:items.find(x=>x.kind==="hotel")||null,existingHotel:!!s.existingHotel,days:daysOut,unscheduled:items.filter(x=>x.kind==="activity"&&!x.day)};
+ return stages.map((stage,index)=>{
+  const items=drafts.filter(x=>x.stageIndex===index),dated=validDate(stage.arrival)&&validDate(stage.departure)&&stage.departure>stage.arrival;
+  const daysOut=dated?Array.from({length:Math.min(366,days(stage.arrival,stage.departure)+1)},(_,n)=>{
+   const date=shift(stage.arrival,n);
+   const type=n===0?"arrival":date===stage.departure?"departure":designerDayRestriction(stages,index,profile,date)||"stay";
+   return {date,type,activities:items.filter(x=>x.kind==="activity"&&x.day===date)};
+  }):[];
+  return {stageIndex:index,name:stage.name,hotel:items.find(x=>x.kind==="hotel")||null,existingHotel:!!stage.existingHotel,
+   days:daysOut,unscheduled:items.filter(x=>x.kind==="activity"&&!x.day)};
  });
 }
 function designerDrafts(stages,choices,profile={},makeId=()=>crypto.randomUUID()){
- const out=[];if(!Array.isArray(stages)||!Array.isArray(choices)||stages.length!==choices.length)throw Error("Étapes du séjour incohérentes.");
- for(let i=0;i<stages.length;i++){const stage=stages[i],choice=choices[i]||{},fullDays=profile.assignDesignerDates===true&&validDate(stage.arrival)&&validDate(stage.departure)?Math.max(0,days(stage.arrival,stage.departure)-1):0,perDay=({relaxed:1,balanced:2,intense:3,any:2})[profile.pace]||2,selected=[...(choice.hotel?[choice.hotel]:[]),...(Array.isArray(choice.activities)?choice.activities:[])];const unique=new Set();let activities=0;
- for(const p of selected){if(!p||!["hotel","activity"].includes(p.kind)||typeof p.title!=="string"||!p.title.trim()||p.title.length>160||!geoPoint(p)||!placeEvidence(p).length||unique.has(p.id))continue;unique.add(p.id);if(p.kind==="activity"&&activities++>=designerActivityLimit(stage.nights||1,profile.pace))continue;if(p.kind==="hotel"&&out.some(x=>x.stageIndex===i&&x.kind==="hotel"))continue;out.push({id:makeId(),stageIndex:i,kind:p.kind,title:p.title,day:p.kind==="hotel"&&validDate(stage.arrival)?stage.arrival:p.kind==="activity"&&fullDays&&Math.floor((activities-1)/perDay)<fullDays?shift(stage.arrival,1+Math.floor((activities-1)/perDay)):null,endDay:p.kind==="hotel"&&validDate(stage.arrival)&&validDate(stage.departure)&&stage.departure>stage.arrival?stage.departure:null,sourceUrl:p.sourceUrl,notes:"Suggestion à confirmer · "+(p.source==="Wikipedia"?"Wikipédia (CC BY-SA).":p.source==="Wikidata"?"Wikidata (CC0).":"© contributeurs OpenStreetMap (ODbL : https://www.openstreetmap.org/copyright/fr).")+" GPS : "+p.latitude+", "+p.longitude+". Tarif, disponibilité et horaires non vérifiés."+(p.kind==="hotel"&&designerCriteriaKeys(choice.hotelCriteria).length?" Critères souhaités (à confirmer auprès de l’établissement) : "+designerCriteriaKeys(choice.hotelCriteria).map(k=>designerHotelCriteria[k]).join(", ")+".":"")})}
- }return out;
+ if(!Array.isArray(stages)||!Array.isArray(choices)||stages.length!==choices.length)throw Error("Étapes du séjour incohérentes.");
+ const out=[];
+ for(const [i,stage] of stages.entries()){
+  const choice=choices[i]||{},unique=new Set();
+  const reservedTitles=new Set((Array.isArray(stage.existingActivities)?stage.existingActivities:[]).map(searchText));
+  const valid=p=>{
+   if(!p||!["hotel","activity"].includes(p.kind)||typeof p.title!=="string"||!p.title.trim()||p.title.length>160||!geoPoint(p)||!placeEvidence(p).length||unique.has(p.id))return false;
+   unique.add(p.id);
+   return true;
+  };
+  const add=(p,day,endDay=null,route=null,position=0)=>{
+   const credit=p.source==="Wikipedia"?"Wikipédia (CC BY-SA).":p.source==="Wikidata"?"Wikidata (CC0).":"© contributeurs OpenStreetMap (ODbL : https://www.openstreetmap.org/copyright/fr).";
+   const criteria=p.kind==="hotel"?designerCriteriaKeys(choice.hotelCriteria):[];
+   const routeNote=route&&route.stops.length>1?"Parcours proposé le "+day+" ("+(position+1)+"/"+route.stops.length+"). ":"";
+   const estimates=route?{
+    visitMinutes:route.visitMinutes,transferMinutes:route.transferMinutes,restMinutes:route.restMinutes
+   }:null;
+   const estimateNote=route?" Durées indicatives pour cette journée · "+estimates.visitMinutes+" min de visite, "+estimates.transferMinutes+" min de déplacements avec marges et "+estimates.restMinutes+" min de pause.":"";
+   out.push({id:makeId(),stageIndex:i,kind:p.kind,title:p.title,day,endDay,sourceUrl:p.sourceUrl,estimates,
+    notes:routeNote+"Suggestion à confirmer · "+credit+" GPS : "+p.latitude+", "+p.longitude+". Tarif, disponibilité et horaires non vérifiés."+estimateNote+
+     (criteria.length?" Critères souhaités (à confirmer auprès de l’établissement) : "+criteria.map(k=>designerHotelCriteria[k]).join(", ")+".":"")});
+  };
+  if(choice.hotel?.kind==="hotel"&&valid(choice.hotel)){
+   const arrival=validDate(stage.arrival)?stage.arrival:null;
+   const departure=arrival&&validDate(stage.departure)&&stage.departure>arrival?stage.departure:null;
+   add(choice.hotel,arrival,departure);
+  }
+  const activities=(Array.isArray(choice.activities)?choice.activities:[]).filter(p=>p?.kind==="activity"&&!reservedTitles.has(searchText(p.title))&&valid(p))
+   .slice(0,designerActivityLimit(stage.nights||1,profile.pace));
+  const {routes,remaining}=designerDayRoutes(stages,i,activities,profile);
+  for(const route of routes)route.stops.forEach(({place},position)=>add(place,route.date,null,route,position));
+  for(const place of remaining)add(place,null);
+ }
+ return out;
 }
 
 // A stay mode is a constraint on unique cities/countries, not just a UI filter.

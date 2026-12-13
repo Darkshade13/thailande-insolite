@@ -271,6 +271,48 @@ const premium=M.normalizeDesigner(raw,loc,{comfort:"luxury",interests:["romance"
 {const loc=M.exactCity({name:"Bordeaux"}),now=Date.parse("2026-12-07T12:00:00Z"),p=(id,kind,tag,title,extra={})=>({id:"node/"+id,sourceUrl:"https://www.openstreetmap.org/node/"+id,kind,tag,title,latitude:loc.latitude,longitude:loc.longitude,...extra}),raw={status:"ok",source:"OpenStreetMap",kind:"designer",radiusMeters:5000,latitude:loc.latitude,longitude:loc.longitude,observedAt:new Date(now).toISOString(),places:[p(1,"hotel","hotel","Hotel A",{stars:4}),p(2,"hotel","hostel","Hostel",{stars:2}),p(3,"culture","museum","Museum"),p(4,"nature","garden","Garden"),p(5,"culture","viewpoint","Panorama"),p(6,"food","restaurant","Restaurant")]},profile={comfort:"premium",interests:["culture","romance"],pace:"relaxed",assignDesignerDates:true},stage={...loc,name:"Bordeaux",nights:3,arrival:"2027-01-15",departure:"2027-01-18"},found=M.normalizeDesigner(raw,loc,profile,now),choice=M.designerAutoChoice(stage,found,profile);
 assert.equal(choice.hotel.title,"Hotel A");assert.equal(choice.activities.length,2);assert.equal(choice.initialized,true);assert(choice.activities.every(x=>x.confirmed===false));const programme=M.designerProgramme([stage],[choice],profile)[0];assert.deepEqual(programme.days.map(x=>x.type),["arrival","stay","stay","departure"]);assert.deepEqual(programme.days.map(x=>x.activities.length),[0,1,1,0]);const drafts=M.designerDrafts([stage],[choice],profile,()=>"fixture");assert.deepEqual(programme.days.flatMap(x=>x.activities).map(x=>[x.title,x.day]),drafts.filter(x=>x.kind==="activity").map(x=>[x.title,x.day]));assert.equal(M.designerAutoChoice({...stage,existingHotel:true,existingActivities:["Museum"]},found,profile).hotel,null);assert(!M.designerAutoChoice({...stage,existingActivities:["Museum"]},found,profile).activities.some(x=>x.title==="Museum"));assert(!M.designerAutoChoice(stage,found,profile,choice.activities).activities.some(x=>choice.activities.some(y=>x.id===y.id)));const short={...stage,nights:1,departure:"2027-01-16"},shortChoice=M.designerAutoChoice(short,found,profile);assert.equal(shortChoice.activities.length,1);assert.equal(M.designerProgramme([short],[shortChoice],profile)[0].unscheduled.length,1);assert.equal(M.designerAutoChoice(stage,{hotels:[],activities:[]},profile).hotel,null);console.log("PASS: automatic editable stay, preference ranking, free travel days, same draft/preview dates, existing hotel and activity preservation, cross-stage duplicate exclusion")}
 
+{
+ const stage={id:"centre",name:"Bordeaux",nights:4,arrival:"2027-04-12",departure:"2027-04-16"};
+ const next={id:"suivante",name:"Libourne",nights:2,arrival:"2027-04-16",departure:"2027-04-18"};
+ const place=(id,title,latitude,opening_hours)=>({id:"osm:node/"+id,kind:"activity",title,latitude,longitude:-0.57,
+  source:"OpenStreetMap",sourceUrl:"https://www.openstreetmap.org/node/"+id,tags:["culture"],
+  osmDetails:opening_hours?{opening_hours}:{}});
+ const museum=place(101,"Zèle, musée",44.84,"Tu 09:00-14:00; We-Fr off");
+ const distant=place(102,"Atelier distant",44.88);
+ const gallery=place(103,"Art, galerie",44.842);
+ const closed=place(104,"Cour fermée",44.843,"Mo-Su off");
+ const short=place(105,"Petit créneau",44.841,"Mo-Su 10:00-10:30");
+ const nextVisit=place(106,"Visite de la deuxième étape",44.91);
+ const reservations=[
+  {id:"train",kind:"transport",confidence:"confirmed",destination_id:"centre",day:"2027-04-14",local_time:"12:00"},
+  {id:"hotel",kind:"hotel",confidence:"confirmed",destination_id:"centre",day:stage.arrival,end_day:stage.departure}
+ ];
+ const choices=[{activities:[museum,distant,gallery,closed,short]},{activities:[nextVisit]}];
+ const profile={pace:"balanced",assignDesignerDates:true,reservations};
+ const stages=[stage,next],before=JSON.stringify([stages,reservations,choices]);
+ const programme=M.designerProgramme(stages,choices,profile);
+ const route=programme[0].days[1].activities;
+ assert.deepEqual(route.map(a=>a.title),[museum.title,gallery.title]);
+ assert.deepEqual(programme[0].days.map(d=>d.activities.length),[0,2,0,1,0]);
+ assert.deepEqual(programme[0].unscheduled.map(a=>a.title),[closed.title,short.title]);
+ assert.deepEqual(programme[1].days.map(d=>d.activities.length),[0,1,0]);
+ assert.equal(JSON.stringify([stages,reservations,choices]),before);
+ const drafts=M.designerDrafts(stages,choices,profile,()=>"fixture");
+ assert.deepEqual(programme.flatMap(p=>[...p.days.flatMap(d=>d.activities),...p.unscheduled]).map(a=>[a.title,a.day]),
+  drafts.map(a=>[a.title,a.day]));
+ const saved=drafts.filter(a=>a.day==="2027-04-13").map(a=>({kind:a.kind,title:a.title,day:a.day,notes:a.notes,
+  confidence:"pending",local_time:null,destination_id:"centre"})).reverse();
+ const timeline=M.planningDayView([{...stage,arrival_date:stage.arrival,departure_date:stage.departure}],
+  [...reservations,...saved], "2027-04-13");
+ assert.deepEqual(timeline.entries.filter(x=>x.event.kind==="activity").map(x=>[x.event.title,x.time]),
+  [[museum.title,null],[gallery.title,null]]);
+ const relaxed=M.designerProgramme(stages,choices,{...profile,pace:"relaxed"});
+ assert(relaxed[0].days.every(d=>d.activities.length<=1));
+ const flexible=M.designerProgramme([{...stage,arrival:null,departure:null}],choices.slice(0,1),profile);
+ assert.equal(flexible[0].unscheduled.length,5);
+ console.log("PASS: day routes combine nearby visits, honor known hours and reservations, and keep the saved untimed order.");
+}
+
 {const loc=M.exactCity({name:"Bordeaux"}),now=Date.parse("2026-12-07T12:00:00Z"),p=(id,title,description)=>({id:String(id),title,description,latitude:loc.latitude,longitude:loc.longitude,sourceUrl:"https://fr.wikipedia.org/?curid="+id}),wiki={status:"ok",source:"Wikipedia",language:"fr",latitude:loc.latitude,longitude:loc.longitude,radiusMeters:10000,observedAt:new Date(now).toISOString(),places:[p(1,"Hotel test","Hôtel à Bordeaux"),p(2,"Ancien hotel","Ancien hôtel"),p(3,"Hôtel de ville","Hôtel de ville"),p(4,"Hotel particulier","Hôtel particulier"),p(5,"Museum","Musée d'art")]};const result=M.mergeDesignerSources(null,wiki,loc,{comfort:"premium",interests:["culture"]},now);assert.equal(result.status,"ok");assert.equal(result.hotels.length,1);assert.equal(result.hotels[0].title,"Hotel test");assert.equal(result.hotels[0].stars,null);assert.equal(result.hotels[0].price,null);assert.equal(result.activities.length,1);assert.equal(M.designerArticleRequest(result.hotels[0]).pageId,"1");assert.equal(M.designerWikiHotels({...wiki,latitude:0},loc,{},now).length,0);console.log("PASS: conservative independent hotel fallback, excludes former hotels, city halls and private mansions; no fabricated prices or stars")}
 
 {const loc=M.exactCity({name:"Bordeaux"}),now=Date.parse("2026-12-07T12:00:00Z"),p=(id,title,description)=>({id:String(id),title,description,latitude:loc.latitude,longitude:loc.longitude,sourceUrl:"https://fr.wikipedia.org/?curid="+id}),wiki={status:"ok",source:"Wikipedia",language:"fr",latitude:loc.latitude,longitude:loc.longitude,radiusMeters:10000,observedAt:new Date(now).toISOString(),places:[p(1,"Hotel test","Hôtel à Bordeaux")]},result=M.mergeDesignerSources(null,wiki,loc,{},now);assert.equal(result.hotels[0].needsCurrentCheck,true);assert.equal(M.designerAutoChoice({...loc,nights:2},result,{}).hotel,null);console.log("PASS: encyclopedia-only accommodation stays manually selectable, never auto-selected as current")}

@@ -702,6 +702,9 @@ const fake={
   assert(await hotels.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_FOLLOWING)));
   await hotels.getByRole("button",{name:"Adopter ces dates",exact:true}).click();
   await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  const adoptedActivities=await page.locator(".designer-day").evaluateAll(days=>days.flatMap(day=>
+   [...day.querySelectorAll(".designer-unscheduled-card strong")].map(title=>[title.textContent,day.dataset.programmeKey.slice(2)])));
+  assert(adoptedActivities.length>0);
   await hotels.getByText("Autres hôtels disponibles",{exact:true}).click();
   await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).waitFor();
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
@@ -726,6 +729,7 @@ const fake={
   assert.equal(booking.p_end_day,bookedStage.departure);
   assert.equal(booking.p_confirmed,false);
   assert.equal(booking.p_expense,null);
+  assert.deepEqual(checked.pending.filter(item=>item.p_kind==="activity").map(item=>[item.p_title,item.p_day]),adoptedActivities);
   console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
