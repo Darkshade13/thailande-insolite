@@ -8,3 +8,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-12 — Compilation du correctif Chromium consolidé 51d2aa4 : file touristique de production dans le test, horloge virtuelle, tous les contrôles maintenus.
 
 2026-12-12 — Relance consolidée après isolation du cache photo dans le scénario Chromium ; assertions et code applicatif inchangés.
+
+2026-12-13 — Validation consolidée du Retour Android et du secours d’activités pour Florence. Régressions Chromium, installation, confirmation de sortie, signature et archive APK.
