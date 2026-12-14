@@ -141,6 +141,7 @@ async function availability(raw:any,key:string,quota:LiveQuota|null,sandbox=fals
   async function search(offset:number){
    const legs=await Promise.all(req!.stages.map(async stage=>{
     const dates={checkin:shiftDate(stage.checkin,offset),checkout:shiftDate(stage.checkout,offset)};
+    const failed=(failure:string)=>({...dates,offers:null,...(sandbox?{failure}:{})});
     try{
      const body={latitude:stage.latitude,longitude:stage.longitude,...dates,radius:5000,limit:15,
       occupancies:req!.occupancies,guestNationality:req!.guestNationality,currency:req!.currency,
@@ -148,8 +149,18 @@ async function availability(raw:any,key:string,quota:LiveQuota|null,sandbox=fals
      const r=await fetch(liteApi+"/hotels/rates",{method:"POST",
       headers:{"X-API-Key":key,"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(5000)});
-     return {...dates,offers:r.ok?normalizeLive(await r.json(),req!.occupancies,req!.currency,sandbox):null};
-    }catch{return {...dates,offers:null}}
+     if(!r.ok){
+      const reason=r.status===401||r.status===403?"provider-access":r.status===429?"provider-limited"
+       :r.status===400||r.status===422?"provider-request":r.status===408||r.status===504?"provider-timeout":"provider-unavailable";
+      return failed(reason);
+     }
+     const payload=await r.json().catch(()=>null);
+     const offers=normalizeLive(payload,req!.occupancies,req!.currency,sandbox);
+     return offers===null?failed("provider-response"):{...dates,offers};
+    }catch(error){
+     const name=(error as {name?:string})?.name;
+     return failed(name==="TimeoutError"||name==="AbortError"?"provider-timeout":"provider-unavailable");
+    }
    }));
    return {offset,legs};
   }

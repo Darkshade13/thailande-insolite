@@ -478,6 +478,16 @@
     if(!host.children.length)host.append(make("small","Photo indisponible."));
    });
   }
+  const sandboxResultMessage={
+   "no-offers":"Aucune offre de test compatible pour ces dates et ces chambres.",
+   "provider-access":"LiteAPI a refusé l’accès au Sandbox.",
+   "provider-limited":"LiteAPI limite actuellement les recherches Sandbox.",
+   "provider-request":"LiteAPI a refusé les critères de la recherche Sandbox.",
+   "provider-unavailable":"Le fournisseur LiteAPI Sandbox est indisponible.",
+   "provider-response":"La réponse LiteAPI reçue ne correspond pas au format Sandbox attendu.",
+   "provider-timeout":"LiteAPI Sandbox n’a pas répondu à temps.",
+   "provider-unknown":"Le serveur n’a pas transmis le motif de l’échec Sandbox pour cette étape."
+  };
   function render(){
    results.replaceChildren();
    if(!plan)return;
@@ -499,7 +509,8 @@
     block.className="verified-hotel-stage";
     block.append(make("h4",stage.name),make("p",dates(leg.checkin,leg.checkout)));
     if(!leg.offers.length){
-     block.append(make("p",leg.checked?"Aucune offre trouvée pour ces dates.":"Disponibilité momentanément inconnue."));
+     const reason=sandbox?sandboxResultMessage[leg.failure]:leg.checked?"Aucune offre trouvée pour ces dates.":"Disponibilité momentanément inconnue.";
+     block.append(make("p",reason));
      results.append(block);continue;
     }
     const target=targets?.specified?targets.rows[i]?.hotel:null;
@@ -618,16 +629,22 @@
      plan=M.liveHotelPlan(raw,query,Date.now(),mode);
      if(!plan){
       message.textContent=raw?.status==="outside-dates"?"Dates hors de la période couverte par le fournisseur."
-       :limitMessage(raw?.status)||(raw?.status==="limited"?"Recherche limitée par le fournisseur. Réessaie dans quelques instants.":sandbox?"Aucune réponse de test exploitable. Réessaie.":"Disponibilités momentanément indisponibles.");
+       :limitMessage(raw?.status)||(raw?.status==="limited"?(sandbox?"Recherche temporairement limitée par le service.":"Recherche limitée par le fournisseur. Réessaie dans quelques instants.")
+        :sandbox&&raw?.status==="not-configured"?"Le service Sandbox n’est pas activé."
+        :sandbox?"Le service Sandbox n’a pas fourni de réponse exploitable.":"Disponibilités momentanément indisponibles.");
       return;
      }
-     session.searches.set(key,raw);
+     if(!sandbox||plan.legs.every(leg=>leg.offers.length))session.searches.set(key,raw);
      adopted=plan.offset===0;
      selected=plan.legs.map((leg,i)=>M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null)[0]||null);
      message.textContent=limitMessage(raw.limitReason);
      render();
-    }catch{if(guard())message.textContent="Disponibilités momentanément indisponibles."}
-    finally{
+    }catch(error){
+     if(guard())message.textContent=sandbox&&error?.status===400?"La recherche Sandbox a été refusée pour ces critères."
+      :sandbox&&(error?.status===401||error?.status===403)?"L’accès au service Sandbox a été refusé pour cette session."
+      :sandbox&&error?.status===429?"Recherche Sandbox temporairement limitée."
+      :"Disponibilités momentanément indisponibles.";
+    }finally{
      pending=false;form.disabled=false;
      if(guard())onBusy(false);
     }

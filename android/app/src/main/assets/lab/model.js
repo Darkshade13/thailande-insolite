@@ -978,7 +978,13 @@ function liveHotelPlan(raw,request,now=Date.now(),mode="live"){
     address:typeof offer.address==="string"?offer.address.trim().slice(0,240):"",
     refundable:offer.refundable===true,extraFees:offer.extraFees===true});
   }
-  legs.push({checkin:leg.checkin,checkout:leg.checkout,offers,checked:leg.offers!==null});
+  const result={checkin:leg.checkin,checkout:leg.checkout,offers,checked:leg.offers!==null};
+  if(mode==="sandbox"&&!offers.length){
+   const codes=["provider-access","provider-limited","provider-request","provider-unavailable","provider-response","provider-timeout"];
+   result.failure=leg.offers===null?(codes.includes(leg.failure)?leg.failure:"provider-unknown")
+    :leg.offers.length?"provider-response":"no-offers";
+  }
+  legs.push(result);
  }
  if(raw.offset!==0&&legs.some(leg=>!leg.offers.length))return null;
  return {offset:raw.offset,verifiedAt,currency:request.currency,legs,mode};

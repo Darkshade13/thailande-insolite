@@ -78,6 +78,13 @@ const fake={
    photos:["https://static.cupid.travel/hotels/101.jpg","https://static.cupid.travel/hotels/102.jpg"]};
   if(request.action!=="sandbox-availability")throw Error("unexpected supplier request");
   window.testHotelRequest=request;
+  window.testSandboxSearches=(window.testSandboxSearches||0)+1;
+  if(window.testSandboxResult){
+   const failure=window.testSandboxResult;
+   return {...live,status:"ok",currency:request.currency,offset:0,observedAt:new Date().toISOString(),
+    legs:request.stages.map(stage=>({checkin:stage.checkin,checkout:stage.checkout,
+     offers:failure==="no-offers"?[]:null,...(failure==="no-offers"?{}:{failure})}))};
+  }
   const offset=request.offsets.includes(1)?1:0;
   const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
   return {...live,status:"ok",currency:request.currency,offset,observedAt:new Date().toISOString(),
@@ -689,8 +696,21 @@ const fake={
   assert(await disclosure.evaluate(el=>Boolean(el.compareDocumentPosition(el.closest("fieldset").querySelector("button"))&Node.DOCUMENT_POSITION_FOLLOWING)));
   assert.equal(await page.evaluate(()=>window.testHotelRequest??null),null);
   await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
-  await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).click();
+  const verifyHotels=hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true});
+  for(const [failure,message] of [
+   ["provider-timeout","LiteAPI Sandbox n’a pas répondu à temps."],
+   ["no-offers","Aucune offre de test compatible pour ces dates et ces chambres."]
+  ]){
+   await page.evaluate(status=>{window.testSandboxResult=status},failure);
+   await verifyHotels.click();
+   const actual=await hotels.locator(".verified-hotel-stage p").last().textContent();
+   assert.equal(actual,message);
+   assert.equal(await hotels.locator(".verified-hotel-card").count(),0);
+  }
+  await page.evaluate(()=>{window.testSandboxResult=null});
+  await verifyHotels.click();
   await hotels.getByText(/Disponibilité trouvée aux dates suivantes/).waitFor();
+  assert.equal(await page.evaluate(()=>window.testSandboxSearches),3,"a failed HTTP 200 must not block a fresh search");
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
   const featured=hotels.locator(".verified-hotel-card").first();
   assert.equal(await featured.getByRole("heading").textContent(),"Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port");

@@ -5,6 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,"../../supabase/functions/evasi
 let providerCalls=0,enabled=false,accountEnabled=true,secret="sand_fixture",liveEnabled=false,liveSecret="live_fixture";
 let liveMonthlyLimit="20",sharedUsed=0,quotaOffline=false,emptyRates=false,photoCalls=0,serverKey="server-fixture",sandboxPlanCalls=0,sandboxPhotoCalls=0,sandboxWrongMarker=false;
 const liveCalls=[];
+let sandboxReply=null;
 const future=new Date(Date.now()+10*86400000).toISOString().slice(0,10),end=new Date(Date.now()+13*86400000).toISOString().slice(0,10);
 const request={latitude:44.84,longitude:-.58,checkin:future,checkout:end,adults:2,children:0,nationality:"FR"};
 const fixture={sandbox:true,hotels:[{id:"a",name:"Test hotel",address:"Test street"},{id:"b",name:"Wrong currency"}],data:[{hotelId:"a",roomTypes:[{rates:[{name:"Double",boardName:"Breakfast",retailRate:{total:[{amount:250,currency:"EUR"}],taxesAndFees:[{included:false}]},cancellationPolicies:{refundableTag:"RFN"}}]}]},{hotelId:"b",roomTypes:[{rates:[{retailRate:{total:[{amount:10,currency:"USD"}]}}]}]}]};
@@ -50,7 +51,12 @@ function makeInstance(){let handler;const context=vm.createContext({URL,URLSearc
   return Response.json(!emptyRates&&body.checkin===shift(stage.checkin,1)?inventory:{...inventory,data:[]});
  }
  if(options.headers["X-API-Key"]===secret&&url.startsWith("https://api.liteapi.travel/v3.0/data/hotel?")){sandboxPhotoCalls++;return Response.json({data:{id:"lpValid",main_photo:media[0]}})}
- if(options.headers["X-API-Key"]===secret&&JSON.parse(options.body||"{}").limit===15){sandboxPlanCalls++;const body=JSON.parse(options.body);assert.deepEqual(body.occupancies,rooms);return Response.json({...inventory,sandbox:!sandboxWrongMarker})}
+ if(options.headers["X-API-Key"]===secret&&JSON.parse(options.body||"{}").limit===15){
+  sandboxPlanCalls++;
+  const body=JSON.parse(options.body);
+  assert.deepEqual(body.occupancies,rooms);
+  return sandboxReply?sandboxReply():Response.json({...inventory,sandbox:!sandboxWrongMarker});
+ }
  assert.equal(url,"https://api.liteapi.travel/v3.0/hotels/rates");assert.equal(options.headers["X-API-Key"],secret);assert.equal(options.redirect,"error");providerCalls++;const p=JSON.parse(options.body);assert.deepEqual(p.occupancies,[{adults:2}]);assert.equal(p.checkin,future);assert.equal(p.checkout,end);assert.equal(p.currency,"EUR");assert.equal(p.limit,12);assert(!("email" in p));return Response.json(fixture);
 }});
 vm.runInContext(compiled,context);
@@ -91,6 +97,28 @@ const {context,call}=makeInstance();
  sandboxWrongMarker=true;const wrong=await(await makeInstance().call(sandboxRequest)).json();assert(wrong.legs.every(x=>x.offers===null));sandboxWrongMarker=false;
  enabled=false;assert.equal((await(await call(sandboxRequest)).json()).status,"not-configured");enabled=true;
  console.log("PASS: full sandbox itinerary, photos, strict response marker, zero live calls and zero quota usage.");
+ const exactSandbox={...sandboxRequest,offsets:[0]};
+ for(const [status,category] of [[401,"provider-access"],[403,"provider-access"],[422,"provider-request"],[429,"provider-limited"],[503,"provider-unavailable"],[504,"provider-timeout"]]){
+  sandboxReply=()=>Response.json({message:"upstream fixture detail"},{status});
+  const response=await makeInstance().call(exactSandbox),body=await response.json();
+  assert.equal(response.status,200);
+  assert(body.legs.every(leg=>leg.offers===null&&leg.failure===category));
+  assert(!JSON.stringify(body).includes("upstream fixture detail"));
+  assert(M.liveHotelPlan(body,exactSandbox,Date.now(),"sandbox").legs.every(leg=>leg.failure===category));
+ }
+ sandboxReply=()=>{throw Object.assign(Error("internal timeout fixture"),{name:"TimeoutError"})};
+ const timedOut=await(await makeInstance().call(exactSandbox)).json();
+ assert(timedOut.legs.every(leg=>leg.offers===null&&leg.failure==="provider-timeout"));
+ const legacy={...timedOut,legs:timedOut.legs.map(({failure,...leg})=>leg)};
+ assert(M.liveHotelPlan(legacy,exactSandbox,Date.now(),"sandbox").legs.every(leg=>leg.failure==="provider-unknown"));
+ sandboxReply=()=>Response.json({...inventory,sandbox:true,data:[]});
+ const noOffers=await(await makeInstance().call(exactSandbox)).json();
+ assert(noOffers.legs.every(leg=>Array.isArray(leg.offers)&&!leg.offers.length&&!leg.failure));
+ assert(M.liveHotelPlan(noOffers,exactSandbox,Date.now(),"sandbox").legs.every(leg=>leg.failure==="no-offers"));
+ sandboxReply=null;
+ assert(wrong.legs.every(leg=>leg.failure==="provider-response"));
+ assert.equal(liveCalls.length,0);assert.equal(sharedUsed,0);
+ console.log("PASS: Sandbox HTTP 200 separates valid empty offers, supplier rejection, rate limits, timeouts and legacy unknown failures.");
 
  assert.equal((await call(liveRequest,false)).status,401);
  assert.equal((await(await call(liveRequest)).json()).status,"not-configured");
