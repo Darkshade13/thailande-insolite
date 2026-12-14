@@ -24,3 +24,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-14 — Validation du candidat de staging avec le Budget V19.19 et son export CSV. Contrôles Chromium, signature et démarrage Android.
 
 2026-12-14 — Validation cumulative du Budget et des Transports V19.19 sur le candidat Lab, avec régressions Chromium et démarrage Android.
+
+2026-12-14 — Validation cumulative du Budget, des Transports et de la Checklist V19.19, avec préparatifs personnalisés dans le carnet chiffré.
