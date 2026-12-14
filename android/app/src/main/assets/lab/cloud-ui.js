@@ -1899,33 +1899,237 @@
    if(pending&&(M.cityIdentity(pending.p_name)!==M.cityIdentity(base)||pending.p_timezone!==tz.value.trim()||pending.p_currency!==currency.value.trim().toUpperCase()))throw Error("Une tentative a déjà été envoyée. Reviens au budget pour vérifier avant de changer les données.");pending=v;
    await auth.addDestination(v);showTripHome(row,"Destination ajoutée. Budget généré.")});
  }
- // Adapted from V19.19 renderBudget / restoreBudgetEdit; state is session-only and per trip.
- function budgetView(row){if(!budgetViews.has(row.id))budgetViews.set(row.id,{query:"",destination:"",category:"",currency:"",payment:"",link:"",groups:new Set(),opened:new Set(),focus:null,filtersOpen:false});return budgetViews.get(row.id)}
- async function showBudget(row,message){const turn=++version,view=budgetView(row);onlinePanel.replaceChildren();tripHeader(row,"Budget");const topActions=make("div");topActions.className="budget-top-actions";const add=button("+ Dépense",()=>showAddExpense(row));add.className="primary";topActions.append(add);const advanced=make("details");advanced.className="panel";advanced.append(make("summary","Gérer le budget"),button("Planning",()=>showPlanning(row)),button("+ Destination",()=>showAddDestination(row)),button("Compléter le budget automatique",()=>showRegenerate(row)));const overview=make("div");onlinePanel.append(overview,topActions,advanced);if(message)status(onlinePanel,message);const list=make("div");onlinePanel.append(list);list.textContent="Chargement…";
-  try{const [rows,dests]=await Promise.all([auth.tripBudget(row.id),auth.destinations(row.id)]);if(turn!==version||!auth.connected())return;list.replaceChildren();
-   const money=(n,c)=>new Intl.NumberFormat("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2}).format(n/100)+" "+c;
+ // Budget filters and expanded rows are scoped to the active trip.
+ function budgetView(row){
+  if(!budgetViews.has(row.id))budgetViews.set(row.id,{query:"",destination:"",category:"",currency:"",payment:"",link:"",
+   groups:new Map(),opened:new Set(),focus:null,filtersOpen:false});
+  return budgetViews.get(row.id);
+ }
+ async function showBudget(row,message){
+  const turn=++version,view=budgetView(row);
+  onlinePanel.replaceChildren();tripHeader(row,"Budget");
+  const header=make("div"),add=button("+ Dépense",()=>showAddExpense(row));
+  header.className="budget-header";add.className="primary";
+  header.append(onlinePanel.lastElementChild,add);onlinePanel.append(header);
+  const list=make("div");onlinePanel.append(list);
+  if(message)status(list,message);
+  const content=make("div");list.append(content);content.textContent="Chargement…";
+  try{
+   const [rows,dests]=await Promise.all([auth.tripBudget(row.id),auth.destinations(row.id)]);
+   if(turn!==version||!auth.connected())return;
+   content.replaceChildren();
+   const numbers=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2});
+   const number=cents=>numbers.format(cents/100),money=(cents,currency)=>number(cents)+" "+currency;
+   const categories=[
+    ["hotel","Hôtels","hotel"],["transport","Transports","pin"],["activity","Activités","star"],["other","Autres dépenses","wallet"]
+   ];
+   const names=new Map(categories.map(([id,label])=>[id,label]));
+   const destinations=new Map(dests.map(d=>[d.id,d.name]));
+   destinations.set(null,"Dépenses générales");
    const paymentLabels={paid:"Payé",due:"À régler",partial:"Partiellement payé",unknown:"Paiement à vérifier",missing:"Montant à renseigner"};
-   function totalCard(parent,selected,title){const card=make("section");card.className="panel budget-card budget-summary-new";card.append(make("h3",title));const t=M.expenseTotals(selected);for(const v of t.totals){const block=make("div");block.className="budget-currency-block";block.append(make("small","TOTAL ENREGISTRÉ · "+v.currency),make("strong",money(v.total,v.currency)));const amounts=make("div");amounts.className="budget-summary-lines";for(const [label,val,kind] of [["Déjà payé",v.paid,"paid"],["Reste à payer confirmé",v.due,"due"],["Paiement à vérifier",v.unknown,"unknown"]]){const line=make("div");line.className="budget-line "+kind;line.append(make("span",label),make("b",money(val,v.currency)));amounts.append(line)}block.append(amounts);card.append(block)}card.append(make("small",t.missing+" montant(s) à renseigner, non inclus dans les totaux."));parent.append(card)}
-   const categoryBar=make("div");categoryBar.className="budget-category-bar";const categoryChips=[];for(const [id,label,icon] of [["","Tout",""],["hotel","Hôtels","hotel"],["transport","Transports","pin"],["activity","Activités","star"],["other","Autres","wallet"]]){const chip=button("",()=>{view.category=id;draw()});chip.className="budget-category-chip";if(icon)chip.append(glyph(icon));chip.append(make("span",label));categoryChips.push([id,chip]);categoryBar.append(chip)}totalCard(overview,rows,"Budget global");list.append(categoryBar);const filters=make("details");filters.className="panel";filters.open=view.filtersOpen;filters.append(make("summary","Rechercher, filtrer"));filters.ontoggle=()=>{if(filters.isConnected)view.filtersOpen=filters.open};
-   const search=input(filters,"Recherche","search",view.query,{placeholder:"Hôtel, Tokyo, 250…"}),dest=selectField(filters,"Destination",[]),cat=selectField(filters,"Catégorie",[]),currency=selectField(filters,"Devise",[]),payment=selectField(filters,"Paiement",[]),link=selectField(filters,"Rattachement",[["","Tous"],["linked","Avec réservation"],["free","Sans réservation"]]);
-   filters.append(button("Tout afficher / réinitialiser",()=>{Object.assign(view,{query:"",destination:"",category:"",currency:"",payment:"",link:""});search.value="";draw()}));list.append(filters);
-   const actions=make("div"),results=make("div");actions.append(button("Tout déplier",()=>{for(const d of results.querySelectorAll("details"))d.open=true}),button("Tout replier",()=>{for(const d of results.querySelectorAll("details"))d.open=false}));list.append(actions,results);
-   function options(s,opts,key){s.replaceChildren();for(const [v,t] of opts){const o=make("option",t);o.value=v;s.append(o)}if(!opts.some(x=>x[0]===view[key]))view[key]="";s.value=view[key]}
-   const destinations=[...dests,{id:null,name:"Dépenses générales"}],destKey=d=>d.id===null?"general":d.id;
-   function draw(){const q={query:view.query},byQuery=M.filterExpenses(rows,dests,q);
-    options(dest,[["","Toutes les destinations"],...destinations.map(d=>[destKey(d),d.name+" ("+byQuery.filter(e=>e.destination_id===d.id).length+")"])],"destination");
-    q.destination=view.destination;const byDest=M.filterExpenses(rows,dests,q);
-    options(cat,[["","Toutes les catégories"],...Object.entries(reservationKinds).map(([v,t])=>[v,t+" ("+byDest.filter(e=>e.category===v).length+")"])],"category");
-    q.category=view.category;const byCat=M.filterExpenses(rows,dests,q);
-    options(currency,[["","Toutes les devises"],...Array.from(new Set(rows.map(e=>e.currency).filter(Boolean))).sort().map(v=>[v,v+" ("+byCat.filter(e=>e.currency===v).length+")"])],"currency");
-    q.currency=view.currency;const byCur=M.filterExpenses(rows,dests,q);
-    options(payment,[["","Tous les paiements"],...Object.entries(paymentLabels).map(([v,t])=>[v,t+" ("+byCur.filter(e=>M.expensePaymentState(e)===v).length+")"])],"payment");link.value=view.link;
-    for(const [id,chip] of categoryChips)chip.setAttribute("aria-pressed",String(id===view.category));const found=M.filterExpenses(rows,dests,view),active=Boolean(view.query||view.destination||view.category||view.currency||view.payment||view.link);results.replaceChildren();results.append(make("p",found.length+" dépense(s) sur "+rows.length));if(active)totalCard(results,found,"Sous-total filtré");if(!found.length)results.append(make("p","Aucune dépense correspondant aux filtres."));
-    for(const d of destinations){if(view.destination&&view.destination!==destKey(d))continue;const expenses=found.filter(e=>e.destination_id===d.id);if(active&&!expenses.length&&!(view.destination&&view.category))continue;const group=make("section");group.className="panel";group.append(make("h3",d.name));for(const [category,label] of Object.entries(reservationKinds)){if(view.category&&view.category!==category)continue;const items=expenses.filter(e=>e.category===category);if(active&&!items.length&&!view.category)continue;const sub=make("details"),key=destKey(d)+":"+category;sub.open=view.groups.has(key)||active||items.some(e=>e.id===view.focus);sub.ontoggle=()=>{if(sub.isConnected){if(sub.open)view.groups.add(key);else view.groups.delete(key)}};sub.append(make("summary",label+" · "+items.length));for(const e of items){const item=make("details");item.className="expense";item.dataset.expenseId=e.id;item.open=view.opened.has(e.id)||e.id===view.focus;item.ontoggle=()=>{if(item.isConnected){if(item.open)view.opened.add(e.id);else view.opened.delete(e.id)}};const txt=make("summary",e.title+" · "+expenseSummary(e));item.append(txt,make("p",paymentLabels[M.expensePaymentState(e)]+" · "+(e.event_id?"Réservation associée":"Dépense indépendante")));item.append(button("Modifier",()=>{view.focus=e.id;showEdit(row,e)}));if(e.event_id)item.append(button("Réservation associée",()=>{view.focus=e.id;showExpenseReservation(row,e)}));else if(e.source_id===null)item.append(button("Relier à une réservation",()=>{view.focus=e.id;showExpenseReservation(row,e)}));sub.append(item)}sub.append(button("+ Ajouter une dépense",()=>showAddExpense(row,d.id,category,dests)));group.append(sub)}results.append(group)}
-    if(view.focus){const id=view.focus,target=[...results.querySelectorAll("[data-expense-id]")].find(x=>x.dataset.expenseId===id);view.focus=null;if(target){target.open=true;target.scrollIntoView({block:"center"})}else if(rows.some(x=>x.id===id)){results.prepend(button("La dépense modifiée est masquée : l’afficher",()=>{Object.assign(view,{query:"",destination:"",category:"",currency:"",payment:"",link:"",focus:id});search.value="";draw()}))}}
+   const lines=[["paid","Déjà payé"],["due","Reste à payer confirmé"],["unknown","Paiement à vérifier"]];
+   function totalCard(parent,{totals,missing},title,recorded=false){
+    const card=make("section");card.className="panel budget-card budget-summary-new";
+    if(recorded)card.classList.add("budget-recorded");
+    card.append(make("h3",title));
+    if(!totals.length)card.append(make("p","Aucun montant renseigné."));
+    for(const v of totals){
+     const block=make("div"),amounts=make("div"),bar=make("div");
+     block.className="budget-currency-block";block.dataset.currency=v.currency;
+     block.append(make("small",(recorded?"TOTAL ENREGISTRÉ":"SOUS-TOTAL")+" · "+v.currency),make("strong",money(v.total,v.currency)));
+     amounts.className="budget-summary-lines";bar.className="budget-payment-bar";bar.setAttribute("aria-hidden","true");
+     for(const [key,label] of lines){
+      const line=make("div"),segment=make("span");
+      line.className="budget-line "+key;line.append(make("span",label),make("b",money(v[key],v.currency)));amounts.append(line);
+      segment.className=key;segment.style.width=(v.total?100*v[key]/v.total:0)+"%";bar.append(segment);
+     }
+     block.append(amounts,bar);card.append(block);
+    }
+    card.append(make("small",missing+" dépense(s) sans montant."));
+    parent.append(card);
    }
-   search.oninput=()=>{view.query=search.value;draw()};for(const [control,key] of [[dest,"destination"],[cat,"category"],[currency,"currency"],[payment,"payment"],[link,"link"]])control.onchange=()=>{view[key]=control.value;draw()};draw();
-  }catch(e){if(turn===version)list.textContent=e.message||"Budget indisponible."}
+   const categoryBar=make("div"),chips=[];
+   categoryBar.className="budget-category-bar";categoryBar.setAttribute("role","group");
+   categoryBar.setAttribute("aria-label","Filtrer le budget par catégorie");
+   for(const [id,label,icon] of [["","Tout",""],...categories]){
+    const chip=button("",()=>{view.category=id;if(id)view.groups.set(id,true);draw()});
+    chip.className="budget-category-chip";
+    if(icon)chip.append(glyph(icon));
+    chip.append(make("span",id==="other"?"Autres":label));chips.push([id,chip]);categoryBar.append(chip);
+   }
+   const recorded=M.expenseTotals(rows);
+   content.append(categoryBar);totalCard(content,recorded,"Budget global",true);
+   const heading=make("h3","Dépenses par catégorie");heading.className="budget-section-heading";
+   const filters=make("details"),fields=make("div");
+   filters.className="panel budget-extra";fields.className="budget-filter-fields";filters.open=view.filtersOpen;
+   filters.append(make("summary","Rechercher, filtrer"),fields);
+   filters.ontoggle=()=>{if(filters.isConnected)view.filtersOpen=filters.open};
+   const search=input(fields,"Recherche","search",view.query,{placeholder:"Rechercher une dépense…"});
+   const dest=selectField(fields,"Destination",[]),cat=selectField(fields,"Catégorie",[]),currency=selectField(fields,"Devise",[]);
+   const payment=selectField(fields,"Paiement",[]),link=selectField(fields,"Rattachement",[["","Tous"],["linked","Avec réservation"],["free","Sans réservation"]]);
+   const resetFilters=()=>{Object.assign(view,{query:"",destination:"",category:"",currency:"",payment:"",link:""});search.value=""};
+   fields.append(button("Tout afficher / réinitialiser",()=>{resetFilters();draw()}));
+   const count=make("small"),actions=make("div"),results=make("div"),groups=make("div");
+   count.setAttribute("aria-live","polite");actions.className="budget-group-actions";results.className="budget-filtered-results";
+   function expand(open){for(const group of groups.querySelectorAll(".budget-category-group")){view.groups.set(group.dataset.category,open);group.open=open}}
+   actions.append(button("Tout déplier",()=>expand(true)),button("Tout replier",()=>expand(false)));
+   content.append(heading,filters,count,actions,results,groups);
+
+   const advanced=make("details");advanced.className="panel budget-extra";
+   advanced.append(make("summary","Gérer le budget"),button("Planning",()=>showPlanning(row)),
+    button("+ Destination",()=>showAddDestination(row)),button("Compléter le budget automatique",()=>showRegenerate(row)));
+   const audit=make("details");audit.className="panel budget-extra";
+   audit.append(make("summary","Contrôle détaillé des totaux"));
+   const allCategories=new Map(categories.map(([id])=>[id,M.expenseTotals(rows.filter(e=>e.category===id))]));
+   for(const v of recorded.totals){
+    const table=make("table"),head=make("thead"),headerRow=make("tr"),body=make("tbody");
+    table.className="budget-audit-table";
+    table.append(make("caption","Montants en "+v.currency),head,body);head.append(headerRow);
+    for(const label of ["Catégorie","Total","Payé","À régler","À vérifier"]){
+     const cell=make("th",label);cell.scope="col";headerRow.append(cell);
+    }
+    for(const [id,label] of [...categories,["","Budget global"]]){
+     const value=id?allCategories.get(id).totals.find(x=>x.currency===v.currency):v;
+     const row=make("tr"),name=make("th",label);name.scope="row";row.append(name);
+     for(const amount of [value?.total,value?.paid,value?.due,value?.unknown])row.append(make("td",amount===undefined?"—":number(amount)));
+     body.append(row);
+    }
+    const scroll=make("div");scroll.className="budget-audit-scroll";scroll.append(table);audit.append(scroll);
+   }
+   if(!recorded.totals.length)audit.append(make("p","Aucun montant renseigné."));
+   if(recorded.missing){
+    audit.append(make("h4","Dépenses sans montant"));
+    const missing=make("ul");
+    for(const e of rows.filter(e=>M.expensePaymentState(e)==="missing"))missing.append(make("li",e.title));
+    audit.append(missing);
+   }
+
+   const tools=make("details");tools.className="panel budget-extra budget-tools";
+   tools.append(make("summary","Convertisseur, taux et export CSV"));
+   const home=accountSettings().homeCurrency;
+   const foreign=[...new Set([row.currency,...dests.map(d=>d.currency),...rows.map(e=>e.currency),"EUR","USD"].map(M.fxCurrency))]
+    .filter(code=>code&&code!==home);
+   const rateCurrency=selectField(tools,"Devise à convertir",foreign.map(c=>[c,c]));
+   tools.append(button("Ouvrir le convertisseur et consulter le taux",()=>LabConverter.open(rateCurrency.value,home)));
+   const exportAll=button("Exporter le budget complet (CSV)",()=>exportCsv(rows));
+   const exportVisible=button("Exporter la liste filtrée (CSV)",()=>exportCsv(visible));
+   const exportStatus=status(tools,"");exportAll.disabled=!rows.length;
+   tools.append(exportAll,exportVisible,exportStatus);
+   content.append(advanced,audit,tools);
+
+   let visible=[],exporting=false;
+   function exportCsv(selected){
+    if(!selected.length||exporting)return;
+    const field=value=>{
+     const text=String(value??"");
+     return '"'+(/^[\s]*[=+\-@\t\r]/.test(text)?"'":"")+text.replace(/"/g,'""')+'"';
+    };
+    const cells=[["Catégorie","Destination","Libellé","Devise","Montant enregistré","Déjà payé","Reste confirmé","Paiement"]];
+    for(const e of selected){
+     const payment=M.expensePaymentState(e);
+     const due=e.amount!=null&&e.paid_amount!=null?(Math.round(Number(e.amount)*100)-Math.round(Number(e.paid_amount)*100))/100:null;
+     cells.push([names.get(e.category),destinations.get(e.destination_id),e.title,e.currency,e.amount,e.paid_amount,due,paymentLabels[payment]]);
+    }
+    const csv="\ufeff"+cells.map(row=>row.map(field).join(";")).join("\r\n")+"\r\n";
+    const bridge=globalThis.LabBudgetExport;
+    if(globalThis.LabTheme?.postMessage||bridge?.postMessage){
+     if(!bridge?.postMessage){exportStatus.textContent="Export indisponible sur cet appareil.";return}
+     if(new TextEncoder().encode(csv).length>1000000){
+      exportStatus.textContent="Ce budget dépasse la taille autorisée pour un fichier. Filtre la liste pour l’exporter par parties.";
+      return;
+     }
+     exporting=true;exportAll.disabled=exportVisible.disabled=true;exportStatus.textContent="";
+     function done(result){
+      exporting=false;exportAll.disabled=!rows.length;exportVisible.disabled=!visible.length;
+      exportStatus.textContent=result==="ok"?"Budget CSV enregistré.":result==="cancelled"?"Export annulé.":"Le fichier CSV n’a pas pu être enregistré.";
+     }
+     const id=crypto.randomUUID();
+     bridge.onmessage=event=>{
+      const [responseId,result]=String(event.data).split(":");
+      if(responseId===id)done(result);
+     };
+     try{bridge.postMessage(JSON.stringify({id,csv}))}catch{done("error")}
+     return;
+    }
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),download=make("a");
+    download.href=url;download.download="budget-voyage.csv";document.body.append(download);download.click();download.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+   }
+   function options(select,items,key){
+    select.replaceChildren();
+    for(const [value,label] of items){const option=make("option",label);option.value=value;select.append(option)}
+    if(!items.some(([id])=>id===view[key]))view[key]="";
+    select.value=view[key];
+   }
+   function draw(){
+    const q={query:view.query},byQuery=M.filterExpenses(rows,dests,q);
+    options(dest,[["","Toutes les destinations"],...[...destinations].map(([id,name])=>[
+     id===null?"general":id,name+" ("+byQuery.filter(e=>e.destination_id===id).length+")"
+    ])],"destination");
+    q.destination=view.destination;const byDest=M.filterExpenses(rows,dests,q);
+    options(cat,[["","Toutes les catégories"],...categories.map(([id,label])=>[id,label+" ("+byDest.filter(e=>e.category===id).length+")"])],"category");
+    q.category=view.category;const byCat=M.filterExpenses(rows,dests,q);
+    const codes=[...new Set(rows.map(e=>e.currency).filter(Boolean))].sort();
+    options(currency,[["","Toutes les devises"],...codes.map(code=>[code,code+" ("+byCat.filter(e=>e.currency===code).length+")"])],"currency");
+    q.currency=view.currency;const byCur=M.filterExpenses(rows,dests,q);
+    options(payment,[["","Tous les paiements"],...Object.entries(paymentLabels).map(([v,label])=>[
+     v,label+" ("+byCur.filter(e=>M.expensePaymentState(e)===v).length+")"
+    ])],"payment");
+    link.value=view.link;
+    for(const [id,chip] of chips)chip.setAttribute("aria-pressed",String(id===view.category));
+    visible=M.filterExpenses(rows,dests,view);
+    const active=Boolean(view.query||view.destination||view.category||view.currency||view.payment||view.link);
+    exportVisible.hidden=!active;exportVisible.disabled=exporting||!visible.length;
+    count.textContent=visible.length+" dépense(s) sur "+rows.length;
+    results.replaceChildren();groups.replaceChildren();
+    if(active)totalCard(results,M.expenseTotals(visible),"Sous-total filtré");
+    if(!visible.length)results.append(make("p",active?"Aucune dépense correspondant aux filtres.":"Aucune dépense enregistrée."));
+    for(const [id,label,icon] of categories){
+     if(view.category&&view.category!==id)continue;
+     const items=visible.filter(e=>e.category===id);
+     if(active&&!items.length&&!view.category)continue;
+     const {totals,missing}=M.expenseTotals(items),group=make("details"),summary=make("summary"),name=make("span"),labels=make("span");
+     group.className="budget-category-group";group.dataset.category=id;
+     group.open=(view.groups.get(id)??(active&&items.length>0))||items.some(e=>e.id===view.focus);
+     group.ontoggle=()=>{if(group.isConnected)view.groups.set(id,group.open)};
+     name.className="budget-group-name";summary.className="budget-category-summary";
+     labels.append(make("strong",label),make("small",items.length+" dépense(s)"+(missing?" · "+missing+" à renseigner":"")));
+     name.append(glyph(icon),labels);
+     const amounts=make("span"),chevron=make("span","⌄");
+     amounts.className="budget-group-total";chevron.setAttribute("aria-hidden","true");chevron.className="budget-group-chevron";
+     for(const amount of totals.length?totals.map(v=>money(v.total,v.currency)):[items.length?"À renseigner":money(0,row.currency)])amounts.append(make("strong",amount));
+     summary.append(name,amounts,chevron);group.append(summary);
+     const body=make("div");body.className="budget-category-body";group.append(body);
+     if(!items.length)body.append(make("p","Aucune dépense enregistrée."));
+     for(const e of items){
+      const item=make("details"),title=make("summary"),left=make("span"),right=make("span");
+      item.className="expense budget-entry";item.dataset.expenseId=e.id;item.open=view.opened.has(e.id)||e.id===view.focus;
+      item.ontoggle=()=>{if(item.isConnected){if(item.open)view.opened.add(e.id);else view.opened.delete(e.id)}};
+      left.append(make("strong",e.title),make("small",destinations.get(e.destination_id)||"Destination à préciser"));
+      right.append(make("strong",e.amount==null?"À renseigner":money(Math.round(Number(e.amount)*100),e.currency)),
+       make("small",paymentLabels[M.expensePaymentState(e)]));
+      title.append(left,right);
+      item.append(title,make("p",expenseSummary(e)+" · "+(e.event_id?"Réservation associée":"Dépense indépendante")),
+       button("Modifier",()=>{view.focus=e.id;showEdit(row,e)}));
+      if(e.event_id)item.append(button("Réservation associée",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
+      else if(e.source_id===null)item.append(button("Relier à une réservation",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
+      body.append(item);
+     }
+     const target=view.destination&&view.destination!=="general"?view.destination:null;
+     body.append(button("+ Ajouter une dépense",()=>showAddExpense(row,target,id,dests)));groups.append(group);
+    }
+    if(view.focus){
+     const id=view.focus,target=[...groups.querySelectorAll("[data-expense-id]")].find(x=>x.dataset.expenseId===id);view.focus=null;
+     if(target){target.open=true;target.scrollIntoView({block:"center"})}
+     else if(rows.some(x=>x.id===id))results.prepend(button("La dépense modifiée est masquée : l’afficher",()=>{resetFilters();view.focus=id;draw()}));
+    }
+   }
+   search.oninput=()=>{view.query=search.value;draw()};
+   for(const [control,key] of [[dest,"destination"],[cat,"category"],[currency,"currency"],[payment,"payment"],[link,"link"]]){
+    control.onchange=()=>{view[key]=control.value;if(key==="category"&&control.value)view.groups.set(control.value,true);draw()};
+   }
+   draw();
+  }catch(e){if(turn===version)content.textContent=e.message||"Budget indisponible."}
  }
  function showRegenerate(row){const f=writeForm("Compléter le budget automatique",()=>showBudget(row));f.fields.append(make("p","Ajoute uniquement les catégories manquantes de chaque destination. Les dépenses, prix et paiements existants restent inchangés."));f.run(async()=>{const n=await auth.regenerateBudget(row.id);showBudget(row,n+" ligne(s) manquante(s) ajoutée(s).")})}
  async function showAddExpense(row,preferredDestination,preferredCategory,knownDestinations){

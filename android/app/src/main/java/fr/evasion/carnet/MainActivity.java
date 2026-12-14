@@ -6,6 +6,7 @@ import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.webkit.*;
 import android.net.Uri;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -16,6 +17,15 @@ public class MainActivity extends Activity {
  private WebView web;
  private boolean webBackPending;
  private ValueCallback<Uri[]> documentCallback;
+ private static final int BUDGET_EXPORT_REQUEST=802;
+ private static final int BUDGET_EXPORT_MAX_BYTES=1_000_000;
+ private static final class BudgetExport {
+  final String id;
+  final byte[] bytes;
+  final JavaScriptReplyProxy reply;
+  BudgetExport(String id,byte[] bytes,JavaScriptReplyProxy reply){this.id=id;this.bytes=bytes;this.reply=reply;}
+ }
+ private BudgetExport budgetExport;
  private final LabDocumentReader docReader=new LabDocumentReader();
  private final LabAccess deviceAccess=new LabAccess();
  private final java.util.concurrent.atomic.AtomicBoolean pdfBusy=new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -74,6 +84,10 @@ public class MainActivity extends Activity {
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"LabReminders",Collections.singleton("https://appassets.androidplatform.net"),(v,message,origin,main,reply)->{if(!main||!HOME.equals(v.getUrl())||!"https://appassets.androidplatform.net".equals(origin.toString()))return;String raw=message.getData();if(raw==null||raw.length()>16000)return;org.json.JSONObject result=new org.json.JSONObject();try{org.json.JSONObject req=new org.json.JSONObject(raw);result.put("id",req.getString("id"));result.put("status",LabReminderReceiver.handle(this,req));}catch(Exception e){try{result.put("status","error");}catch(Exception ignored){}}reply.postMessage(result.toString());});
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"LabDocumentPdf",Collections.singleton("https://appassets.androidplatform.net"),(v,message,origin,main,reply)->{if(!main||!HOME.equals(v.getUrl())||!"https://appassets.androidplatform.net".equals(origin.toString()))return;String raw=message.getData();if(raw==null||raw.length()>350000)return;new Thread(()->{org.json.JSONObject result=docReader.handle(this,raw);runOnUiThread(()->{if(web!=null)try{reply.postMessage(result.toString());}catch(RuntimeException ignored){}});}).start();});
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"LabDeviceAccess",Collections.singleton("https://appassets.androidplatform.net"),(v,message,origin,main,reply)->{if(!main||!HOME.equals(v.getUrl())||!"https://appassets.androidplatform.net".equals(origin.toString()))return;String raw=message.getData();if(raw==null||raw.length()>18000)return;deviceAccess.handle(this,raw,result->{if(web!=null)try{reply.postMessage(result.toString());}catch(RuntimeException ignored){}});});
+  if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+   WebViewCompat.addWebMessageListener(web,"LabBudgetExport",Collections.singleton("https://appassets.androidplatform.net"),(view,message,origin,main,reply)->{
+    if(main&&HOME.equals(view.getUrl())&&"https://appassets.androidplatform.net".equals(origin.toString()))chooseBudgetFile(message.getData(),reply);
+   });
   web.loadUrl(HOME);
  }
  private static boolean isApprovedPhoto(Uri u){String value=u.toString();return "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg/960px-Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg/800px-Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg/330px-Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(value)||"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg/960px-Khao_Yai%2C_Thailand%2C_Haew_Suwat_Waterfall.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg/960px-%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg/800px-%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg/330px-%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(value)||"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg/960px-%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%88%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B9%81%E0%B8%A1%E0%B9%88%E0%B8%81%E0%B8%B3%E0%B8%9B%E0%B8%AD%E0%B8%87_%E0%B9%80%E0%B8%8A%E0%B8%B5%E0%B8%A2%E0%B8%87%E0%B9%83%E0%B8%AB%E0%B8%A1%E0%B9%88.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Wat_Lok_Moli.jpg/960px-Wat_Lok_Moli.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Wat_Lok_Moli.jpg/800px-Wat_Lok_Moli.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Wat_Lok_Moli.jpg/330px-Wat_Lok_Moli.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/d/de/Wat_Lok_Moli.jpg".equals(value)||"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Wat_Lok_Moli.jpg/960px-Wat_Lok_Moli.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Mu_Ko_Lanta_National_Park.jpg/960px-Mu_Ko_Lanta_National_Park.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Mu_Ko_Lanta_National_Park.jpg/800px-Mu_Ko_Lanta_National_Park.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Mu_Ko_Lanta_National_Park.jpg/330px-Mu_Ko_Lanta_National_Park.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/0/0b/Mu_Ko_Lanta_National_Park.jpg".equals(value)||"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Mu_Ko_Lanta_National_Park.jpg/960px-Mu_Ko_Lanta_National_Park.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Wat_Yan_Nawa.jpg/960px-Wat_Yan_Nawa.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Wat_Yan_Nawa.jpg/800px-Wat_Yan_Nawa.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Wat_Yan_Nawa.jpg/330px-Wat_Yan_Nawa.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/d/d3/Wat_Yan_Nawa.jpg".equals(value)||"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Wat_Yan_Nawa.jpg/960px-Wat_Yan_Nawa.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Pang_Nga_bay.jpg/1280px-Pang_Nga_bay.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Pang_Nga_bay.jpg/960px-Pang_Nga_bay.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Pang_Nga_bay.jpg/800px-Pang_Nga_bay.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Pang_Nga_bay.jpg/330px-Pang_Nga_bay.jpg".equals(value)||"https://upload.wikimedia.org/wikipedia/commons/1/1d/Pang_Nga_bay.jpg".equals(value);}
@@ -107,7 +121,56 @@ public class MainActivity extends Activity {
   if(key==null||u.getQueryParameterNames().size()!=1||!u.getQueryParameterNames().contains(key)||u.getQueryParameters(key).size()!=1)return false;
   String q=u.getQueryParameter(key);return q!=null&&!q.trim().isEmpty()&&q.length()<=400;
  }
- @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==801&&documentCallback!=null){ValueCallback<Uri[]> c=documentCallback;documentCallback=null;Uri u=resultCode==RESULT_OK&&data!=null?data.getData():null;c.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);}}
+ private void chooseBudgetFile(String message,JavaScriptReplyProxy reply){
+  if(message==null)return;
+  String id="";
+  try{
+   // The WebView exports a snapshot only into the destination explicitly chosen by the user.
+   org.json.JSONObject request=new org.json.JSONObject(message);
+   id=request.getString("id");
+   if(!id.matches("[0-9a-f-]{36}"))return;
+   if(budgetExport!=null){reply.postMessage(id+":busy");return;}
+   String csv=request.getString("csv");
+   if(csv.length()>BUDGET_EXPORT_MAX_BYTES||!csv.startsWith("\uFEFF\"Catégorie\";\"Destination\";"))throw new IllegalArgumentException();
+   byte[] bytes=csv.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+   if(bytes.length>BUDGET_EXPORT_MAX_BYTES)throw new IllegalArgumentException();
+   budgetExport=new BudgetExport(id,bytes,reply);
+   android.content.Intent picker=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+   picker.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+   picker.setType("text/csv");
+   picker.putExtra(android.content.Intent.EXTRA_TITLE,"budget-voyage.csv");
+   startActivityForResult(picker,BUDGET_EXPORT_REQUEST);
+  }catch(Exception failure){
+   if(budgetExport!=null&&budgetExport.id.equals(id))budgetExport=null;
+   if(!id.isEmpty())try{reply.postMessage(id+":error");}catch(RuntimeException ignored){}
+  }
+ }
+ private void finishBudgetExport(BudgetExport request,String result){
+  if(budgetExport!=request)return;
+  budgetExport=null;
+  if(web!=null)try{request.reply.postMessage(request.id+":"+result);}catch(RuntimeException ignored){}
+ }
+ @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
+  super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==801&&documentCallback!=null){
+   ValueCallback<Uri[]> callback=documentCallback;documentCallback=null;
+   Uri uri=resultCode==RESULT_OK&&data!=null?data.getData():null;
+   callback.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())?new Uri[]{uri}:null);
+  }
+  if(requestCode!=BUDGET_EXPORT_REQUEST||budgetExport==null)return;
+  BudgetExport request=budgetExport;
+  if(resultCode!=RESULT_OK){finishBudgetExport(request,"cancelled");return;}
+  Uri uri=data==null?null:data.getData();
+  if(uri==null||!"content".equals(uri.getScheme())){finishBudgetExport(request,"error");return;}
+  new Thread(()->{
+   String result="error";
+   try(java.io.OutputStream file=getContentResolver().openOutputStream(uri)){
+    if(file!=null){file.write(request.bytes);result="ok";}
+   }catch(Exception ignored){result="error";}
+   String outcome=result;
+   runOnUiThread(()->finishBudgetExport(request,outcome));
+  },"evasion-budget-export").start();
+ }
  @Override public void onBackPressed(){navigateBack();}
  private void navigateBack(){
   if(webBackPending||isFinishing())return;
@@ -124,5 +187,5 @@ public class MainActivity extends Activity {
  }
  private void confirmExit(){new android.app.AlertDialog.Builder(this).setMessage("Quitter Évasion ?").setNegativeButton("Annuler",null).setPositiveButton("Quitter",(dialog,which)->finish()).show();}
  @Override protected void onStop(){docReader.close();super.onStop();}
- @Override protected void onDestroy(){deviceAccess.stop();docReader.close();if(web!=null){web.destroy();web=null;}super.onDestroy();}
+ @Override protected void onDestroy(){budgetExport=null;deviceAccess.stop();docReader.close();if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
