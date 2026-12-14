@@ -18,3 +18,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-13 — Validation consolidée des parcours de visites à l’étape 5/5 et de leur ordre dans Mon voyage.
 
 2026-12-14 — Vérifications Chromium et Android du candidat de staging avec diagnostics Sandbox et sources d’activités. La validation authentifiée sur l’APK reste une étape distincte.
+
+2026-12-14 — Relance du candidat après le refus du dépôt APT Microsoft sur l’image CI. Dépendances Chromium installées depuis les sources Ubuntu du runner.
