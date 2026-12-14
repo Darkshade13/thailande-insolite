@@ -28,3 +28,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-14 — Validation cumulative du Budget, des Transports et de la Checklist V19.19, avec préparatifs personnalisés dans le carnet chiffré.
 
 2026-12-14 — Validation du candidat après correction de la reprise des brouillons du Concepteur au-delà de six étapes, avec tests cumulatifs Chromium et Android.
+
+2026-12-14 — Validation du candidat après contrôle des 30 nuits par étape en Sandbox. Tests de création du voyage au-delà de cette durée et régressions Chromium et Android.
