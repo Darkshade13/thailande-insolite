@@ -16,3 +16,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-13 — Relance du contrôle Android. Le thème natif affiche les libellés Annuler et Quitter en capitales dans l’arbre d’accessibilité.
 
 2026-12-13 — Validation consolidée des parcours de visites à l’étape 5/5 et de leur ordre dans Mon voyage.
+
+2026-12-14 — Vérifications Chromium et Android du candidat de staging avec diagnostics Sandbox et sources d’activités. La validation authentifiée sur l’APK reste une étape distincte.
