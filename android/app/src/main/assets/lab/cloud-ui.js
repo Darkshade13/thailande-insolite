@@ -298,6 +298,7 @@
   const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:profile.budget_currency}).format(n);
   const targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
   let plan=null,adopted=false,opened=false,pending=false,selected=[];
+  onDates.setLiveHotels?.([]);
 
   function gallery(card,hotel,featured){
    const host=make("div");host.className="verified-hotel-gallery";card.append(host);
@@ -335,6 +336,7 @@
   function render(){
    results.replaceChildren();
    if(!plan)return;
+   onDates.setLiveHotels?.(adopted?selected:[]);
    const shifted=plan.offset!==0;
    if(shifted){
     const first=plan.legs[0],last=plan.legs.at(-1),range=dates(first.checkin,last.checkout);
@@ -363,6 +365,7 @@
     function choose(hotel){
      if(!adopted||!guard())return;
      selected[i]=selected[i]?.id===hotel.id?null:hotel;
+     onDates.setLiveHotels?.(selected);
      for(const [offer,control] of choices){
       const active=selected[i]?.id===offer.id;
       control.setAttribute("aria-pressed",String(active));control.textContent=active?"Hôtel retenu":"Retenir cet hôtel";
@@ -438,7 +441,7 @@
    const ages=Array.from({length:profile.children},(_,i)=>
     input(form,"Âge de l’enfant "+(i+1)+" pendant le séjour","number",session.ages[i]??"",{min:"0",max:"17",step:"1"}));
    function reset(){
-    plan=null;adopted=false;selected=[];results.replaceChildren();onDates(0);
+    plan=null;adopted=false;selected=[];results.replaceChildren();onDates(0);onDates.setLiveHotels?.([]);
     session.nationality=nationality.value.trim().toUpperCase();
     session.ages=ages.map(field=>field.value);
    }
@@ -518,6 +521,7 @@
    block.className="designer-stay-summary";
    block.append(make("h4",stage.name+" · "+stage.nights+" nuit(s)"));
    if(plan.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
+   else if(liveHotels&&choices[index].liveHotel)block.append(make("p","Hébergement proposé · "+choices[index].liveHotel.name));
    else if(plan.hotel)block.append(make("p","Hébergement proposé · "+plan.hotel.title));
    else if(automatic&&!liveHotels)block.append(make("p",choices[index].ready
     ?"Aucun hébergement présélectionné."
@@ -551,7 +555,7 @@
  }
  summary();
  const options=make("details");options.append(make("summary","Modifier les choix par étape"));
- if(automatic)parent.append(preview,options);
+ if(automatic)parent.append(options,preview);
  const stagesParent=automatic?options:parent;
  function manualSearchLinks(parent,stage){
   const destination=[M.cityBase(stage.name),stage.country].filter(Boolean).join(" ");
@@ -612,14 +616,14 @@
   if(guard()&&section.isConnected){statusLine.textContent="Recherche indisponible.";retry.hidden=false}
  }finally{
   retry.disabled=false;
-  if(guard()&&section.isConnected){pick.ready=true;summary()}
+  if(guard()&&section.isConnected){pick.ready=true;if(automatic&&choices.every(x=>x.ready)&&choices.every(x=>!x.hotel&&!x.liveHotel&&!x.activities.length))options.open=true;summary()}
  }
  }
  retry.hidden=true;
  setTimeout(()=>{if(guard()&&section.isConnected)load()},index*200);
  }
  if(!automatic)parent.append(preview);
- return offset=>{
+ const updateDates=offset=>{
   for(const [i,stage] of stages.entries()){
    const {arrival,departure}=originalDates[i];
    if(!M.validDate(arrival)||!M.validDate(departure))continue;
@@ -628,6 +632,8 @@
   }
   summary();
  };
+ updateDates.setLiveHotels=hotels=>{for(const [i,choice] of choices.entries())choice.liveHotel=hotels[i]||null;summary()};
+ return updateDates;
  }
  function designerPendingKey(id){const account=auth.localAccountId();return account?"evasion-designer-pending-v1:"+account+":"+id:null}
  function readDesignerPending(id){try{const key=designerPendingKey(id),raw=key&&JSON.parse(localStorage.getItem(key)||"null");return Array.isArray(raw)&&raw.length<=78?raw:[]}catch{return []}}

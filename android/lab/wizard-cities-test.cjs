@@ -447,6 +447,12 @@ const fake={
   assert(await hotels.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".designer-programme"))&Node.DOCUMENT_POSITION_FOLLOWING)));
   await hotels.getByRole("button",{name:"Adopter ces dates",exact:true}).click();
   await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  const summary=page.locator(".designer-programme");
+  await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).waitFor();
+  await featured.getByRole("button",{name:"Hôtel retenu",exact:true}).click();
+  assert.equal(await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).count(),0);
+  await featured.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
+  await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).waitFor();
   await hotels.getByText("Autres hôtels disponibles",{exact:true}).click();
   await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).waitFor();
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
