@@ -484,9 +484,18 @@ const placePatterns={
  food:/\b(marche alimentaire|food market|marche aux poissons|fish market)\b/
 };
 function classifyPlace(p){const desc=searchText(p?.description),title=searchText(p?.title);if(!desc||/\b(ancienne|ancien|former|demoli|demolished|disparu|closed|ferme definitivement|projet|proposed|fictional|homonymie|disambiguation|liste de|list of|personnalite|person|acteur|actor|film|roman|novel|entreprise|company|gare|station|aeroport|airport|hopital|hospital|ecole|school|universite|university|quartier|district|commune|municipality)\b/.test(desc))return [];return Object.entries(placePatterns).filter(([,re])=>re.test(desc)||(/\b(site|lieu|place|edifice|building|attraction|parc|park)\b/.test(desc)&&re.test(title))).map(([k])=>k)}
+function currentPlaceCatalogue(raw,location,radius,now,tolerance=0){
+ if(raw?.status!=="ok"||!geoPoint(location)||!Number.isFinite(raw.latitude)||!Number.isFinite(raw.longitude)||
+  Math.abs(raw.latitude-location.latitude)>tolerance||Math.abs(raw.longitude-location.longitude)>tolerance||
+  raw.radiusMeters!==radius||!Array.isArray(raw.places))return false;
+ const observed=Date.parse(raw.observedAt);
+ return Number.isFinite(observed)&&observed<=now+60000&&now-observed<=86400000;
+}
+function currentWikiPlaces(raw,location,now){
+ return raw?.source==="Wikipedia"&&["fr","en"].includes(raw.language)&&currentPlaceCatalogue(raw,location,10000,now,0.00001);
+}
 function normalizeDiscoveredPlaces(raw,location,profile={},now=Date.now()){
- if(!raw||raw.status!=="ok"||raw.source!=="Wikipedia"||!["fr","en"].includes(raw.language)||!geoPoint(location)||!Number.isFinite(raw.latitude)||!Number.isFinite(raw.longitude)||Math.abs(raw.latitude-location.latitude)>0.00001||Math.abs(raw.longitude-location.longitude)>0.00001||raw.radiusMeters!==10000||!Array.isArray(raw.places))return [];
- const observed=Date.parse(raw.observedAt);if(!Number.isFinite(observed)||observed>now+60000||now-observed>86400000)return [];
+ if(!currentWikiPlaces(raw,location,now))return [];
  const seen=new Set(),interests=Array.isArray(profile.interests)?profile.interests:[];
  return raw.places.slice(0,40).map(p=>{if(!p||typeof p.id!=="string"||!/^\d+$/.test(p.id)||typeof p.title!=="string"||!p.title.trim()||p.title.length>200||typeof p.description!=="string"||!geoPoint(p)||p.sourceUrl!=="https://"+raw.language+".wikipedia.org/?curid="+p.id)return null;const km=geoDistance(location,p),tags=classifyPlace(p);if(km===null||km>10.1||!tags.length||seen.has(searchText(p.title)))return null;seen.add(searchText(p.title));const matched=tags.filter(x=>interests.includes(x));return {id:raw.language+":"+p.id,title:p.title,description:p.description,latitude:p.latitude,longitude:p.longitude,distanceKm:Math.round(km*10)/10,tags,matched,source:"Wikipedia",sourceUrl:p.sourceUrl,observedAt:raw.observedAt,confirmed:false}}).filter(Boolean).sort((a,b)=>b.matched.length-a.matched.length||a.distanceKm-b.distanceKm||a.title.localeCompare(b.title,"fr"));
 }
@@ -1057,7 +1066,21 @@ function mergeDesignerSources(osm,wiki,loc,profile={},now=Date.now(),wikidata=nu
   ? normalizeDestinationHighlights(highlights,loc,profile,now).activities.filter(p=>geoDistance(loc,p)<=5.1)
   : [];
  const activities=(primary.length?primary:mergePlaceCandidates(fallback)).map(p=>({...p,kind:"activity",type:p.type||"Site documenté",price:null}));
- const hotels=base.hotels.slice();for(const p of [...wikiHotels,...normalizeWikidataHotels(wikidata,loc,now)]){const match=hotels.find(x=>searchText(x.title)===searchText(p.title)&&geoDistance(x,p)<=.25);if(match){match.articleTitle=p.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(p)]})}else hotels.push(p)}return {...base,status:base.status==="ok"||activities.length||hotels.length?"ok":base.status,partial:base.status!=="ok"||base.partial===true||fallback.length>0,hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
+ const sourceStates=[
+  base.status==="ok"&&base.partial?"unavailable":base.status,
+  currentWikiPlaces(wiki,loc,now)?"ok":wiki?.status==="limited"?"limited":"unavailable",
+  currentHighlights(highlights,loc,now)?"ok":highlights?.status==="limited"?"limited":"unavailable"
+ ];
+ const activityStatus=activities.length?"found":sourceStates.every(state=>state==="ok")?"empty"
+  :sourceStates.includes("ok")?"partial":sourceStates.includes("limited")?"limited":"unavailable";
+ const hotels=base.hotels.slice();
+ for(const place of [...wikiHotels,...normalizeWikidataHotels(wikidata,loc,now)]){
+  const match=hotels.find(x=>searchText(x.title)===searchText(place.title)&&geoDistance(x,place)<=.25);
+  if(match){match.articleTitle=place.title;match.evidence=placeEvidence({evidence:[...placeEvidence(match),...placeEvidence(place)]})}
+  else hotels.push(place);
+ }
+ return {...base,status:base.status==="ok"||activities.length||hotels.length?"ok":base.status,
+  partial:base.status!=="ok"||base.partial===true||fallback.length>0,activityStatus,hotels:hotels.slice(0,30),activities:activities.slice(0,18)};
 }
 
 const designerHotelTypes={hotel:"Hôtel",resort:"Resort",guest_house:"Maison d’hôtes",hostel:"Auberge",apartment:"Appartement",motel:"Motel"};
@@ -1077,11 +1100,13 @@ function normalizeDesigner(raw,loc,profile={},now=Date.now()){
  return {status:"ok",partial:raw.partial===true,hotels:distinct(hotels).slice(0,30),activities:distinct(activities).slice(0,18)};
 }
 // Destination discovery accepts structured, geographically bounded POIs only; never article prose.
+function currentHighlights(raw,loc,now){
+ return raw?.kind==="highlights"&&["Wikidata","OpenStreetMap"].includes(raw.source)&&currentPlaceCatalogue(raw,loc,10000,now);
+}
 function normalizeDestinationHighlights(raw,loc,profile={},now=Date.now()){
  const empty={status:raw?.status==="limited"?"limited":raw?.status==="unavailable"?"unavailable":"empty",activities:[]};
  if(raw?.kind==="designer")return normalizeDesigner(raw,loc,profile,now);
- if(!raw||raw.status!=="ok"||!["Wikidata","OpenStreetMap"].includes(raw.source)||raw.kind!=="highlights"||raw.radiusMeters!==10000||!geoPoint(loc)||raw.latitude!==loc.latitude||raw.longitude!==loc.longitude||!Array.isArray(raw.places))return empty;
- const time=Date.parse(raw.observedAt);if(!Number.isFinite(time)||time>now+60000||now-time>86400000)return empty;
+ if(!currentHighlights(raw,loc,now))return empty;
  const types={museum:["culture","Musée"],gallery:["culture","Galerie"],monument:["culture","Monument"],castle:["culture","Château ou fort"],archaeological_site:["culture","Site archéologique"],attraction:["culture","Site touristique"],mosque:["culture","Mosquée"],church:["culture","Édifice religieux"],viewpoint:["culture","Point de vue"],park:["nature","Parc"],garden:["nature","Jardin"],nature_reserve:["nature","Réserve naturelle"],beach:["beach","Plage"],zoo:["family","Parc animalier"],aquarium:["family","Aquarium"],theme_park:["family","Parc de loisirs"],marketplace:["shopping","Marché"]};
  const interests=Array.isArray(profile.interests)?profile.interests:[],seen=new Set(),activities=[];
  for(const x of raw.places.slice(0,80)){

@@ -101,4 +101,63 @@ assert.deepEqual(florenceResult.drafts.map(x=>[x.day,x.sourceUrl]),[
  ["2099-01-16","https://www.wikidata.org/wiki/Q10"]
 ]);
 console.log("PASS: thirteen nights in Florence use sourced fallback visits when the primary catalogue is empty.");
+await page.evaluate(()=>{
+ const city=LabModel.exactCity({name:"Florence",countryCode:"IT"});
+ const stage={...city,id:"florence-health",nights:13,arrival:"2099-01-15",departure:"2099-01-28"};
+ const panel=document.createElement("section");panel.id="florence-health";document.body.append(panel);
+ window.renderFlorenceHealth=mode=>{
+  designerCache.clear();
+  const data=(kind,latitude,longitude,places=[])=>({status:"ok",kind,latitude,longitude,places,observedAt:new Date().toISOString(),
+   source:kind==="designer"?"OpenStreetMap":"Wikidata",radiusMeters:kind==="designer"?5000:10000});
+  window.florenceHotelCalls=0;
+  auth.discoverWikidataHotels=async()=>{
+   window.florenceHotelCalls++;
+   return mode==="slow"?new Promise(()=>{}):null;
+  };
+  auth.discoverPlaces=async(latitude,longitude)=>{
+   if(mode!=="empty")throw Error("Wikipedia fixture unavailable");
+   return {...data(null,latitude,longitude),source:"Wikipedia",language:"fr",radiusMeters:10000};
+  };
+  auth.discoverExperiences=async(latitude,longitude,kind)=>{
+   if(mode==="empty"||(mode==="partial"&&kind==="designer"))return data(kind,latitude,longitude);
+   if(mode==="slow"&&kind==="highlights"){
+    await new Promise(resolve=>{window.releaseFlorenceHighlights=resolve});
+    return data(kind,latitude,longitude,[{id:"Q20",title:"Galerie fictive après attente",tag:"gallery",latitude,longitude,
+     sourceUrl:"https://www.wikidata.org/wiki/Q20"}]);
+   }
+   return {status:"unavailable",places:[]};
+  };
+  designerPanel(panel,[stage],{...profile,autoDesigner:true,requireLiveHotels:true,hotelProviderMode:"sandbox"},()=>true,[{hotel:null,activities:[]}]);
+ };
+});
+const florenceHealth=page.locator("#florence-health");
+for(const [mode,message] of [
+ ["empty","Les sources consultées n’ont renvoyé aucune activité compatible."],
+ ["unavailable","Les sources d’activités sont momentanément indisponibles."],
+ ["partial","Aucune activité trouvée dans les sources accessibles. La recherche est partielle."]
+]){
+ await page.evaluate(mode=>window.renderFlorenceHealth(mode),mode);
+ await florenceHealth.getByText("0 activité(s) proposées",{exact:true}).waitFor({timeout:5000});
+ assert.equal(await florenceHealth.locator(".designer-stay-summary").getByText(message,{exact:true}).count(),1);
+}
+await page.evaluate(()=>window.renderFlorenceHealth("slow"));
+await florenceHealth.getByText(/Préparation en cours/).waitFor();
+await page.waitForFunction(()=>typeof window.releaseFlorenceHighlights==="function",undefined,{timeout:5000});
+assert.equal(await florenceHealth.locator(".designer-stay-summary").getByText(/aucune activité compatible|momentanément indisponibles/).count(),0);
+assert.equal(await page.evaluate(()=>window.florenceHotelCalls),0,"the Sandbox wizard must not wait for an unused hotel catalogue");
+await page.evaluate(()=>window.releaseFlorenceHighlights());
+await florenceHealth.getByText("1 activité(s) proposées",{exact:true}).waitFor({timeout:5000});
+assert.equal(await florenceHealth.getByText("Galerie fictive après attente",{exact:true}).count()>=1,true);
+assert.equal(await florenceHealth.getByRole("heading",{name:"Florence · 13 nuit(s)"}).count(),1);
+await florenceHealth.getByText("Modifier les choix par étape",{exact:true}).click();
+await page.evaluate(()=>{
+ auth.discoverExperiences=async()=>({status:"unavailable",places:[]});
+ auth.discoverPlaces=async()=>({status:"unavailable",places:[]});
+});
+await florenceHealth.getByRole("button",{name:"Actualiser les propositions",exact:true}).click();
+await florenceHealth.locator(".designer-stay-summary").getByText("Les sources d’activités sont momentanément indisponibles.",{exact:true}).waitFor();
+await florenceHealth.getByText("1 activité(s) proposées",{exact:true}).waitFor();
+assert(await florenceHealth.locator(".designer-stay-summary").getByText("Galerie fictive après attente",{exact:true}).count());
+console.log("PASS: Florence separates empty, partial, unavailable and waiting states, and preserves a sourced visit on outage after refresh.");
+
 }finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs");require("./planning-day-render-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});

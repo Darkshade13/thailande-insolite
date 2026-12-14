@@ -393,8 +393,10 @@
  // Designer selections are suggestions, never confirmed reservations or estimated prices.
  const designerCache=new Map();
  async function designerSearch(loc,profile,guard=()=>true,refresh=false){
-  const account=auth.localAccountId(),key=account+":"+loc.latitude+":"+loc.longitude;
+  const account=auth.localAccountId();
+  const includeHotels=profile.requireLiveHotels!==true;
   if(!account||!M.geoPoint(loc))throw Error("Lieu non identifié.");
+  const key=JSON.stringify([account,loc.latitude,loc.longitude,includeHotels]);
   const current=()=>auth.localAccountId()===account&&guard();
   if(!current())throw Error("Recherche annulée.");
   const merge=entry=>M.mergeDesignerSources(entry.osm,entry.wiki,loc,profile,Date.now(),entry.wikidata,entry.highlights);
@@ -408,7 +410,7 @@
    const [osm,wiki,wikidata]=await Promise.all([
     auth.discoverExperiences(loc.latitude,loc.longitude,"designer").catch(()=>null),
     auth.discoverPlaces(loc.latitude,loc.longitude,language).catch(()=>null),
-    Promise.resolve(auth.discoverWikidataHotels?.(loc.latitude,loc.longitude,language)).catch(()=>null)
+    includeHotels?Promise.resolve(auth.discoverWikidataHotels?.(loc.latitude,loc.longitude,language)).catch(()=>null):null
    ]);
    return {at:Date.now(),osm,wiki,wikidata};
   });
@@ -665,6 +667,13 @@
 
  function designerPanel(parent,stages,profile,guard,choices,onProgress=()=>{}){
  const automatic=profile.autoDesigner,liveHotels=profile.requireLiveHotels;
+ const activityMessages={
+  empty:"Les sources consultées n’ont renvoyé aucune activité compatible.",
+  partial:"Aucune activité trouvée dans les sources accessibles. La recherche est partielle.",
+  limited:"La recherche d’activités est temporairement limitée par une source.",
+  unavailable:"Les sources d’activités sont momentanément indisponibles.",
+  unlocated:"La ville exacte reste à identifier pour chercher des activités."
+ };
  parent.replaceChildren();
  parent.append(make("h3",automatic?"Ton séjour proposé":"Choisis tes hôtels et activités"),
   make("small","Tarifs, horaires et disponibilités non confirmés."));
@@ -687,6 +696,8 @@
    const index=plan.stageIndex,stage=stages[index],block=make("section");
    block.className="designer-stay-summary";
    block.append(make("h4",stage.name+" · "+stage.nights+" nuit(s)"));
+   const activityMessage=activityMessages[choices[index].activityStatus];
+   if(automatic&&activityMessage)block.append(make("p",activityMessage));
    if(plan.existingHotel)block.append(make("p","Hébergement déjà enregistré."));
    else if(plan.hotel)block.append(make("p","Hébergement proposé · "+plan.hotel.title));
    else if(automatic&&!liveHotels)block.append(make("p",choices[index].ready
@@ -745,6 +756,7 @@
  async function load(forceRefresh=false){
   if(!guard()||retry.disabled)return;
   retry.disabled=true;retry.hidden=true;statusLine.textContent="Recherche de lieux réels…";
+  if(pick.ready){pick.ready=false;pick.activityStatus=null;summary()}
   try{
    let loc=M.geoPoint(s)?s:M.exactCity({name:M.cityBase(s.name),timezone:s.timezone,currency:s.currency});
    if(!loc){
@@ -752,11 +764,12 @@
     loc=M.exactCity({...s,name:M.cityBase(s.name)},rows);
    }
    if(!guard()||!section.isConnected)return;
-   if(!loc){statusLine.textContent="Ville exacte non identifiée.";retry.hidden=false;return}
+   if(!loc){pick.activityStatus="unlocated";statusLine.textContent=activityMessages.unlocated;retry.hidden=false;return}
    const found=await designerSearch(loc,profile,guard,forceRefresh);
    if(!guard()||!section.isConnected)return;
+   pick.activityStatus=found.activityStatus;
    if(found.status!=="ok"){
-    statusLine.textContent=found.status==="limited"?"Source temporairement limitée.":"Sources indisponibles.";
+    statusLine.textContent=activityMessages[found.activityStatus];
     retry.hidden=false;return;
    }
  // Chercher aussi autour d’un lieu retenu pour le séjour.
@@ -782,10 +795,11 @@
  const hotelButtons=[],hotelCards=[];const fitNotice=make("small");fitNotice.setAttribute("role","status");hotels.append(fitNotice);refreshHotels=()=>{for(const [p,b] of hotelButtons){const selected=pick.hotel?.id===p.id;b.setAttribute("aria-pressed",String(selected));b.textContent=selected?"✓ Hôtel retenu":"Retenir cet hôtel"}summary();refreshCriteria()};
  for(const p of [...M.rankDesignerHotels(found.hotels,pick.hotelCriteria,pick.activities),...(pick.hotel&&!found.hotels.some(x=>x.id===pick.hotel.id)?[pick.hotel]:[])]){const card=make("article");card.className="designer-option";card.append(make("strong",p.title),make("p",p.type+(p.stars?" · "+p.stars+" étoile(s) renseignée(s) sur la carte":" · catégorie non renseignée")),make("small",[p.pool?"Piscine indiquée":null,p.spa?"Spa indiqué":null,p.accessibility==="yes"?"Accès fauteuil roulant indiqué":p.accessibility==="limited"?"Accessibilité partielle indiquée":null,p.needsCurrentCheck?"Établissement documenté : activité actuelle à vérifier":null,"Prix et disponibilité inconnus"].filter(Boolean).join(" · ")));const b=button("Retenir cet hôtel",()=>{if(s.existingHotel)return;pick.hotel=pick.hotel?.id===p.id?null:p;refreshHotels()});b.disabled=!!s.existingHotel;hotelButtons.push([p,b]);card.append(b);if(target){if(!pick.hotelQuotes)pick.hotelQuotes={};const quote=make("label"),field=make("input"),assessment=make("small");field.type="number";field.min="0";field.max="1000000";field.step="0.01";field.inputMode="decimal";field.value=pick.hotelQuotes[p.id]??"";quote.append(make("span","Tarif total trouvé (EUR, toutes chambres)"),field);const assess=()=>{const q=M.designerQuoteAssessment(field.value,target);assessment.textContent=q.status==="unknown"?"Tarif non renseigné : comparaison impossible.":q.status==="within"?money(q.delta)+" sous l’objectif hébergement.":money(-q.delta)+" au-dessus de l’objectif hébergement.";if(q.amount===null)delete pick.hotelQuotes[p.id];else pick.hotelQuotes[p.id]=q.amount};field.oninput=assess;assess();card.append(quote,assessment)}const fit=make("div");fit.className="designer-hotel-fit";const verify=make("a","Vérifier mes critères pour cet hôtel");verify.className="research-link";verify.rel="noreferrer noopener";verify.referrerPolicy="no-referrer";card.append(fit,verify);hotelCards.push({p,card,fit,verify});designerDetails(card,p,s,{...profile,nearbyActivities:pick.activities});hotels.append(card)}refreshCriteria=()=>{const ranked=M.rankDesignerHotels(hotelCards.map(x=>x.p),pick.hotelCriteria,pick.activities);for(const p of ranked){const entry=hotelCards.find(x=>x.p.id===p.id);if(!entry)continue;const match=M.designerHotelFit(p,pick.hotelCriteria);entry.fit.replaceChildren();entry.fit.hidden=!match.keys.length;for(const [group,title] of [[match.matched,"Indiqué dans les données"],[match.unknown,"À vérifier auprès de l’hôtel"],[match.unmet,"Ne correspond pas au critère"]])if(group.length)entry.fit.append(make("small",title+" : "+group.map(k=>M.designerHotelCriteria[k]).join(", ")));const url=M.designerCriteriaLink(s,p,pick.hotelCriteria);entry.verify.hidden=!url;if(url)entry.verify.href=url;hotels.append(entry.card)}const count=hotelCards.filter(x=>!x.p.needsCurrentCheck&&M.designerHotelFit(x.p,pick.hotelCriteria).allKnown).length;fitNotice.textContent=pick.hotelCriteria.length?(count?count+" hôtel(s) avec tous les critères documentés.":"Aucun hôtel avec tous les critères documentés. Les correspondances partielles restent visibles."):"";if(pick.hotel&&pick.hotelCriteria.length&&!M.designerHotelFit(pick.hotel,pick.hotelCriteria).allKnown)fitNotice.textContent+=" Certains critères restent inconnus pour l’hôtel retenu.";};refreshHotels();refreshCriteria();content.append(hotels);
  }
- const acts=make("details");acts.open=previousActivities?.open??(!profile.autoDesigner||!pick.activities.length);acts.className="designer-options";acts.append(make("summary","Activités et visites"),make("small","Jusqu’à "+limit+" idées pour cette étape selon ton rythme. "+(profile.assignDesignerDates?"Dates proposées sur les journées entières, sans heure imposée. Le reste est présenté sans date.":"Jours et horaires non attribués.")));if(!found.activities.length)acts.append(make("p","Aucun lieu d’activité répertorié dans le rayon de recherche."));
- for(const p of [...found.activities.slice(0,12),...pick.activities.filter(p=>!found.activities.slice(0,12).some(x=>x.id===p.id))]){const card=make("article");card.className="designer-option";const label=make("label"),check=make("input");check.type="checkbox";check.checked=pick.activities.some(x=>x.id===p.id);checks.push([p,check]);label.append(check,make("strong",p.title));card.append(label,make("p",p.type+" · "+p.distanceKm+" km du centre"),make("small",p.matched.length?"Correspond à : "+p.matched.map(x=>M.interestLabels[x]).filter(Boolean).join(", "):"À découvrir"));for(const detail of M.experiencePractical(p).slice(0,2))card.append(make("small",detail));designerDetails(card,p,s,profile);check.onchange=()=>{if(check.checked){if(pick.activities.length>=limit){check.checked=false;statusLine.textContent="Limite d’activités atteinte pour le rythme choisi.";return}if(!pick.activities.some(x=>x.id===p.id))pick.activities.push(p)}else pick.activities=pick.activities.filter(x=>x.id!==p.id);refreshCriteria();summary()};acts.append(card)}content.append(acts);const reset=button("Proposer un séjour pour cette étape",()=>{if(!guard())return;if((pick.hotel||pick.activities.length)&&!confirm("Remplacer uniquement tes choix de cette étape ?"))return;propose();refresh();const visible=new Set(checks.map(([p])=>p.id));if(pick.activities.some(p=>!visible.has(p.id))){load();return}});const clear=button("Retirer toutes les suggestions",()=>{pick.hotel=null;pick.activities=[];refresh()});content.prepend(reset,clear);summary();statusLine.textContent=(liveHotels?"":found.hotels.length+" hébergement(s) et ")+found.activities.length+" idée(s) trouvés."+(found.partial?" · Résultats partiels ; tarifs et disponibilité à vérifier.":"");retry.textContent="Actualiser les propositions";retry.hidden=liveHotels&&!found.partial&&found.activities.length>0;
+ const acts=make("details");acts.open=previousActivities?.open??(!profile.autoDesigner||!pick.activities.length);acts.className="designer-options";acts.append(make("summary","Activités et visites"),make("small","Jusqu’à "+limit+" idées pour cette étape selon ton rythme. "+(profile.assignDesignerDates?"Dates proposées sur les journées entières, sans heure imposée. Le reste est présenté sans date.":"Jours et horaires non attribués.")));
+ for(const p of [...found.activities.slice(0,12),...pick.activities.filter(p=>!found.activities.slice(0,12).some(x=>x.id===p.id))]){const card=make("article");card.className="designer-option";const label=make("label"),check=make("input");check.type="checkbox";check.checked=pick.activities.some(x=>x.id===p.id);checks.push([p,check]);label.append(check,make("strong",p.title));card.append(label,make("p",p.type+" · "+p.distanceKm+" km du centre"),make("small",p.matched.length?"Correspond à : "+p.matched.map(x=>M.interestLabels[x]).filter(Boolean).join(", "):"À découvrir"));for(const detail of M.experiencePractical(p).slice(0,2))card.append(make("small",detail));designerDetails(card,p,s,profile);check.onchange=()=>{if(check.checked){if(pick.activities.length>=limit){check.checked=false;statusLine.textContent="Limite d’activités atteinte pour le rythme choisi.";return}if(!pick.activities.some(x=>x.id===p.id))pick.activities.push(p)}else pick.activities=pick.activities.filter(x=>x.id!==p.id);refreshCriteria();summary()};acts.append(card)}content.append(acts);const reset=button("Proposer un séjour pour cette étape",()=>{if(!guard())return;if((pick.hotel||pick.activities.length)&&!confirm("Remplacer uniquement tes choix de cette étape ?"))return;propose();refresh();const visible=new Set(checks.map(([p])=>p.id));if(pick.activities.some(p=>!visible.has(p.id))){load();return}});const clear=button("Retirer toutes les suggestions",()=>{pick.hotel=null;pick.activities=[];refresh()});content.prepend(reset,clear);summary();statusLine.textContent=activityMessages[found.activityStatus]||
+  (liveHotels?"":found.hotels.length+" hébergement(s) et ")+found.activities.length+" idée(s) trouvés."+(found.partial?" · Résultats partiels ; tarifs et disponibilité à vérifier.":"");retry.textContent="Actualiser les propositions";retry.hidden=liveHotels&&!found.partial&&found.activities.length>0;
  }catch{
-  if(guard()&&section.isConnected){statusLine.textContent="Recherche indisponible.";retry.hidden=false}
+  if(guard()&&section.isConnected){pick.activityStatus="unavailable";statusLine.textContent=activityMessages.unavailable;retry.hidden=false}
  }finally{
   retry.disabled=false;
   if(guard()&&section.isConnected){pick.ready=true;summary()}
