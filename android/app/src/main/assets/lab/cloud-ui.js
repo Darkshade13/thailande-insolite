@@ -333,7 +333,7 @@
        if(!guard())return;
        documented[i]=documented[i]?.id===hotel.id?null:hotel;
        if(documented[i])selected[i]=null;
-       onDates.setDocumentedHotel?.(i,documented[i]);onDates.setLiveHotels?.(adopted?selected:[]);refresh();
+       onDates.setDocumentedHotel?.(i,documented[i]);onDates.setLiveHotels?.(adopted?selected:[]);refresh();if(plan)render();
       });
       controls.push([hotel,choose]);card.append(choose);list.append(card);
      }
