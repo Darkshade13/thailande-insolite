@@ -69,6 +69,11 @@ assert(context.validateAvailability({...liveRequest,stages:[thirtyNights]}));
 assert.equal(context.validateAvailability({...liveRequest,stages:[thirtyOneNights]}),null);
 assert(context.validateAvailability({...liveRequest,stages:[thirtyNights,
  {...liveRequest.stages[1],checkin:thirtyNights.checkout,checkout:thirtyOneNights.checkout}]}));
+const calendarTime=Date.parse("2027-04-14T12:00:00Z");
+const nearHorizon={...liveRequest.stages[0],checkin:"2028-04-09",checkout:"2028-04-15"};
+assert.deepEqual(Array.from(context.validateAvailability({...liveRequest,stages:[nearHorizon]},calendarTime).offsets),[-2,-3]);
+assert.deepEqual(Array.from(context.validateAvailability({...liveRequest,stages:[{...nearHorizon,checkout:"2028-04-20"}]},calendarTime).offsets),[]);
+assert.equal(context.validateAvailability({...liveRequest,stages:[{...nearHorizon,checkin:"2028-05-15",checkout:"2028-05-20"}]},calendarTime),null);
 (async()=>{
  assert.equal((await call({action:"status"},false)).status,401);
  accountEnabled=false;

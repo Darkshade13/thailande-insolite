@@ -526,6 +526,12 @@
   parent.prepend(section);
   const stageRequests=stages.map(stage=>({latitude:stage.latitude,longitude:stage.longitude,checkin:stage.arrival,checkout:stage.departure}));
   const offsets=M.hotelDateOffsets(period,draft,event);
+  const outsideSandboxDates="Dates hors de la période couverte par le fournisseur. Tu peux créer ce voyage sans offre hôtelière.";
+  function sandboxDatesCovered(){
+   const today=new Date().toISOString().slice(0,10),lastDate=M.shift(today,365);
+   return stageRequests.every(stage=>stage.checkout>today&&stage.checkin<=lastDate)&&offsets.some(offset=>
+    M.shift(stageRequests[0].checkin,offset)>=today&&M.shift(stageRequests.at(-1).checkout,offset)<=lastDate);
+  }
   const dateFormat=new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   const showDate=date=>dateFormat.format(new Date(date+"T12:00:00Z"));
   const dates=(from,to)=>showDate(from)+" → "+showDate(to);
@@ -669,6 +675,10 @@
     message.textContent="La vérification des hôtels est limitée à "+maxStageNights+" nuits par étape. Tu peux créer ce voyage sans offre hôtelière.";
     return;
    }
+   if(sandbox&&!sandboxDatesCovered()){
+    message.textContent=outsideSandboxDates;
+    return;
+   }
    if(stageRequests.some(stage=>!M.geoPoint(stage))){
     message.textContent="Localisation exacte indisponible pour une des étapes.";
     return;
@@ -710,6 +720,7 @@
    async function search(){
     if(pending||!guard())return;
     reset();
+    if(sandbox&&!sandboxDatesCovered()){message.textContent=outsideSandboxDates;return}
     const query=request();
     if(!query){message.textContent="Renseigne le code de nationalité et les âges des enfants pour vérifier les chambres.";return}
     pending=true;form.disabled=true;onBusy(true);

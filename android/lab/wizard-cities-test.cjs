@@ -85,7 +85,7 @@ const fake={
     legs:request.stages.map(stage=>({checkin:stage.checkin,checkout:stage.checkout,
      offers:failure==="no-offers"?[]:null,...(failure==="no-offers"?{}:{failure})}))};
   }
-  const offset=request.offsets.includes(1)?1:0;
+  const offset=window.fixtureHotelOffset??(request.offsets.includes(1)?1:0);
   const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
   return {...live,status:"ok",currency:request.currency,offset,observedAt:new Date().toISOString(),
    legs:request.stages.map(stage=>({checkin:shift(stage.checkin),checkout:shift(stage.checkout),
@@ -753,12 +753,15 @@ const fake={
   console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
 
   await page.clock.setFixedTime(new Date("2027-04-14T12:00:00Z"));
-  async function reviewFlorence(returnDay){
+  async function reviewFlorence({returnDay,departDay=15,monthsAhead=0,flexible=false,nextMonth=false}){
    await newTrip();
    await page.getByLabel("Où rêves-tu de partir ?").fill("Florence");
    await page.getByRole("button",{name:"Florence · Italie",exact:true}).click();
-   await page.locator(".calendar .cal-day").nth(14).click();
-   await page.getByRole("button",{name:"Mois suivant",exact:true}).click();
+   if(flexible)await page.getByRole("button",{name:"± 3 jours",exact:true}).click();
+   const monthForward=page.getByRole("button",{name:"Mois suivant",exact:true});
+   for(let i=0;i<monthsAhead;i++)await monthForward.click();
+   await page.locator(".calendar .cal-day").nth(departDay-1).click();
+   if(nextMonth)await monthForward.click();
    await page.locator(".calendar .cal-day").nth(returnDay-1).click();
    await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
    await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").fill("1850");
@@ -773,23 +776,24 @@ const fake={
    });
    await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
   }
-  await reviewFlorence(16);
-  await hotels.getByText(/limitée à 30 nuits par étape/).waitFor();
-  assert.equal(await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).count(),0);
-  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
-  await waitForPage(()=>Boolean(window.testCreatedTrip));
-  const longStay=await page.evaluate(()=>{
+  const submittedFlorence=()=>page.evaluate(()=>{
    const payload=window.testCreatedTrip;
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id))||[];
    return {payload,pending,hotelActions:window.hotelActionsForDuration};
   });
+  await reviewFlorence({returnDay:16,nextMonth:true});
+  await hotels.getByText(/limitée à 30 nuits par étape/).waitFor();
+  assert.equal(await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).count(),0);
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const longStay=await submittedFlorence();
   assert.deepEqual(longStay.hotelActions,[]);
   assert.equal(longStay.payload.p_trip.p_start,"2027-04-15");
   assert.equal(longStay.payload.p_trip.p_end,"2027-05-16");
   assert.equal(longStay.payload.p_preferences.itinerary_draft.stops[0].nights,31);
   assert.equal(longStay.payload.p_preferences.budget,1850);
   assert(longStay.pending.every(item=>item.p_kind!=="hotel"));
-  await reviewFlorence(15);
+  await reviewFlorence({returnDay:15,nextMonth:true});
   await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
   await verifyHotels.click();
   await hotels.getByText("Aucune offre de test compatible pour ces dates et ces chambres.",{exact:true}).waitFor();
@@ -798,5 +802,39 @@ const fake={
   assert.equal(boundary.request.stages[0].checkin,"2027-04-15");
   assert.equal(boundary.request.stages[0].checkout,"2027-05-15");
   console.log("PASS: Sandbox explains the stage limit before a 31-night request, preserves travel creation and allows the 30-night boundary");
+
+  await reviewFlorence({returnDay:20,monthsAhead:13,flexible:true});
+  await hotels.getByText(/Dates hors de la période couverte par le fournisseur/).waitFor();
+  assert.equal(await verifyHotels.count(),0);
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const outside=await submittedFlorence();
+  assert.deepEqual(outside.hotelActions,[]);
+  assert.equal(outside.payload.p_trip.p_mode,"flex");
+  assert.equal(outside.payload.p_trip.p_start,"2028-05-15");
+  assert.equal(outside.payload.p_trip.p_end,"2028-05-20");
+  assert.equal(outside.payload.p_preferences.budget,1850);
+  assert(outside.pending.every(item=>item.p_kind!=="hotel"));
+
+  await reviewFlorence({departDay:9,returnDay:15,monthsAhead:12,flexible:true});
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["sandbox-availability-status"]);
+  await page.evaluate(()=>{window.fixtureHotelOffset=-2});
+  await verifyHotels.click();
+  await hotels.getByText(/Disponibilité trouvée aux dates suivantes/).waitFor();
+  assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
+  await hotels.getByRole("button",{name:"Adopter ces dates",exact:true}).click();
+  await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const inside=await submittedFlorence();
+  const hotelDraft=inside.pending.find(item=>item.p_kind==="hotel");
+  assert.equal(hotelDraft.p_day,"2028-04-07");
+  assert.equal(hotelDraft.p_end_day,"2028-04-13");
+  assert.equal(hotelDraft.p_confirmed,false);
+  assert.equal(inside.payload.p_trip.p_start,"2028-04-09");
+  assert.equal(inside.payload.p_trip.p_end,"2028-04-15");
+  assert.equal(inside.payload.p_preferences.budget,1850);
+  console.log("PASS: trips outside the Sandbox date window can be saved without hotel searches, and a feasible offset keeps the boundary searchable");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
