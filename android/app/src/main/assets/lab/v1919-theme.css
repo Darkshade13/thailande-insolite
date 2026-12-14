@@ -354,9 +354,30 @@ body>header img{width:min(43vw,180px);max-height:54px}
 .documents-panel .document-upload-feedback:empty,.documents-panel>p:empty{margin:0;padding:0}
 .documents-panel .ev170-private-entry>button{min-height:44px}
 
-#onlinePanel .vault-panel .checklist-tasks label{align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ev-screen-control);background:var(--inner)}
-#onlinePanel .vault-panel .checklist-tasks .checklist-progress{font-size:13px;color:var(--muted)}
-#onlinePanel .vault-panel .checklist-completed{padding:0 10px}
+#onlinePanel .checklist-tasks{margin-top:14px}
+.checklist-filters{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+.checklist-filters label,.checklist-editor label{min-width:0;font-size:12px}
+.checklist-filters :is(input,select),.checklist-editor :is(input,textarea){width:100%;min-width:0}
+.checklist-filters :is(input,select){font-size:13px}
+.checklist-overview{padding:10px 12px;margin:8px 0;background:var(--inner);border:1px solid var(--line);border-radius:var(--ev-screen-control)}
+.checklist-overview .checklist-progress{margin:0 0 5px;font-size:13px;color:var(--ink);font-weight:650}
+.checklist-overview progress{display:block;width:100%;height:8px;accent-color:var(--navaccent)}
+.checklist-feedback:empty{display:none}
+.checklist-pending h3{margin:13px 0 6px;font-size:17px}
+.checklist-task{margin:7px 0;padding:10px 12px;background:var(--inner);border:1px solid var(--line);border-radius:var(--ev-screen-card)}
+.checklist-task-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.checklist-task-header h4{font-size:15px;margin:0;min-width:0;overflow-wrap:anywhere}
+.checklist-task-status{flex:none;border:1px solid var(--line);border-radius:999px;padding:3px 7px;font-size:12px;color:var(--ink)}
+.checklist-task[data-completed=true] .checklist-task-status{background:var(--range);border-color:var(--gold)}
+.checklist-task>small{display:block;margin-top:4px;color:var(--muted)}
+.checklist-description{margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#onlinePanel .checklist-task>button,#onlinePanel .checklist-actions button{min-height:44px;margin:5px 0;white-space:normal}
+#onlinePanel .vault-panel .checklist-manage{padding:0 6px;border-color:transparent}
+#onlinePanel .checklist-manage>summary{font-size:13px;color:var(--gold)}
+#onlinePanel .checklist-add>summary{color:var(--gold);font-weight:650}
+#onlinePanel .checklist-tasks summary{cursor:pointer}
+.checklist-editor{display:grid;gap:6px;padding-top:6px}
+.checklist-actions{display:flex;flex-wrap:wrap;gap:7px}
 
 #onlinePanel .account-navigation{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #onlinePanel .account-navigation button{margin:0;min-height:44px}

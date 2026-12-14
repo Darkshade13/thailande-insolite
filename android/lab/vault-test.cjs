@@ -1,1 +1,14 @@
-const assert=require("node:assert/strict");globalThis.crypto=require("node:crypto").webcrypto;const V=require("../app/src/main/assets/lab/vault.js");(async()=>{const account="abcdef01-1234-4234-8234-123456789abc",trip="12345678-1234-4234-8234-123456789abc",key=V.scope(account,trip),pass="phrase secrète longue",data={v:1,snapshot:{trip:{title:"PRIVATE"},events:[],expenses:[],stages:[]},docs:[],checked:[]};const raw=await V.seal(key,pass,data);assert(!raw.includes("PRIVATE"));assert.deepEqual(await V.open(key,pass,raw),data);await assert.rejects(V.open(key,"wrong password 123",raw));await assert.rejects(V.open(V.scope(account,"12345678-1234-4234-8234-123456789abd"),pass,raw));assert.equal(V.documentType(new Uint8Array([37,80,68,70,45])),"application/pdf");assert.equal(V.documentType(new Uint8Array([60,115,99,114,105,112,116])),null);assert(V.checklist(data.snapshot).length>=4);console.log("PASS: vault encryption, scope binding, wrong password rejection and document signature");})().catch(e=>{console.error(e);process.exit(1)});
+const assert=require("node:assert/strict");globalThis.crypto=require("node:crypto").webcrypto;const V=require("../app/src/main/assets/lab/vault.js");(async()=>{const account="abcdef01-1234-4234-8234-123456789abc",trip="12345678-1234-4234-8234-123456789abc",key=V.scope(account,trip),pass="phrase secrète longue",data={v:1,snapshot:{trip:{title:"PRIVATE"},events:[],expenses:[],stages:[]},docs:[],checked:[]};const raw=await V.seal(key,pass,data);assert(!raw.includes("PRIVATE"));assert.deepEqual(await V.open(key,pass,raw),data);await assert.rejects(V.open(key,"wrong password 123",raw));await assert.rejects(V.open(V.scope(account,"12345678-1234-4234-8234-123456789abd"),pass,raw));assert.equal(V.documentType(new Uint8Array([37,80,68,70,45])),"application/pdf");assert.equal(V.documentType(new Uint8Array([60,115,99,114,105,112,116])),null);assert(V.checklist(data.snapshot).length>=4);
+const custom=V.preparation({id:"custom:12345678-1234-4234-8234-123456789abc",title:"  Navette fictive  ",due:"2027-04-13",description:"Première ligne\nDeuxième ligne"});
+assert.equal(custom.title,"Navette fictive");
+assert.throws(()=>V.preparation({...custom,due:"2027-02-29"}),/date/);
+assert.throws(()=>V.preparation({...custom,id:"passport"}),/Identifiant/);
+const extended={...data,checked:["passport",custom.id],preparations:[custom]};
+const extendedRaw=await V.seal(key,pass,extended);
+assert(!extendedRaw.includes(custom.title));
+assert.deepEqual(await V.open(key,pass,extendedRaw),extended);
+assert.deepEqual(V.checklist(data.snapshot,[custom]).at(-1),{id:custom.id,label:custom.title,due:custom.due,description:custom.description,personal:true});
+const duplicated=await V.seal(key,pass,{...extended,preparations:[custom,custom]});
+await assert.rejects(V.open(key,pass,duplicated));
+console.log("PASS: legacy vaults and encrypted personal checklist entries preserve their own check marks");
+console.log("PASS: vault encryption, scope binding, wrong password rejection and document signature");})().catch(e=>{console.error(e);process.exit(1)});

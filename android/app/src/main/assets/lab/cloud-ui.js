@@ -249,7 +249,7 @@
   back.prepend(chevron);
   return back;
  }
- function tripHeader(row,title){LabVaultUI.lockActive();window.scrollTo(0,0);setTripNav(row,({"Planning":"planning","Budget":"budget","Profil du voyage":"profile","Diagnostic du voyage":"audit","Comparer des scénarios":"scenarios","Explorer":"explore","Hôtels":"hotels","Mes documents":"documents","Checklist":"checklist","Transports":"transport","Infos pratiques":"practical","Assistant de voyage":"tools"})[title]||"other");onlinePanel.append(tripReturn(),make("h1",({Planning:"Notre itinéraire",Hôtels:"Nos escales",Transports:"Nos déplacements"})[title]||title))}
+ function tripHeader(row,title){LabVaultUI.lockActive();window.scrollTo(0,0);setTripNav(row,({"Planning":"planning","Budget":"budget","Profil du voyage":"profile","Diagnostic du voyage":"audit","Comparer des scénarios":"scenarios","Explorer":"explore","Hôtels":"hotels","Mes documents":"documents","Checklist":"checklist","Transports":"transport","Infos pratiques":"practical","Assistant de voyage":"tools"})[title]||"other");onlinePanel.append(tripReturn(),make("h1",({Planning:"Notre itinéraire",Hôtels:"Nos escales",Transports:"Nos déplacements",Checklist:"Nos préparatifs"})[title]||title))}
  function shortDestinationText(value){
   const text=String(value||"").trim().replace(/\s+/g," ");
   const sentence=text.match(/^.+?[.!?](?=\s|$)/u)?.[0]||text;
