@@ -516,8 +516,10 @@ const fake={
   const airborne=await page.evaluate(()=>{
    const payload=window.testCreatedTrip,request=window.testHotelRequest;
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id));
-   return {payload,request,pending};
+   return {payload,request,pending,designerCalls:window.testDesignerCalls||[]};
   });
+  assert(airborne.designerCalls.some(latitude=>Math.abs(latitude+0.001-airborne.request.stages[0].latitude)<1e-8),
+   "La recherche d’hôtel doit partir de l’activité retenue, pas du centre de la ville");
   assert.deepEqual([airborne.payload.p_trip.p_mode,airborne.payload.p_trip.p_start,airborne.payload.p_trip.p_end],
    ["exact","2099-01-10","2099-01-20"]);
   const stayDraft=airborne.payload.p_preferences.itinerary_draft;

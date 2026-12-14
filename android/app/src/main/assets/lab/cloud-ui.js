@@ -297,7 +297,7 @@
   const dates=(from,to)=>showDate(from)+" → "+showDate(to);
   const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:profile.budget_currency}).format(n);
   const targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
-  let plan=null,adopted=false,opened=false,pending=false,selected=[],documented=stages.map((_,i)=>onDates.documentedHotel?.(i)||null);
+  let plan=null,adopted=false,opened=false,pending=false,selected=[],manualSelections=new Set(),documented=stages.map((_,i)=>onDates.documentedHotel?.(i)||null);
   const fallbackRequested=new Set(),fallbackRefresh=new Map();
   onDates.setLiveHotels?.([]);
 
@@ -332,7 +332,7 @@
       const choose=button("Retenir cet hébergement",()=>{
        if(!guard())return;
        documented[i]=documented[i]?.id===hotel.id?null:hotel;
-       if(documented[i])selected[i]=null;
+       if(documented[i]){selected[i]=null;manualSelections.add(i)}
        onDates.setDocumentedHotel?.(i,documented[i]);onDates.setLiveHotels?.(adopted?selected:[]);refresh();if(plan)render();
       });
       controls.push([hotel,choose]);card.append(choose);list.append(card);
@@ -401,12 +401,12 @@
      results.append(block);continue;
     }
     const target=targets?.specified?targets.rows[i]?.hotel:null;
-    const ranked=M.rankLiveHotels(leg.offers,profile,target);
+    const ranked=M.rankLiveHotels(leg.offers,profile,target,onDates.activities?.(i)||[]);
     const top=ranked[0];
     const choices=[];
     function choose(hotel){
      if(!adopted||!guard())return;
-     selected[i]=selected[i]?.id===hotel.id?null:hotel;
+     manualSelections.add(i);selected[i]=selected[i]?.id===hotel.id?null:hotel;
      if(selected[i]&&documented[i]){documented[i]=null;onDates.setDocumentedHotel?.(i,null);fallbackRefresh.get(i)?.()}
      onDates.setLiveHotels?.(selected);
      for(const [offer,control] of choices){
@@ -418,14 +418,15 @@
      const item=make("article"),title=make("h5",hotel.name);
      item.className="designer-option verified-hotel-card";
      title.dir="auto";
-     if(featured)item.append(make("strong","Le choix d’Évasion"));
+     if(featured)item.append(make("strong",(onDates.activities?.(i)||[]).some(M.geoPoint)?"Le choix d’Évasion":"Offre à examiner"));
      item.append(title);
      const reasons=[];
      if(featured&&(profile.priority==="price"||profile.comfort==="budget"))reasons.push("Tarif privilégié parmi les offres reçues");
      if(Number.isFinite(target)&&hotel.amount<=target&&!hotel.extraFees)reasons.push("Tarif affiché dans ton enveloppe");
      if(hotel.rating&&hotel.reviews)reasons.push(hotel.rating+"/10 sur "+hotel.reviews+" avis");
      if(hotel.stars)reasons.push(hotel.stars+" étoile"+(hotel.stars>1?"s":""));
-     if(hotel.distance!==null)reasons.push(new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(hotel.distance)+" km du point recherché");
+     const activityDistance=M.hotelActivityDistance(hotel,onDates.activities?.(i)||[]);
+     if(activityDistance!==null)reasons.push(new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(activityDistance)+" km en moyenne des activités retenues");
      item.append(make("p",reasons.join(" · ")||"Une offre pour toutes les nuits et tous les voyageurs."));
      gallery(item,hotel,featured);
      item.append(make("p",money(hotel.amount)+" · tarif affiché pour tout le séjour"));
@@ -485,7 +486,7 @@
    const ages=Array.from({length:profile.children},(_,i)=>
     input(form,"Âge de l’enfant "+(i+1)+" pendant le séjour","number",session.ages[i]??"",{min:"0",max:"17",step:"1"}));
    function reset(){
-    plan=null;adopted=false;selected=[];results.replaceChildren();onDates(0);onDates.setLiveHotels?.([]);
+    plan=null;adopted=false;selected=[];manualSelections=new Set();results.replaceChildren();onDates(0);onDates.setLiveHotels?.([]);
     session.nationality=nationality.value.trim().toUpperCase();
     session.ages=ages.map(field=>field.value);
    }
@@ -493,17 +494,22 @@
     const agesAtStay=ages.map(field=>field.value),country=nationality.value.trim().toUpperCase();
     if(agesAtStay.some(age=>age===""))return null;
     const occupancies=M.hotelOccupancies(profile.adults,agesAtStay.map(Number));
-    return /^[A-Z]{2}$/.test(country)&&occupancies?{stages:stageRequests,offsets,occupancies,
+    const requests=stageRequests.map((stage,i)=>{const anchor=M.hotelSearchAnchor(stage,onDates.activities?.(i)||[]);return {...stage,latitude:anchor?.latitude,longitude:anchor?.longitude}});
+    return /^[A-Z]{2}$/.test(country)&&occupancies?{stages:requests,offsets,occupancies,
      nationality:country,currency:profile.budget_currency}:null;
    }
    async function search(){
     if(pending||!guard())return;
     reset();
-    const query=request();
-    if(!query){message.textContent="Renseigne le code de nationalité et les âges des enfants pour vérifier les chambres.";return}
+    if(!request()){message.textContent="Renseigne le code de nationalité et les âges des enfants pour vérifier les chambres.";return}
     pending=true;form.disabled=true;onBusy(true);
-    message.textContent=offsets.length>1?"Recherche sur tes dates et, si nécessaire, dans la marge de 3 jours…":"Vérification des chambres pour tout le séjour…";
+    message.textContent="Préparation des activités pour situer les hébergements…";
     try{
+     await onDates.waitForActivities?.();
+     if(!guard())return;
+     const query=request();
+     if(!query){message.textContent="Renseigne le code de nationalité et les âges des enfants pour vérifier les chambres.";return}
+     message.textContent=offsets.length>1?"Recherche près des activités, sur tes dates et, si nécessaire, dans la marge de 3 jours…":"Recherche des chambres près des activités du séjour…";
      const key=JSON.stringify(query);
      const cached=session.searches.get(key);
      const raw=M.liveHotelPlan(cached,query)?cached:await auth.hotelSandbox({action:"availability",...query});
@@ -517,9 +523,9 @@
      }
      session.searches.set(key,raw);
      adopted=plan.offset===0;
-     selected=plan.legs.map((leg,i)=>documented[i]?null:M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null)[0]||null);
+     selected=plan.legs.map((leg,i)=>documented[i]||!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
      const missing=plan.legs.flatMap((leg,i)=>leg.offers.length?[]:[i]);if(missing.length)void showDocumentedFallback(missing);
-     message.textContent="";
+     message.textContent=stages.some((stage,i)=>!onDates.activities?.(i)?.some(M.geoPoint))?"Pour certaines étapes, aucun lieu d’activité géolocalisé n’a pu guider la recherche. Vérifie la localisation des hôtels proposés.":"";
      render();
     }catch{if(guard()){message.textContent="Disponibilités momentanément indisponibles.";void showDocumentedFallback(stages.map((_,i)=>i))}}
     finally{
@@ -534,6 +540,13 @@
    form.append(button("Vérifier la disponibilité",search));section.insertBefore(form,results);
    if(request())void search();
   }
+  onDates.onActivitiesChanged?.(()=>{
+   if(!plan||!guard())return;
+   selected=plan.legs.map((leg,i)=>manualSelections.has(i)||documented[i]?selected[i]||null:!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:
+    M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
+   message.textContent="Tes activités ont changé. Relance la recherche pour trouver des hébergements autour de tes nouveaux choix.";
+   render();
+  });
   function submission(){
    if(!plan||!adopted)return {offset:0,hotels:[]};
    if(selected.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error("La vérification des hôtels a expiré. Actualise les disponibilités.");
@@ -552,7 +565,12 @@
  if(budget){const panel=make("details");panel.className="panel designer-budget";panel.append(make("summary","Enveloppe du séjour · "+money(budget.total)),make("p",(budget.specified?"Budget que tu as fixé":"Budget indicatif proposé")+" pour tous les voyageurs."),make("p","Transports, transferts et imprévus : "+money(budget.fixed)),make("p","Disponible sur place : "+money(budget.available)));if(budget.fit==="below")panel.append(make("strong","Budget inférieur à la fourchette indicative minimale ("+money(budget.estimateLow)+"). Les tarifs réels restent inconnus."));else if(budget.fit==="tight")panel.append(make("small","Le budget se situe près du minimum indicatif."));panel.append(make("small","Répartition de préparation, pas des tarifs observés. Repas et activités sont des objectifs de dépenses ; aucun montant n’est enregistré automatiquement."));parent.append(panel)}
  const preview=make("section"),stageDates=[];preview.className="panel designer-programme";const programme=make("div");preview.append(note,programme);
  const originalDates=stages.map(({arrival,departure})=>({arrival,departure}));
+ const activityWaiters=[];let activitiesChanged=()=>{},activitySignature="";
  function summary(){
+  if(choices.every(choice=>choice.ready)){for(const done of activityWaiters.splice(0))done()}
+  const nextSignature=JSON.stringify(choices.map(choice=>(choice.activities||[]).map(place=>[place.id,place.latitude,place.longitude])));
+  if(nextSignature!==activitySignature){activitySignature=nextSignature;activitiesChanged()}
+
   const hotels=choices.filter(x=>x.hotel).length,activities=choices.reduce((n,x)=>n+x.activities.length,0);
   const remaining=choices.filter(x=>!x.ready).length;
   note.textContent=automatic&&remaining
@@ -681,6 +699,8 @@
  updateDates.setLiveHotels=hotels=>{for(const [i,choice] of choices.entries())choice.liveHotel=hotels[i]||null;summary()};
  updateDates.setDocumentedHotel=(index,hotel)=>{if(choices[index]){choices[index].hotel=hotel||null;summary()}};
  updateDates.activities=index=>choices[index]?.activities||[];
+ updateDates.waitForActivities=()=>choices.every(choice=>choice.ready)?Promise.resolve():new Promise(resolve=>activityWaiters.push(resolve));
+ updateDates.onActivitiesChanged=callback=>{activitiesChanged=callback};
  updateDates.documentedHotel=index=>choices[index]?.hotel||null;
  return updateDates;
  }

@@ -5,3 +5,5 @@ Relancer après correction du test d’aperçu d’image sous la politique de s�
 
 Test des choix multiples, du séjour synchronisé et des hébergements à vérifier quand les offres en direct sont indisponibles.
 Relance après ajustement du scénario de secours.
+
+Relance : recherche et classement des hôtels à partir des activités choisies pour chaque étape, avec conservation du choix manuel.

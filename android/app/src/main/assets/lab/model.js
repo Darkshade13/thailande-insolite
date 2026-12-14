@@ -943,6 +943,7 @@ function liveHotelPlan(raw,request,now=Date.now()){
    seen.add(offer.id);
    const distance=geoDistance(stage,offer);
    offers.push({id:offer.id,name,amount:offer.amount,photo:hotelProviderPhoto(offer.photo),distance,
+    ...(geoPoint(offer)?{latitude:offer.latitude,longitude:offer.longitude}:{}),
     rating:Number.isFinite(offer.rating)&&offer.rating>0&&offer.rating<=10?offer.rating:null,
     reviews:Number.isInteger(offer.reviews)&&offer.reviews>0?offer.reviews:0,
     stars:Number.isInteger(offer.stars)&&offer.stars>0&&offer.stars<=5?offer.stars:null,
@@ -954,18 +955,39 @@ function liveHotelPlan(raw,request,now=Date.now()){
  if(raw.offset!==0&&legs.some(leg=>!leg.offers.length))return null;
  return {offset:raw.offset,verifiedAt,currency:request.currency,legs};
 }
-function rankLiveHotels(offers,profile,target=null){
+// Use a real selected place as the search anchor, choosing the one with the
+// smallest total distance to the other selected activities. Never invent a point.
+function hotelSearchAnchor(stage,activities=[]){
+ const places=(Array.isArray(activities)?activities:[]).filter(geoPoint);
+ if(!places.length)return geoPoint(stage)?{latitude:stage.latitude,longitude:stage.longitude,source:"destination"}:null;
+ const ranked=places.map((place,index)=>({place,index,total:places.reduce((sum,other)=>sum+geoDistance(place,other),0)}))
+  .sort((a,b)=>a.total-b.total||a.index-b.index);
+ const place=ranked[0].place;
+ return {latitude:place.latitude,longitude:place.longitude,source:"activity",title:place.title||""};
+}
+function hotelActivityDistance(hotel,activities=[]){
+ const distances=(Array.isArray(activities)?activities:[]).map(place=>geoDistance(hotel,place)).filter(Number.isFinite);
+ return distances.length?distances.reduce((a,b)=>a+b,0)/distances.length:null;
+}
+function rankLiveHotels(offers,profile={},target=null,activities=[]){
  const cheap=profile.priority==="price"||profile.comfort==="budget";
  const comfortable=profile.priority==="comfort"||["premium","luxury"].includes(profile.comfort);
  const score=offer=>{
-  const within=Number.isFinite(target)&&offer.amount<=target&&!offer.extraFees;
   const reviews=offer.reviews>0&&offer.rating!==null?offer.rating*Math.min(offer.reviews,80)/80:0;
-  return (within?6:0)+(offer.extraFees?-4:0)+reviews*(comfortable?2:1)
-   +(comfortable?(offer.stars||0)*2:0)-(offer.distance??3)*0.8;
+  return (offer.extraFees?-4:0)+reviews*(comfortable?2:1)+(comfortable?(offer.stars||0)*2:0);
  };
- return offers.slice().sort((a,b)=>cheap
-  ?Number(a.extraFees)-Number(b.extraFees)||a.amount-b.amount||score(b)-score(a)
-  :score(b)-score(a)||a.amount-b.amount||a.name.localeCompare(b.name,"fr"));
+ const within=offer=>Number.isFinite(target)&&offer.amount<=target&&!offer.extraFees;
+ const distances=new Map(offers.map(offer=>[offer,hotelActivityDistance(offer,activities)]));
+ return offers.slice().sort((a,b)=>{
+  const budget=Number(within(b))-Number(within(a));
+  if(budget)return budget;
+  if(cheap){const price=Number(a.extraFees)-Number(b.extraFees)||a.amount-b.amount;if(price)return price}
+  const da=distances.get(a),db=distances.get(b);
+  if(da!==null&&db===null)return -1;
+  if(da===null&&db!==null)return 1;
+  if(da!==null&&db!==null&&Math.abs(da-db)>0.05)return da-db;
+  return score(b)-score(a)||a.amount-b.amount||a.name.localeCompare(b.name,"fr");
+ });
 }
 
 // Public research links only; no claimed live price or room availability.
@@ -1127,5 +1149,5 @@ function designerDrafts(stages,choices,profile={},makeId=()=>crypto.randomUUID()
  }return out;
 }
 
-const api={flightStayWindow,hotelDateOffsets,hotelOccupancies,hotelDisplayName,hotelProviderPhoto,liveHotelPlan,rankLiveHotels,normalizeWikidataHotels,rankOpenDestinations,bestStayCity,designerHotelCriteria,designerCriteriaKeys,designerHotelFit,rankDesignerHotels,designerCriteriaLink,designerBudget,designerQuoteAssessment,designerWikiHotels,designerAutoChoice,designerProgramme,designerArticleRequest,designerResearchLinks,designerReasons,mergeDesignerSources,normalizeDesigner,designerActivityLimit,designerDrafts,forecastLocation,cityBase,cityIdentity,sameCityStage,originLocation,travelFit,rankReachable,validDocumentBytes,destinationBriefRequest,normalizeDestinationBrief,photoIdentity,planningBudget,planningBudgetCurrency,countryChoice,locationChoices,locationCandidates,exactCity,recommendedCities,activeCurrencyTrip,tripCurrency,normalizePairRate,homeDiscovery,reminderPreferences,reminderSchedule,searchText,hotelPhotoReference,compactHotelDates,dayRail,photoCandidates,reminderInstant,reminderOptions,planningDayView,hotelCardData,homeLocalDay,tripHomeSummary,fxCurrency,normalizeReferenceRate,referenceConversion,explorerProject,explorerUnproject,explorerVisibleTiles,explorerCandidates,forecastWindow,forecastRequest,normalizeScenarioForecast,scenarioResearchLinks,destinationPhoto,scenarioVisualComparison,scenarioSnapshotContext,makeScenarioSnapshot,restoreScenarioSnapshot,scenarioCostBreakdown,scenarioLocation,scenarioEvidence,recommendTripScenarios,scenarioContext,compareTripScenario,tripResolutionOptions,auditTrip,adaptiveDayIdeas,optimizeDaySector,excursionReservationDraft,normalizeExcursionComparison,compareExcursions,excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,suggestLegTransport,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+const api={flightStayWindow,hotelDateOffsets,hotelOccupancies,hotelDisplayName,hotelProviderPhoto,liveHotelPlan,hotelSearchAnchor,hotelActivityDistance,rankLiveHotels,normalizeWikidataHotels,rankOpenDestinations,bestStayCity,designerHotelCriteria,designerCriteriaKeys,designerHotelFit,rankDesignerHotels,designerCriteriaLink,designerBudget,designerQuoteAssessment,designerWikiHotels,designerAutoChoice,designerProgramme,designerArticleRequest,designerResearchLinks,designerReasons,mergeDesignerSources,normalizeDesigner,designerActivityLimit,designerDrafts,forecastLocation,cityBase,cityIdentity,sameCityStage,originLocation,travelFit,rankReachable,validDocumentBytes,destinationBriefRequest,normalizeDestinationBrief,photoIdentity,planningBudget,planningBudgetCurrency,countryChoice,locationChoices,locationCandidates,exactCity,recommendedCities,activeCurrencyTrip,tripCurrency,normalizePairRate,homeDiscovery,reminderPreferences,reminderSchedule,searchText,hotelPhotoReference,compactHotelDates,dayRail,photoCandidates,reminderInstant,reminderOptions,planningDayView,hotelCardData,homeLocalDay,tripHomeSummary,fxCurrency,normalizeReferenceRate,referenceConversion,explorerProject,explorerUnproject,explorerVisibleTiles,explorerCandidates,forecastWindow,forecastRequest,normalizeScenarioForecast,scenarioResearchLinks,destinationPhoto,scenarioVisualComparison,scenarioSnapshotContext,makeScenarioSnapshot,restoreScenarioSnapshot,scenarioCostBreakdown,scenarioLocation,scenarioEvidence,recommendTripScenarios,scenarioContext,compareTripScenario,tripResolutionOptions,auditTrip,adaptiveDayIdeas,optimizeDaySector,excursionReservationDraft,normalizeExcursionComparison,compareExcursions,excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,suggestLegTransport,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);

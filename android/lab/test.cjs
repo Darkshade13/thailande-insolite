@@ -390,3 +390,32 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert(M.designerReasons(ranked[0],{...profile,nearbyActivities:found.activities}).some(x=>x.includes("Musée choisi")));
  console.log("PASS: hotels ranked near relevant activities rather than town center");
 }
+
+{
+ const city={latitude:4.71,longitude:-74.07},places=[
+  {id:"park",title:"Parc choisi",latitude:4.77,longitude:-74.10},
+  {id:"museum",title:"Musée choisi",latitude:4.772,longitude:-74.10},
+  {id:"market",title:"Marché choisi",latitude:4.775,longitude:-74.10}
+ ];
+ assert.deepEqual(M.hotelSearchAnchor(city,places),{latitude:4.772,longitude:-74.10,source:"activity",title:"Musée choisi"});
+ assert.deepEqual(M.hotelSearchAnchor(city,[]),{...city,source:"destination"});
+ assert.equal(M.hotelSearchAnchor({},[]),null);
+ const offers=[
+  {id:"central",name:"Centre",latitude:city.latitude,longitude:city.longitude,amount:200,rating:9,reviews:100,stars:4,extraFees:false,distance:0},
+  {id:"near",name:"Près des activités",latitude:4.772,longitude:-74.10,amount:210,rating:8,reviews:80,stars:4,extraFees:false,distance:10},
+  {id:"unknown",name:"Position inconnue",amount:220,rating:10,reviews:100,stars:5,extraFees:false,distance:0}
+ ];
+ assert.equal(M.rankLiveHotels(offers,{comfort:"standard"},500,places)[0].id,"near");
+ assert.equal(M.rankLiveHotels(offers,{priority:"price"},500,places)[0].id,"central");
+ assert.equal(M.rankLiveHotels(offers,{comfort:"standard"},205,places)[0].id,"central");
+ assert.equal(M.rankLiveHotels(offers,{comfort:"standard"},null,[])[0].id,"unknown");
+ assert.equal(M.hotelActivityDistance(offers[2],places),null);
+ const date=new Date().toISOString();
+ const req={currency:"EUR",offsets:[0],stages:[{...city,checkin:"2099-01-01",checkout:"2099-01-03"}]};
+ const raw={status:"ok",mode:"live",provider:"LiteAPI",currency:"EUR",offset:0,observedAt:date,
+  legs:[{checkin:"2099-01-01",checkout:"2099-01-03",offers}]};
+ const plan=M.liveHotelPlan(raw,req);
+ assert.equal(plan.legs[0].offers[1].latitude,4.772);
+ assert.equal(M.rankLiveHotels(plan.legs[0].offers,{comfort:"standard"},500,places)[0].id,"near");
+ console.log("PASS: live hotel search uses chosen activities, respects price and budget, and never ranks on city-centre distance");
+}

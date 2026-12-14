@@ -81,5 +81,40 @@ assert.equal(fallbackDrafts.find(item=>item.kind==="hotel").title,"Hôtel secour
 await documentedHotel.getByRole("button",{name:"Hébergement retenu",exact:true}).click();
 assert.equal(await unavailable.locator(".designer-programme").getByText("Hébergement proposé · Hôtel secours",{exact:true}).count(),0);
 console.log("PASS: unavailable live hotels fall back to explicitly chosen, unverified documented hotels and a dated search link.");
+// No activity coordinates must not produce an automatic recommendation around the city centre.
+await page.evaluate(async()=>{
+ const area=document.createElement("section");area.id="unlocated-activity-test";document.body.append(area);
+ auth.hotelSandbox=async req=>{
+  if(req.action==="availability-status")return {status:"ready",mode:"live",provider:"LiteAPI"};
+  if(req.action==="hotel-photos")return {status:"ok",mode:"live",provider:"LiteAPI",id:req.id,photos:[]};
+  if(req.action==="availability"){
+   window.lastLiveRequest=req;
+   return {status:"ok",mode:"live",provider:"LiteAPI",currency:req.currency,offset:0,observedAt:new Date().toISOString(),
+    legs:req.stages.map(stage=>({checkin:stage.checkin,checkout:stage.checkout,
+     offers:[{id:"fixture",name:"Hôtel à examiner",latitude:stage.latitude,longitude:stage.longitude,amount:300}]}))};
+  }
+  throw Error("unexpected request");
+ };
+ window.unlocatedChoices=[{hotel:null,activities:[]}];
+ const liveProfile={...profile,autoDesigner:true,requireLiveHotels:true};
+ window.unlocatedUpdate=designerPanel(area,stages,liveProfile,()=>true,window.unlocatedChoices);
+ const hotels=wizardHotels(area,stages,liveProfile,{mode:"exact"},{start:stages[0].arrival,end:stages[0].departure},null,
+  {nationality:"FR",ages:[],searches:new Map(),photos:new Map()},()=>true,window.unlocatedUpdate,()=>{});
+ await hotels.open();
+});
+const unlocated=page.locator("#unlocated-activity-test");
+await unlocated.getByText("Offre à examiner",{exact:true}).waitFor();
+await unlocated.getByText(/aucun lieu d’activité géolocalisé/).waitFor();
+assert.equal(await unlocated.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
+await unlocated.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
+await unlocated.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).waitFor();
+await page.evaluate(()=>{
+ window.unlocatedChoices[0].activities=[{id:"node/99",title:"Lieu retenu",kind:"activity",latitude:loc.latitude+0.02,longitude:loc.longitude,
+  source:"OpenStreetMap",sourceUrl:"https://www.openstreetmap.org/node/99"}];
+ window.unlocatedUpdate(0);
+});
+await unlocated.getByText(/Tes activités ont changé/).waitFor();
+await unlocated.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).waitFor();
+console.log("PASS: missing activity location does not automatically select a city-centre hotel; manual choices survive activity changes.");
 console.log("PASS: actual designer UI auto-populates, selects hotel and visit, drafts correct dates, preserves confirmed=false, reuses only empty budget line and retries interrupted integration without duplicates (simulated services).");
 }finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs");require("./planning-day-render-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});
