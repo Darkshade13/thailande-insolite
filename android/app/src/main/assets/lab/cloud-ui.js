@@ -664,6 +664,11 @@
     message.textContent="La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.";
     return;
    }
+   const maxStageNights=30;
+   if(sandbox&&stageRequests.some(stage=>M.days(stage.checkin,stage.checkout)>maxStageNights)){
+    message.textContent="La vérification des hôtels est limitée à "+maxStageNights+" nuits par étape. Tu peux créer ce voyage sans offre hôtelière.";
+    return;
+   }
    if(stageRequests.some(stage=>!M.geoPoint(stage))){
     message.textContent="Localisation exacte indisponible pour une des étapes.";
     return;

@@ -751,5 +751,52 @@ const fake={
   assert.equal(booking.p_expense,null);
   assert.deepEqual(checked.pending.filter(item=>item.p_kind==="activity").map(item=>[item.p_title,item.p_day]),adoptedActivities);
   console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
+
+  await page.clock.setFixedTime(new Date("2027-04-14T12:00:00Z"));
+  async function reviewFlorence(returnDay){
+   await newTrip();
+   await page.getByLabel("Où rêves-tu de partir ?").fill("Florence");
+   await page.getByRole("button",{name:"Florence · Italie",exact:true}).click();
+   await page.locator(".calendar .cal-day").nth(14).click();
+   await page.getByRole("button",{name:"Mois suivant",exact:true}).click();
+   await page.locator(".calendar .cal-day").nth(returnDay-1).click();
+   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+   await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").fill("1850");
+   await page.getByRole("textbox",{name:"Devise du budget",exact:true}).fill("EUR");
+   await page.getByRole("button",{name:"Une seule ville",exact:true}).click();
+   await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
+   await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
+   await page.evaluate(()=>{
+    window.hotelActionsForDuration=[];
+    const sandbox=LabAuth.hotelSandbox;
+    LabAuth.hotelSandbox=async query=>{window.hotelActionsForDuration.push(query.action);return sandbox(query)};
+   });
+   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  }
+  await reviewFlorence(16);
+  await hotels.getByText(/limitée à 30 nuits par étape/).waitFor();
+  assert.equal(await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).count(),0);
+  await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const longStay=await page.evaluate(()=>{
+   const payload=window.testCreatedTrip;
+   const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id))||[];
+   return {payload,pending,hotelActions:window.hotelActionsForDuration};
+  });
+  assert.deepEqual(longStay.hotelActions,[]);
+  assert.equal(longStay.payload.p_trip.p_start,"2027-04-15");
+  assert.equal(longStay.payload.p_trip.p_end,"2027-05-16");
+  assert.equal(longStay.payload.p_preferences.itinerary_draft.stops[0].nights,31);
+  assert.equal(longStay.payload.p_preferences.budget,1850);
+  assert(longStay.pending.every(item=>item.p_kind!=="hotel"));
+  await reviewFlorence(15);
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  await verifyHotels.click();
+  await hotels.getByText("Aucune offre de test compatible pour ces dates et ces chambres.",{exact:true}).waitFor();
+  const boundary=await page.evaluate(()=>({request:window.testHotelRequest,actions:window.hotelActionsForDuration}));
+  assert.deepEqual(boundary.actions,["sandbox-availability-status","sandbox-availability"]);
+  assert.equal(boundary.request.stages[0].checkin,"2027-04-15");
+  assert.equal(boundary.request.stages[0].checkout,"2027-05-15");
+  console.log("PASS: Sandbox explains the stage limit before a 31-night request, preserves travel creation and allows the 30-night boundary");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

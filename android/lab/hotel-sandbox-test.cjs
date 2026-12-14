@@ -63,6 +63,12 @@ vm.runInContext(compiled,context);
 const call=(body,auth=true)=>handler(new Request("https://mock.invalid/functions/v1/evasion-hotel-sandbox",{method:"POST",headers:{...(auth?{Authorization:"Bearer fixture"}:{}),"Content-Type":"application/json",Origin:"https://appassets.androidplatform.net"},body:JSON.stringify(body)}));
 return {context,call}}
 const {context,call}=makeInstance();
+const thirtyNights={...liveRequest.stages[0],checkout:shift(future,30)};
+const thirtyOneNights={...thirtyNights,checkout:shift(future,31)};
+assert(context.validateAvailability({...liveRequest,stages:[thirtyNights]}));
+assert.equal(context.validateAvailability({...liveRequest,stages:[thirtyOneNights]}),null);
+assert(context.validateAvailability({...liveRequest,stages:[thirtyNights,
+ {...liveRequest.stages[1],checkin:thirtyNights.checkout,checkout:thirtyOneNights.checkout}]}));
 (async()=>{
  assert.equal((await call({action:"status"},false)).status,401);
  accountEnabled=false;
