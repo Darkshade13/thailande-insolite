@@ -9,6 +9,45 @@ assert.match(source,/stage!==5[^;]*return;let payload/);assert(source.includes('
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]}:{})});try{const page=await browser.newPage({viewport:{width:412,height:915}});await page.route("https://appassets.androidplatform.net/**",r=>r.fulfill({contentType:"text/html",body:"<html><body><main id='designer'></main></body></html>"}));await page.goto("https://appassets.androidplatform.net/assets/lab/designer-test.html");await page.addStyleTag({path:path.join(root,"style.css")});await page.addStyleTag({path:path.join(root,"v1919-theme.css")});await page.addScriptTag({path:path.join(root,"model.js")});
 const pre='const M=LabModel,loc=M.exactCity({name:"Bordeaux"});window.items=[];window.saved=[];window.failSecond=true;window.calls=0;const stageId="test-stage",tripId="test-trip";const events=[],expenses=[{id:"empty-hotel",destination_id:stageId,category:"hotel",event_id:null,source_id:null,amount:null,paid_amount:null,manual_override:false},{id:"existing-price",destination_id:stageId,category:"activity",event_id:null,source_id:null,amount:123,paid_amount:null,manual_override:true}];const auth={localAccountId:()=>"test-account",discoverExperiences:async(lat,lon,kind)=>{window.calls++;const p=(id,kind,tag,title,extra={})=>({id:"node/"+id,sourceUrl:"https://www.openstreetmap.org/node/"+id,kind,tag,title,latitude:lat,longitude:lon,...extra});return {status:"ok",source:"OpenStreetMap",kind,radiusMeters:5000,latitude:lat,longitude:lon,observedAt:new Date().toISOString(),places:[p(1,"hotel","hotel","Hotel test",{stars:4}),p(2,"hotel","resort","Resort test",{stars:5,spa:true}),p(3,"culture","museum","Museum test"),p(4,"nature","garden","Garden test")]}} ,discoverPlaces:async()=>null,searchLocations:async()=>({}),destinations:async()=>[{id:stageId}],reservationData:async()=>({events:[...events]}),tripBudget:async()=>expenses,addReservation:async p=>{if(p.p_kind==="activity"&&window.failSecond){window.failSecond=false;throw Error("fixture interruption")}events.push({id:p.p_id});window.saved.push(p);return p.p_id}};';
 await page.addScriptTag({content:pre+"\n"+snippets+"\nconst stages=[{...loc,id:stageId,nights:3,arrival:'2099-01-15',departure:'2099-01-18'}],choices=[{hotel:null,activities:[]}],profile={comfort:'premium',pace:'balanced',interests:['culture'],adults:2,children:0,assignDesignerDates:true,origin:'Toulouse',budget_currency:'EUR',budget:1200};window.render=()=>designerPanel(document.querySelector('#designer'),stages,profile,()=>true,choices);window.render();window.autoRender=()=>{choices[0]={hotel:null,activities:[]};designerPanel(document.querySelector('#designer'),stages,{...profile,autoDesigner:true},()=>true,choices)};window.choice=()=>choices[0];window.prepare=()=>{window.items=M.designerDrafts(stages,choices,profile).map(d=>({p_id:d.id,p_trip:tripId,p_destination:stageId,p_kind:d.kind,p_title:d.title,p_day:d.day,p_end_day:d.endDay,p_time:null,p_confirmed:false,p_url:d.sourceUrl,p_notes:d.notes,p_expense:null}));writeDesignerPending(tripId,window.items)};window.apply=()=>applyDesignerPending({id:tripId},readDesignerPending(tripId));window.pending=()=>readDesignerPending(tripId);"});
+const longDesignerResume=await page.evaluate(async()=>{
+ const id=crypto.randomUUID(),longStages=Array.from({length:7},(_,index)=>({
+  id:crypto.randomUUID(),name:"Étape fictive "+(index+1),nights:8,
+  arrival:M.shift("2099-01-15",index*8),departure:M.shift("2099-01-15",(index+1)*8)
+ }));
+ const choices=longStages.map((_,index)=>{
+  const place=(number,kind,title)=>{
+   const osmId=100+index*20+number;
+   return {id:"node/"+osmId,kind,title,source:"OpenStreetMap",
+    sourceUrl:"https://www.openstreetmap.org/node/"+osmId,latitude:44.84+index/10,longitude:-0.58};
+  };
+  return {hotel:place(0,"hotel","Hôtel fictif "+(index+1)),activities:Array.from({length:12},(_,visit)=>
+   place(visit+1,"activity","Visite fictive "+(index+1)+"."+(visit+1)))};
+ });
+ const drafts=M.designerDrafts(longStages,choices,{pace:"balanced",assignDesignerDates:true});
+ const requests=drafts.map(d=>({p_id:d.id,p_trip:id,p_destination:longStages[d.stageIndex].id,p_kind:d.kind,
+  p_title:d.title,p_day:d.day,p_end_day:d.endDay,p_time:null,p_confirmed:false,p_url:d.sourceUrl,p_notes:d.notes,p_expense:null}));
+ writeDesignerPending(id,requests);
+ const saved=[],originals={destinations:auth.destinations,reservationData:auth.reservationData,tripBudget:auth.tripBudget,addReservation:auth.addReservation};
+ let first=true,interrupted=false;
+ try{
+  auth.destinations=async()=>longStages;
+  auth.reservationData=async()=>({events:saved.map(item=>({id:item.p_id}))});
+  auth.tripBudget=async()=>[];
+  auth.addReservation=async item=>{
+   saved.push(item);
+   if(first){first=false;throw Error("Confirmation de la première réservation perdue")}
+   return item.p_id;
+  };
+  try{await applyDesignerPending({id},requests)}catch(error){interrupted=error.message==="Confirmation de la première réservation perdue"}
+  const afterInterruption=readDesignerPending(id);
+  const added=await applyDesignerPending({id},afterInterruption);
+  return {interrupted,expected:requests.length,pendingBefore:afterInterruption.length,added,
+   exact:saved.length===requests.length&&saved.every((item,i)=>item.p_id===requests[i].p_id&&item.p_confirmed===false),
+   pendingAfter:readDesignerPending(id).length};
+ }finally{Object.assign(auth,originals);writeDesignerPending(id,[])}
+});
+assert.deepEqual(longDesignerResume,{interrupted:true,expected:91,pendingBefore:91,added:90,exact:true,pendingAfter:0});
+console.log("PASS: seven existing stages resume all 91 unconfirmed drafts once after a lost acknowledgement");
 await page.getByText("Hotel test",{exact:true}).waitFor();await page.locator("article").filter({hasText:"Hotel test"}).getByText("Pourquoi ce choix ?").click();const booking=await page.locator("article").filter({hasText:"Hotel test"}).getByRole("link",{name:"Comparer les tarifs aux dates du séjour"}).getAttribute("href");assert.equal(new URL(booking).searchParams.get("checkin"),"2099-01-15");await page.locator("article").filter({hasText:"Hotel test"}).getByRole("button",{name:"Retenir cet hôtel"}).click();await page.getByRole("checkbox",{name:"Museum test"}).check();await page.getByText("1 hébergement(s) · 1 activité(s) sélectionné(s)").waitFor();await page.evaluate(()=>window.prepare());const items=await page.evaluate(()=>window.items);assert.equal(items.length,2);assert.equal(items[0].p_day,"2099-01-15");assert.equal(items[0].p_end_day,"2099-01-18");assert.equal(items[1].p_day,"2099-01-16");assert(items.every(x=>!x.p_confirmed));await page.evaluate(()=>window.apply().catch(()=>null));assert.equal((await page.evaluate(()=>window.pending())).length,1);await page.evaluate(()=>window.apply());const saved=await page.evaluate(()=>window.saved);assert.equal(saved.length,2);assert.equal(saved[0].p_expense,"empty-hotel");assert.equal(saved[1].p_expense,null);assert.equal((await page.evaluate(()=>window.pending())).length,0);assert.equal(await page.evaluate(()=>window.calls),1);await page.evaluate(()=>window.autoRender());await page.getByText("1 hébergement(s) · 2 activité(s) sélectionné(s)").waitFor();await page.getByText("Hébergement proposé · Hotel test").waitFor();
 await page.getByText("Modifier les choix par étape",{exact:true}).click();
 const hotelOptions=page.locator(".designer-options").filter({has:page.getByText("Hébergements",{exact:true})});
