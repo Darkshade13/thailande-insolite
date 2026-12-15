@@ -70,7 +70,7 @@ const fake={
   if(request.action==="hotel-photos")return {...live,status:"ok",id:request.id,
    photos:["https://static.cupid.travel/hotels/101.jpg","https://static.cupid.travel/hotels/102.jpg"]};
   if(request.action!=="availability")throw Error("unexpected supplier request");
-  window.testHotelRequest=request;
+  window.testHotelRequest=request;window.testHotelRequestCount=(window.testHotelRequestCount||0)+1;
   const offset=request.offsets.includes(1)?1:0;
   const shift=date=>new Date(Date.parse(date)+offset*86400000).toISOString().slice(0,10);
   return {...live,status:"ok",currency:request.currency,offset,observedAt:new Date().toISOString(),
@@ -453,6 +453,20 @@ const fake={
   assert.equal(await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).count(),0);
   await featured.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
   await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).waitFor();
+  const hotelRequestsBeforeBudget=await page.evaluate(()=>window.testHotelRequestCount);
+  const budgetInStay=page.locator(".designer-budget-editor");
+  await budgetInStay.getByText("Modifier mon budget",{exact:true}).click();
+  await budgetInStay.getByLabel("Budget total pour tous les voyageurs (EUR)",{exact:true}).fill("3200");
+  await budgetInStay.getByRole("button",{name:"Enregistrer le budget",exact:true}).click();
+  await page.getByText("Budget mis à jour. Tes choix d’hôtels et d’activités sont conservés.",{exact:true}).waitFor();
+  await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).waitFor();
+  const budgetLabel=new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(3200);
+  await page.locator(".designer-budget").getByText("Enveloppe du séjour · "+budgetLabel,{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Retour · modifier l’itinéraire",exact:true}).click();
+  await itineraryEstimate.getByText("Budget retenu · "+budgetLabel,{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
+  await summary.getByText("Hébergement proposé · Hôtel Méditerranée-sur-la-promenade-de-la-Calanque-et-du-Port",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.testHotelRequestCount),hotelRequestsBeforeBudget);
   await hotels.getByText("Autres hôtels disponibles",{exact:true}).click();
   await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).waitFor();
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
@@ -466,6 +480,7 @@ const fake={
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id));
    return {payload,request,pending};
   });
+  assert.equal(checked.payload.p_preferences.budget,3200);
   const [bookedStage]=checked.payload.p_preferences.itinerary_draft.stops;
   assert.equal(checked.payload.p_trip.p_start,checked.request.stages[0].checkin);
   assert.notEqual(bookedStage.arrival,checked.payload.p_trip.p_start);

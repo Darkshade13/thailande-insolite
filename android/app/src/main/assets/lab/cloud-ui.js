@@ -296,7 +296,7 @@
   const showDate=date=>dateFormat.format(new Date(date+"T12:00:00Z"));
   const dates=(from,to)=>showDate(from)+" → "+showDate(to);
   const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:profile.budget_currency}).format(n);
-  const targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
+  let targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
   let plan=null,adopted=false,opened=false,pending=false,selected=[],manualSelections=new Set(),documented=stages.map((_,i)=>onDates.documentedHotel?.(i)||null);
   const fallbackRequested=new Set(),fallbackRefresh=new Map();
   onDates.setLiveHotels?.([]);
@@ -552,7 +552,11 @@
    if(selected.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error("La vérification des hôtels a expiré. Actualise les disponibilités.");
    return {offset:plan.offset,hotels:selected,verifiedAt:plan.verifiedAt,currency:plan.currency};
   }
-  return {open,submission};
+  function updateBudget(){
+   targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
+   if(plan&&guard())render();
+  }
+  return {open,submission,updateBudget};
  }
 
  function designerPanel(parent,stages,profile,guard,choices,onProgress=()=>{}){
@@ -561,8 +565,28 @@
  parent.append(make("h3",automatic?"Ton séjour proposé":"Choisis tes hôtels et activités"),
   make("small","Tarifs, horaires et disponibilités non confirmés."));
  const note=make("p");note.setAttribute("role","status");
- const budget=profile.autoDesigner?M.designerBudget(stages,profile,profile.returnToFirst!==false):null,money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(n);
- if(budget){const panel=make("details");panel.className="panel designer-budget";panel.append(make("summary","Enveloppe du séjour · "+money(budget.total)),make("p",(budget.specified?"Budget que tu as fixé":"Budget indicatif proposé")+" pour tous les voyageurs."),make("p","Transports, transferts et imprévus : "+money(budget.fixed)),make("p","Disponible sur place : "+money(budget.available)));if(budget.fit==="below")panel.append(make("strong","Budget inférieur à la fourchette indicative minimale ("+money(budget.estimateLow)+"). Les tarifs réels restent inconnus."));else if(budget.fit==="tight")panel.append(make("small","Le budget se situe près du minimum indicatif."));panel.append(make("small","Répartition de préparation, pas des tarifs observés. Repas et activités sont des objectifs de dépenses ; aucun montant n’est enregistré automatiquement."));parent.append(panel)}
+ let budget=profile.autoDesigner?M.designerBudget(stages,profile,profile.returnToFirst!==false):null;
+ const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(n);
+ const budgetPanel=make("details"),stageBudgetBoxes=[];budgetPanel.className="panel designer-budget";
+ function renderBudget(){
+  budgetPanel.hidden=!budget;
+  if(!budget)return;
+  budgetPanel.replaceChildren(make("summary","Enveloppe du séjour · "+money(budget.total)),
+   make("p",(budget.specified?"Budget que tu as fixé":"Budget indicatif proposé")+" pour tous les voyageurs."),
+   make("p","Transports, transferts et imprévus : "+money(budget.fixed)),
+   make("p","Disponible sur place : "+money(budget.available)));
+  if(budget.fit==="below")budgetPanel.append(make("strong","Budget inférieur à la fourchette indicative minimale ("+money(budget.estimateLow)+"). Les tarifs réels restent inconnus."));
+  else if(budget.fit==="tight")budgetPanel.append(make("small","Le budget se situe près du minimum indicatif."));
+  budgetPanel.append(make("small","Répartition de préparation, pas des tarifs observés. Repas et activités sont des objectifs de dépenses ; aucun montant n’est enregistré automatiquement."));
+ }
+ function renderStageBudget(box,index){
+  const target=budget?.rows[index];box.hidden=!target;box.replaceChildren();
+  if(target)box.append(make("strong","Objectif pour cette étape · "+money(target.total)),
+   make("p","Hébergement : "+money(target.hotel)+" pour "+target.nights+" nuit(s) · "+money(target.hotelPerNight)+"/nuit pour toutes les chambres"),
+   make("p","Activités : "+money(target.activities)+" · Repas et déplacements locaux : "+money(target.mealsAndLocal)));
+ }
+ if(profile.autoDesigner){parent.append(budgetPanel);renderBudget()}
+
  const preview=make("section"),stageDates=[];preview.className="panel designer-programme";const programme=make("div");preview.append(note,programme);
  const originalDates=stages.map(({arrival,departure})=>({arrival,departure}));
  const activityWaiters=[];let activitiesChanged=()=>{},activitySignature="";
@@ -633,7 +657,7 @@
   visits.rel="noreferrer noopener";visits.referrerPolicy="no-referrer";visits.className="research-link";
   parent.append(hotel,visits);
  }
- for(const [index,s] of stages.entries()){const section=make("section");section.className="panel designer-stage";const heading=make("h3",s.name+" · "+s.nights+" nuit(s)");const content=make("div"),statusLine=make("p");statusLine.setAttribute("role","status");const retry=button("Relancer la recherche",()=>load(true));const dateLabel=make("small",s.arrival&&s.departure?s.arrival+" → "+s.departure:"Dates à définir");stageDates.push(dateLabel);section.append(heading,dateLabel);const pick=choices[index];pick.hotelCriteria=M.designerCriteriaKeys(pick.hotelCriteria);let refreshCriteria=()=>{};const preferences=make("details");preferences.className="designer-hotel-preferences";preferences.append(make("summary","Mes critères d’hébergement"),make("small","Choisis les équipements souhaités pour cette étape. Les critères non documentés ne seront jamais présentés comme acquis."));const criteriaGrid=make("div");criteriaGrid.className="designer-criteria-grid";for(const [key,labelText] of Object.entries(M.designerHotelCriteria)){const label=make("label"),check=make("input");check.type="checkbox";check.checked=pick.hotelCriteria.includes(key);label.append(check,make("span",labelText));check.onchange=()=>{pick.hotelCriteria=M.designerCriteriaKeys(check.checked?[...pick.hotelCriteria,key]:pick.hotelCriteria.filter(x=>x!==key));updateCriteriaLink();refreshCriteria()};criteriaGrid.append(label)}const criteriaSearch=make("a","Rechercher les hébergements correspondant à mes critères");criteriaSearch.rel="noreferrer noopener";criteriaSearch.referrerPolicy="no-referrer";criteriaSearch.className="research-link";function updateCriteriaLink(){const url=M.designerCriteriaLink(s,null,pick.hotelCriteria);criteriaSearch.hidden=!url;if(url)criteriaSearch.href=url}updateCriteriaLink();preferences.append(criteriaGrid,criteriaSearch,make("small","La présélection automatique exige des critères documentés. Les autres hôtels restent accessibles pour vérification manuelle."));if(!liveHotels)section.append(preferences);const target=budget?.rows[index];if(target){const box=make("div");box.className="designer-stage-budget";box.append(make("strong","Objectif pour cette étape · "+money(target.total)),make("p","Hébergement : "+money(target.hotel)+" pour "+target.nights+" nuit(s) · "+money(target.hotelPerNight)+"/nuit pour toutes les chambres"),make("p","Activités : "+money(target.activities)+" · Repas et déplacements locaux : "+money(target.mealsAndLocal)));section.append(box)}section.append(statusLine,content,retry);if(!liveHotels)section.append(designerSandboxPanel(s,profile,guard));stagesParent.append(section);
+ for(const [index,s] of stages.entries()){const section=make("section");section.className="panel designer-stage";const heading=make("h3",s.name+" · "+s.nights+" nuit(s)");const content=make("div"),statusLine=make("p");statusLine.setAttribute("role","status");const retry=button("Relancer la recherche",()=>load(true));const dateLabel=make("small",s.arrival&&s.departure?s.arrival+" → "+s.departure:"Dates à définir");stageDates.push(dateLabel);section.append(heading,dateLabel);const pick=choices[index];pick.hotelCriteria=M.designerCriteriaKeys(pick.hotelCriteria);let refreshCriteria=()=>{};const preferences=make("details");preferences.className="designer-hotel-preferences";preferences.append(make("summary","Mes critères d’hébergement"),make("small","Choisis les équipements souhaités pour cette étape. Les critères non documentés ne seront jamais présentés comme acquis."));const criteriaGrid=make("div");criteriaGrid.className="designer-criteria-grid";for(const [key,labelText] of Object.entries(M.designerHotelCriteria)){const label=make("label"),check=make("input");check.type="checkbox";check.checked=pick.hotelCriteria.includes(key);label.append(check,make("span",labelText));check.onchange=()=>{pick.hotelCriteria=M.designerCriteriaKeys(check.checked?[...pick.hotelCriteria,key]:pick.hotelCriteria.filter(x=>x!==key));updateCriteriaLink();refreshCriteria()};criteriaGrid.append(label)}const criteriaSearch=make("a","Rechercher les hébergements correspondant à mes critères");criteriaSearch.rel="noreferrer noopener";criteriaSearch.referrerPolicy="no-referrer";criteriaSearch.className="research-link";function updateCriteriaLink(){const url=M.designerCriteriaLink(s,null,pick.hotelCriteria);criteriaSearch.hidden=!url;if(url)criteriaSearch.href=url}updateCriteriaLink();preferences.append(criteriaGrid,criteriaSearch,make("small","La présélection automatique exige des critères documentés. Les autres hôtels restent accessibles pour vérification manuelle."));if(!liveHotels)section.append(preferences);const target=budget?.rows[index];if(target||liveHotels){const box=make("div");box.className="designer-stage-budget";stageBudgetBoxes.push([box,index]);renderStageBudget(box,index);section.append(box)}section.append(statusLine,content,retry);if(!liveHotels)section.append(designerSandboxPanel(s,profile,guard));stagesParent.append(section);
  async function load(forceRefresh=false){
   if(!guard()||retry.disabled)return;
   retry.disabled=true;retry.hidden=true;statusLine.textContent="Recherche de lieux réels…";
@@ -702,6 +726,10 @@
  updateDates.waitForActivities=()=>choices.every(choice=>choice.ready)?Promise.resolve():new Promise(resolve=>activityWaiters.push(resolve));
  updateDates.onActivitiesChanged=callback=>{activitiesChanged=callback};
  updateDates.documentedHotel=index=>choices[index]?.hotel||null;
+ updateDates.updateBudget=()=>{
+  budget=profile.autoDesigner?M.designerBudget(stages,profile,profile.returnToFirst!==false):null;
+  renderBudget();for(const [box,index] of stageBudgetBoxes)renderStageBudget(box,index);
+ };
  return updateDates;
  }
  function designerPendingKey(id){const account=auth.localAccountId();return account?"evasion-designer-pending-v1:"+account+":"+id:null}
@@ -1343,6 +1371,29 @@
      view.hotelsBusy=pending;
      if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
     });
+    const budgetReview=make("details"),budgetNotice=make("p");
+    budgetReview.className="panel designer-budget-editor";
+    budgetReview.append(make("summary","Modifier mon budget"));
+    const amount=input(budgetReview,"Budget total pour tous les voyageurs ("+p.budget_currency+")","number",
+     p.budget===null?"":String(p.budget),{min:"0",max:"1000000000",step:"0.01",placeholder:"Facultatif"});
+    budgetNotice.setAttribute("role","status");
+    const apply=button("Enregistrer le budget",()=>{
+     try{
+      const updated=readPreferences.setBudget(amount.value,p.budget_currency);
+      p.budget=updated.budget;p.budget_currency=updated.budget_currency;
+      profile.budget=updated.budget;profile.budget_currency=updated.budget_currency;
+      budgetAmount.value=updated.budget===null?"":String(updated.budget);
+      budgetCurrency.value=updated.budget_currency;
+      amount.value=updated.budget===null?"":String(updated.budget);
+      setDates.updateBudget();view.hotels.updateBudget();
+      view.key=JSON.stringify([signature,updated.budget,updated.budget_currency,returnToFirst,Boolean(draft.flight_gateway.calendar)]);
+      budgetNotice.textContent="Budget mis à jour. Tes choix d’hôtels et d’activités sont conservés.";
+      budgetReview.open=false;
+     }catch(e){budgetNotice.textContent=e.message}
+    });
+    budgetReview.append(apply);
+    designer.insertBefore(budgetReview,designer.querySelector(".designer-budget"));
+    designer.insertBefore(budgetNotice,budgetReview.nextSibling);
     if(document.querySelector('meta[name="evasion-hotel-provider"]')?.content==="sandbox"){
      const tests=make("details");tests.className="panel wizard-sandbox-hotels";
      tests.append(make("summary","Tester le fournisseur Sandbox"),make("p","Les offres et tarifs de ce test sont fictifs."));
