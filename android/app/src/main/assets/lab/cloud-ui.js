@@ -302,8 +302,8 @@
   onDates.setLiveHotels?.([]);
 
   async function showDocumentedFallback(indices){
-   for(const i of indices){
-    if(fallbackRequested.has(i)||!guard())continue;
+   await Promise.all(indices.map(async i=>{
+    if(fallbackRequested.has(i)||!guard())return;
     fallbackRequested.add(i);
     const stage=stages[i],block=make("section"),status=make("p"),list=make("div");
     block.className="documented-hotel-stage";status.setAttribute("role","status");
@@ -313,19 +313,26 @@
     booking.searchParams.set("ss",[M.cityBase(stage.name),stage.country].filter(Boolean).join(" "));
     if(M.validDate(stage.arrival)&&M.validDate(stage.departure)&&stage.departure>stage.arrival){booking.searchParams.set("checkin",stage.arrival);booking.searchParams.set("checkout",stage.departure)}
     link.href=booking.href;link.rel="noreferrer noopener";link.referrerPolicy="no-referrer";link.className="research-link";block.append(link);
-    if(!M.geoPoint(stage)){status.textContent="Ville exacte à préciser.";continue}
+    if(!M.geoPoint(stage)){status.textContent="Ville exacte à préciser.";return}
     status.textContent="Recherche de lieux documentés…";
     try{
      const found=await designerSearch(stage,profile,guard);
      if(!guard()||!block.isConnected)return;
-     const hotels=M.rankDesignerHotels(found.hotels,[],onDates.activities?.(i)||[]).slice(0,8);
+     const hotels=found.hotels.slice();
      if(documented[i]&&!hotels.some(hotel=>hotel.id===documented[i].id))hotels.push(documented[i]);
      status.textContent=hotels.length?"Prix, activité actuelle et disponibilité à vérifier.":"Aucun hébergement documenté trouvé.";
      const controls=[];
      function refresh(){
-      for(const [hotel,control] of controls){const active=documented[i]?.id===hotel.id;control.setAttribute("aria-pressed",String(active));control.textContent=active?"Hébergement retenu":"Retenir cet hébergement"}
+      for(const entry of controls){
+       const active=documented[i]?.id===entry.hotel.id;
+       entry.control.setAttribute("aria-pressed",String(active));
+       entry.control.textContent=active?"Hébergement retenu":"Retenir cet hébergement";
+      }
+      const ranked=M.rankDesignerHotels(hotels,[],onDates.activities?.(i)||[]).slice(0,8);
+      const selectedHotel=documented[i];
+      if(selectedHotel&&!ranked.some(hotel=>hotel.id===selectedHotel.id))ranked.push(selectedHotel);
+      list.replaceChildren(...ranked.map(hotel=>controls.find(entry=>entry.hotel.id===hotel.id)?.card).filter(Boolean));
      }
-     fallbackRefresh.set(i,refresh);
      for(const hotel of hotels){
       const card=make("article");card.className="designer-option";
       card.append(make("strong",hotel.title),make("p","Hébergement documenté · prix et disponibilité à vérifier"));
@@ -335,11 +342,12 @@
        if(documented[i]){selected[i]=null;manualSelections.add(i)}
        onDates.setDocumentedHotel?.(i,documented[i]);onDates.setLiveHotels?.(adopted?selected:[]);refresh();if(plan)render();
       });
-      controls.push([hotel,choose]);card.append(choose);list.append(card);
+      controls.push({hotel,control:choose,card});card.append(choose);
      }
+     fallbackRefresh.set(i,refresh);
      refresh();
     }catch{if(guard()&&block.isConnected)status.textContent="Recherche momentanément indisponible."}
-   }
+   }));
   }
 
   function gallery(card,hotel,featured){
@@ -463,7 +471,8 @@
    if(opened||!guard())return;
    opened=true;
    if(stageRequests.some(stage=>!M.validDate(stage.checkin)||!M.validDate(stage.checkout))){
-    message.textContent="La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.";
+    message.textContent="Dates à définir : choisis un hébergement pour chaque étape. Prix et disponibilités seront à vérifier.";
+    void showDocumentedFallback(stages.map((_,i)=>i));
     return;
    }
    if(stageRequests.some(stage=>!M.geoPoint(stage))){
@@ -541,7 +550,9 @@
    if(request())void search();
   }
   onDates.onActivitiesChanged?.(()=>{
-   if(!plan||!guard())return;
+   if(!guard())return;
+   for(const refresh of fallbackRefresh.values())refresh();
+   if(!plan)return;
    selected=plan.legs.map((leg,i)=>manualSelections.has(i)||documented[i]?selected[i]||null:!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:
     M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
    message.textContent="Tes activités ont changé. Relance la recherche pour trouver des hébergements autour de tes nouveaux choix.";

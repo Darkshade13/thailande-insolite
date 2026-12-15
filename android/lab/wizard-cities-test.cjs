@@ -185,8 +185,18 @@ const fake={
   await page.waitForFunction(()=>window.testRoadCalls.some(([from,to])=>from===2.44&&to===4.71));
   assert.equal(await page.evaluate(()=>window.testRoadCalls.filter(([from,to])=>from===4.71&&to===3.45).length),1);
   await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
-  await page.getByText("La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.",{exact:true}).waitFor();
-  assert.equal(await page.getByText("Hôtel documenté (fixture)",{exact:true}).count(),0);
+  await page.getByText("Dates à définir : choisis un hébergement pour chaque étape. Prix et disponibilités seront à vérifier.",{exact:true}).waitFor();
+  const flexibleHotels=page.locator(".documented-hotel-stage");
+  assert.equal(await flexibleHotels.count(),3);
+  const popayanHotels=flexibleHotels.filter({has:page.getByRole("heading",{name:"Popayán · hébergements à vérifier",exact:true})});
+  const searchURL=new URL(await popayanHotels.getByRole("link",{name:"Rechercher sur Booking.com"}).getAttribute("href"));
+  assert.equal(searchURL.searchParams.has("checkin"),false);
+  assert.equal(searchURL.searchParams.has("checkout"),false);
+  const unverified=popayanHotels.locator("article").filter({hasText:"Hôtel documenté (fixture)"});
+  await unverified.getByText("Hébergement documenté · prix et disponibilité à vérifier",{exact:true}).waitFor();
+  assert.equal(await popayanHotels.getByRole("button",{name:"Hébergement retenu",exact:true}).count(),0);
+  await unverified.getByRole("button",{name:"Retenir cet hébergement",exact:true}).click();
+  await page.locator(".designer-programme .designer-stay-summary").first().getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
   await page.locator(".designer-programme").getByText("Musée local 345",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
@@ -196,7 +206,14 @@ const fake={
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
   assert.equal(payload.p_preferences.budget,2500);
-  console.log("PASS: Colombia multi-city, preserved manual order, automatic budget, return transport, automatic activities and no unverified hotel in month mode.");
+  const flexiblePending=await page.evaluate(id=>JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+id)),payload.p_trip.p_id);
+  const flexibleHotel=flexiblePending.find(item=>item.p_kind==="hotel"&&item.p_title==="Hôtel documenté (fixture)");
+  assert(flexibleHotel);
+  assert.equal(flexibleHotel.p_confirmed,false);
+  assert.equal(flexibleHotel.p_day,null);
+  assert.equal(flexibleHotel.p_end_day,null);
+  assert.match(flexibleHotel.p_notes,/Tarif, disponibilité et horaires non vérifiés/);
+  console.log("PASS: flexible Colombia trip allows an explicitly chosen, unconfirmed hotel without inventing dates or prices.");
 
   async function newTrip(){
    await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
