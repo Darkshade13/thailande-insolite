@@ -1343,6 +1343,18 @@
      view.hotelsBusy=pending;
      if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
     });
+    if(document.querySelector('meta[name="evasion-hotel-provider"]')?.content==="sandbox"){
+     const tests=make("details");tests.className="panel wizard-sandbox-hotels";
+     tests.append(make("summary","Tester le fournisseur Sandbox"),make("p","Les offres et tarifs de ce test sont fictifs."));
+     if(v.period.mode==="exact"){
+      for(const stop of mapped){
+       const panel=designerSandboxPanel(stop,profile,guard);
+       panel.querySelector("summary").textContent=stop.name+" · Tester les hôtels";
+       tests.append(panel);
+      }
+     }else tests.append(make("p","Sélectionne des dates précises pour tester cette recherche."));
+     designer.append(tests);
+    }
     designer.append(button("Retour · modifier l’itinéraire",()=>{show(4);draw()}));
    }
    function calculate(){

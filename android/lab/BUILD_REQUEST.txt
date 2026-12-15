@@ -7,3 +7,5 @@ Test des choix multiples, du séjour synchronisé et des hébergements à vérif
 Relance après ajustement du scénario de secours.
 
 Relance : recherche et classement des hôtels à partir des activités choisies pour chaque étape, avec conservation du choix manuel.
+
+Mise à jour de la version Sandbox installée, avec vérification de mise à jour Android et les correctifs Lab récents.

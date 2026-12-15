@@ -4,7 +4,7 @@ set -euo pipefail
 APK="$1"
 OUT="$2"
 mkdir -p "$OUT"
-PKG=com.evasion.lab
+PKG="${3:-com.evasion.lab}"
 ACTIVITY="$PKG/fr.evasion.carnet.MainActivity"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
