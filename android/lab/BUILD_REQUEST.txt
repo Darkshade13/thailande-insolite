@@ -11,3 +11,5 @@ Relance : recherche et classement des hôtels à partir des activités choisies 
 Mise à jour de la version Sandbox installée, avec vérification de mise à jour Android et les correctifs Lab récents.
 
 Mise à jour Sandbox 21.1.15 : modification du budget depuis le séjour, avec conservation des choix et test de mise à jour Android.
+
+Relance du test de budget avec un départ identifié.

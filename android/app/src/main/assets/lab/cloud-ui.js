@@ -569,8 +569,15 @@
  const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(n);
  const budgetPanel=make("details"),stageBudgetBoxes=[];budgetPanel.className="panel designer-budget";
  function renderBudget(){
-  budgetPanel.hidden=!budget;
-  if(!budget)return;
+  const specified=typeof profile.budget==="number"&&Number.isFinite(profile.budget)&&profile.budget>0;
+  budgetPanel.hidden=!budget&&!specified;
+  if(!budget){
+   if(specified){
+    const amount=new Intl.NumberFormat("fr-FR",{style:"currency",currency:profile.budget_currency,maximumFractionDigits:2}).format(profile.budget);
+    budgetPanel.replaceChildren(make("summary","Budget retenu · "+amount),make("p","La répartition indicative est indisponible pour ces informations."));
+   }
+   return;
+  }
   budgetPanel.replaceChildren(make("summary","Enveloppe du séjour · "+money(budget.total)),
    make("p",(budget.specified?"Budget que tu as fixé":"Budget indicatif proposé")+" pour tous les voyageurs."),
    make("p","Transports, transferts et imprévus : "+money(budget.fixed)),

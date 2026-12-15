@@ -426,6 +426,7 @@ const fake={
   await page.locator(".calendar .cal-day").nth(9).click();
   await page.locator(".calendar .cal-day").nth(14).click();
   await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
+  await page.getByLabel("D’où pars-tu ?").fill("Toulouse");
   await page.getByRole("button",{name:"Prix",exact:true}).click();
   await stay.click();
   await directItinerary.click();
