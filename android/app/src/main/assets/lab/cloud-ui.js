@@ -297,7 +297,7 @@
   const dates=(from,to)=>showDate(from)+" → "+showDate(to);
   const money=n=>new Intl.NumberFormat("fr-FR",{style:"currency",currency:profile.budget_currency}).format(n);
   const targets=M.designerBudget(stages,profile,profile.returnToFirst!==false);
-  let plan=null,adopted=false,opened=false,pending=false,selected=[],manualSelections=new Set(),documented=stages.map((_,i)=>onDates.documentedHotel?.(i)||null);
+  let plan=null,searchedStages=[],adopted=false,opened=false,pending=false,selected=[],manualSelections=new Set(),documented=stages.map((_,i)=>onDates.documentedHotel?.(i)||null);
   const fallbackRequested=new Set(),fallbackRefresh=new Map();
   onDates.setLiveHotels?.([]);
 
@@ -375,6 +375,17 @@
     if(!host.children.length)host.append(make("small","Photo indisponible."));
    });
   }
+  const anchorFor=i=>M.hotelSearchAnchor(stageRequests[i],onDates.activities?.(i)||[]);
+  function staleStage(i){
+   const searched=searchedStages[i],current=anchorFor(i);
+   return !searched||!current||searched.latitude!==current.latitude||searched.longitude!==current.longitude;
+  }
+  function refreshAutomaticHotels(){
+   selected=plan.legs.map((leg,i)=>manualSelections.has(i)?selected[i]||null:
+    documented[i]||staleStage(i)||!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:
+    M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
+  }
+  const staleNotice="Tes activités ont changé. La zone de recherche aussi. Relance la recherche pour trouver des hébergements autour de tes nouveaux choix.";
   function render(){
    results.replaceChildren();
    if(!plan)return;
@@ -384,9 +395,9 @@
     const first=plan.legs[0],last=plan.legs.at(-1),range=dates(first.checkin,last.checkout);
     const note=make("p",(adopted?"Dates retenues · ":"Disponibilité trouvée aux dates suivantes · ")+range);
     results.append(note);
-    if(!adopted){
+    if(!adopted&&!plan.legs.some((_,i)=>staleStage(i))){
      const accept=button("Adopter ces dates",()=>{
-      if(!guard())return;
+      if(!guard()||plan.legs.some((_,i)=>staleStage(i)))return;
       adopted=true;onDates(plan.offset);render();
      });
      accept.className="primary";results.append(accept);
@@ -396,7 +407,7 @@
     const stage=stages[i],block=make("section");
     block.className="verified-hotel-stage";
     block.append(make("h4",stage.name),make("p",dates(leg.checkin,leg.checkout)));
-    if(!leg.offers.length){
+    if(!leg.offers.length&&!staleStage(i)){
      block.append(make("p",leg.checked?"Aucune offre trouvée pour ces dates.":"Disponibilité momentanément inconnue."));
      results.append(block);continue;
     }
@@ -405,10 +416,12 @@
     const top=ranked[0];
     const choices=[];
     function choose(hotel){
-     if(!adopted||!guard())return;
+     if(!adopted||!guard()||(staleStage(i)&&selected[i]?.id!==hotel.id))return;
+     const stale=staleStage(i);
      manualSelections.add(i);selected[i]=selected[i]?.id===hotel.id?null:hotel;
      if(selected[i]&&documented[i]){documented[i]=null;onDates.setDocumentedHotel?.(i,null);fallbackRefresh.get(i)?.()}
      onDates.setLiveHotels?.(selected);
+     if(stale){render();return}
      for(const [offer,control] of choices){
       const active=selected[i]?.id===offer.id;
       control.setAttribute("aria-pressed",String(active));control.textContent=active?"Hôtel retenu":"Retenir cet hôtel";
@@ -438,6 +451,11 @@
       choices.push([hotel,control]);control.setAttribute("aria-pressed",String(active));item.append(control);
      }
      return item;
+    }
+    if(staleStage(i)){
+     block.append(make("p","La zone de recherche a changé. Les offres automatiques précédentes sont retirées."));
+     if(manualSelections.has(i)&&selected[i])block.append(card(selected[i],false));
+     results.append(block);continue;
     }
     block.append(card(top,true));
     if(ranked.length>1){
@@ -486,7 +504,7 @@
    const ages=Array.from({length:profile.children},(_,i)=>
     input(form,"Âge de l’enfant "+(i+1)+" pendant le séjour","number",session.ages[i]??"",{min:"0",max:"17",step:"1"}));
    function reset(){
-    plan=null;adopted=false;selected=[];manualSelections=new Set();results.replaceChildren();onDates(0);onDates.setLiveHotels?.([]);
+    plan=null;searchedStages=[];adopted=false;selected=[];manualSelections=new Set();results.replaceChildren();onDates(0);onDates.setLiveHotels?.([]);
     session.nationality=nationality.value.trim().toUpperCase();
     session.ages=ages.map(field=>field.value);
    }
@@ -494,7 +512,7 @@
     const agesAtStay=ages.map(field=>field.value),country=nationality.value.trim().toUpperCase();
     if(agesAtStay.some(age=>age===""))return null;
     const occupancies=M.hotelOccupancies(profile.adults,agesAtStay.map(Number));
-    const requests=stageRequests.map((stage,i)=>{const anchor=M.hotelSearchAnchor(stage,onDates.activities?.(i)||[]);return {...stage,latitude:anchor?.latitude,longitude:anchor?.longitude}});
+    const requests=stageRequests.map((stage,i)=>{const anchor=anchorFor(i);return {...stage,latitude:anchor?.latitude,longitude:anchor?.longitude}});
     return /^[A-Z]{2}$/.test(country)&&occupancies?{stages:requests,offsets,occupancies,
      nationality:country,currency:profile.budget_currency}:null;
    }
@@ -522,10 +540,11 @@
       return;
      }
      session.searches.set(key,raw);
+     searchedStages=query.stages;
      adopted=plan.offset===0;
-     selected=plan.legs.map((leg,i)=>documented[i]||!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
+     refreshAutomaticHotels();
      const missing=plan.legs.flatMap((leg,i)=>leg.offers.length?[]:[i]);if(missing.length)void showDocumentedFallback(missing);
-     message.textContent=stages.some((stage,i)=>!onDates.activities?.(i)?.some(M.geoPoint))?"Pour certaines étapes, aucun lieu d’activité géolocalisé n’a pu guider la recherche. Vérifie la localisation des hôtels proposés.":"";
+     message.textContent=plan.legs.some((_,i)=>staleStage(i))?staleNotice:stages.some((stage,i)=>!onDates.activities?.(i)?.some(M.geoPoint))?"Pour certaines étapes, aucun lieu d’activité géolocalisé n’a pu guider la recherche. Vérifie la localisation des hôtels proposés.":"";
      render();
     }catch{if(guard()){message.textContent="Disponibilités momentanément indisponibles.";void showDocumentedFallback(stages.map((_,i)=>i))}}
     finally{
@@ -542,15 +561,15 @@
   }
   onDates.onActivitiesChanged?.(()=>{
    if(!plan||!guard())return;
-   selected=plan.legs.map((leg,i)=>manualSelections.has(i)||documented[i]?selected[i]||null:!(onDates.activities?.(i)||[]).some(M.geoPoint)?null:
-    M.rankLiveHotels(leg.offers,profile,targets?.specified?targets.rows[i]?.hotel:null,onDates.activities?.(i)||[])[0]||null);
-   message.textContent="Tes activités ont changé. Relance la recherche pour trouver des hébergements autour de tes nouveaux choix.";
+   refreshAutomaticHotels();
+   message.textContent=plan.legs.some((_,i)=>staleStage(i))?staleNotice:"";
    render();
   });
   function submission(){
    if(!plan||!adopted)return {offset:0,hotels:[]};
-   if(selected.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error("La vérification des hôtels a expiré. Actualise les disponibilités.");
-   return {offset:plan.offset,hotels:selected,verifiedAt:plan.verifiedAt,currency:plan.currency};
+   const hotels=selected.map((hotel,i)=>manualSelections.has(i)||!staleStage(i)?hotel:null);
+   if(hotels.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error("La vérification des hôtels a expiré. Actualise les disponibilités.");
+   return {offset:plan.offset,hotels,verifiedAt:plan.verifiedAt,currency:plan.currency};
   }
   return {open,submission};
  }

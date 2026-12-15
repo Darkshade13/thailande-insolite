@@ -116,5 +116,28 @@ await page.evaluate(()=>{
 await unlocated.getByText(/Tes activités ont changé/).waitFor();
 await unlocated.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).waitFor();
 console.log("PASS: missing activity location does not automatically select a city-centre hotel; manual choices survive activity changes.");
+// Offers returned for the old geographic anchor must not auto-fill the planning.
+await page.evaluate(async()=>{
+ const area=document.createElement("section");area.id="changed-hotel-area";document.body.append(area);
+ const activity=(id,shift)=>({id:"node/"+id,title:"Visite "+id,kind:"activity",latitude:loc.latitude+shift,longitude:loc.longitude,distanceKm:1,matched:[],source:"OpenStreetMap",sourceUrl:"https://www.openstreetmap.org/node/"+id});
+ const picks=[{hotel:null,activities:[activity(101,0.01)],initialized:true}];
+ const prefs={...profile,autoDesigner:true,requireLiveHotels:true};
+ const update=designerPanel(area,stages,prefs,()=>true,picks);
+ window.shiftHotelArea=shift=>{picks[0].activities=[activity(102,shift)];update(0)};
+ window.changedAreaHotels=wizardHotels(area,stages,prefs,{mode:"exact"},{start:stages[0].arrival,end:stages[0].departure},null,
+  {nationality:"FR",ages:[],searches:new Map(),photos:new Map()},()=>true,update,()=>{});
+ await window.changedAreaHotels.open();
+});
+const changedArea=page.locator("#changed-hotel-area");
+await changedArea.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.changedAreaHotels.submission().hotels[0]?.id),"fixture");
+await page.evaluate(()=>window.shiftHotelArea(0.20));
+assert.equal(await changedArea.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).count(),0);
+assert.equal(await page.evaluate(()=>window.changedAreaHotels.submission().hotels[0]),null);
+await changedArea.getByText(/Les offres automatiques précédentes sont retirées/).waitFor();
+await changedArea.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).click();
+await changedArea.locator(".designer-programme").getByText("Hébergement proposé · Hôtel à examiner",{exact:true}).waitFor();
+assert.equal(await page.evaluate(()=>window.lastLiveRequest.stages[0].latitude),await page.evaluate(()=>loc.latitude+0.20));
+console.log("PASS: a new activity area clears the old automatic offer from the planning and submission until a new availability search.");
 console.log("PASS: actual designer UI auto-populates, selects hotel and visit, drafts correct dates, preserves confirmed=false, reuses only empty budget line and retries interrupted integration without duplicates (simulated services).");
 }finally{await browser.close()}})().then(()=>{require("./wizard-cities-test.cjs");require("./planning-day-render-test.cjs")}).catch(e=>{console.error(e);process.exitCode=1});
