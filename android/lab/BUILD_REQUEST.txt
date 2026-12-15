@@ -15,3 +15,5 @@ Mise à jour Sandbox 21.1.15 : modification du budget depuis le séjour, avec co
 Relance du test de budget avec un départ identifié.
 
 Mise à jour Sandbox 21.1.16 : option de calcul des trajets, conservation de l’ordre manuel et vérification Android.
+
+Mise à jour Sandbox 21.1.17 : choix manuel d’hébergements à vérifier avec dates flexibles.
