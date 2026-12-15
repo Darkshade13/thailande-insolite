@@ -32,3 +32,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-14 — Validation du candidat après contrôle des 30 nuits par étape en Sandbox. Tests de création du voyage au-delà de cette durée et régressions Chromium et Android.
 
 2026-12-14 — Validation du candidat après contrôle de la fenêtre hôtelière Sandbox. Enregistrement hors fenêtre et adoption d’un décalage valide vérifiés avec réponses simulées.
+
+2026-12-15 — Validation du candidat après actualisation d’une offre hôtelière expirée. Conservation des dates retenues et du budget vérifiée avec des offres fictives.
