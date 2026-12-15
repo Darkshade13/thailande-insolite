@@ -868,5 +868,30 @@ const fake={
   assert.deepEqual(refreshed.pending.filter(item=>item.p_kind==="hotel").map(item=>[item.p_day,item.p_end_day,item.p_confirmed]),
    [["2027-04-16","2027-04-21",false]]);
   console.log("PASS: refreshing an expired Sandbox offer clears its warning and saves only the newly adopted stay dates");
+
+  await reviewFlorence({returnDay:20,flexible:true});
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  await page.evaluate(()=>{window.fixtureHotelOffset=-1});
+  await verifyHotels.click();
+  await adoptRefreshedDates.click();
+  await retainedHotel.waitFor();
+  await page.clock.setFixedTime(new Date("2027-04-14T12:32:00Z"));
+  await createTrip.click();
+  await expiredNotice.waitFor();
+  assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+  await retainedHotel.click();
+  await hotels.getByRole("button",{name:"Retenir cet hôtel",exact:true}).first().waitFor();
+  assert.equal(await expiredNotice.count(),0);
+  await createTrip.click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const withoutHotel=await submittedFlorence();
+  assert.deepEqual(withoutHotel.hotelActions.filter(action=>action!=="sandbox-hotel-photos"),
+   ["sandbox-availability-status","sandbox-availability"]);
+  assert.equal(withoutHotel.payload.p_preferences.budget,1850);
+  const adoptedStage=withoutHotel.payload.p_preferences.itinerary_draft.stops[0];
+  assert.equal(adoptedStage.arrival,"2027-04-14");
+  assert.equal(adoptedStage.departure,"2027-04-19");
+  assert(withoutHotel.pending.every(item=>item.p_kind!=="hotel"));
+  console.log("PASS: deselecting an expired Sandbox offer clears the warning and saves the adopted dates without a hotel");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
