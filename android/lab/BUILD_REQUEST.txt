@@ -36,3 +36,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 2026-12-15 — Validation du candidat après actualisation d’une offre hôtelière expirée. Conservation des dates retenues et du budget vérifiée avec des offres fictives.
 
 2026-12-15 — Validation du candidat après retrait de la dernière offre hôtelière expirée, avec enregistrement des dates adoptées et du budget sans hôtel.
+
+16 décembre : APK Lab consolidé incluant le retrait des offres automatiques de l’ancienne zone et la conservation des choix manuels.
