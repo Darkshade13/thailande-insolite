@@ -1,0 +1,66 @@
+name: Diagnostic mise à jour Android Lab
+on:
+  push:
+    branches: [codex/lab-upgrade-diagnostic]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Evasion-Lab-V21.1.9
+          path: old-9
+          run-id: 47935428378
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Evasion-Lab-V21.1.13
+          path: old-13
+          run-id: 49399408802
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Evasion-Lab-V21.1.13
+          path: new-13
+          run-id: 49415147335
+          github-token: ${{ github.token }}
+      - name: Vérifier les signatures
+        run: |
+          set -euo pipefail
+          for apk in old-9/*.apk old-13/*.apk new-13/*.apk; do
+            echo "Paquet : $apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest'
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | head -1
+          done
+      - name: Activer la virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Tester les mises à jour successives
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -e
+            adb install old-9/Evasion-Lab-V21.1.9.apk
+            adb install -r new-13/Evasion-Lab-V21.1.13.apk
+            adb install -r old-13/Evasion-Lab-V21.1.13.apk
+            adb install -r new-13/Evasion-Lab-V21.1.13.apk
+            adb shell dumpsys package com.evasion.lab | grep -E 'versionCode=|versionName='
