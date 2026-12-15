@@ -134,6 +134,15 @@ const fake={
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   assert.equal(await page.getByRole("heading",{name:"Sécurité",exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44],[2.44,4.71]]);
+  const optimize=page.getByRole("checkbox",{name:"Calculer le meilleur itinéraire",exact:true});
+  assert.equal(await optimize.isChecked(),false);
+  await optimize.check();
+  await page.getByText(/Ordre proposé · environ .* de trajets estimés/).waitFor();
+  assert.equal(await optimize.isChecked(),true);
+  assert.deepEqual((await timeline.allTextContents()).slice().sort(),["Bogotá","Cali","Popayán"].sort());
+  await optimize.uncheck();
+  await page.getByText("Ordre précédent rétabli.",{exact:true}).waitFor();
+  assert.deepEqual(await timeline.allTextContents(),["Bogotá","Cali","Popayán"]);
   const estimate=page.locator(".itinerary-budget");
   const costLines=estimate.locator(".itinerary-budget-lines p");
   await costLines.first().getByText(/Vol aller · Toulouse → Bogotá/).waitFor();

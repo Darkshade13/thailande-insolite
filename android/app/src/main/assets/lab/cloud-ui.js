@@ -1200,6 +1200,7 @@
    adviceGate=()=>checkedAdvice(stops);
    const manualMinutes=routeOptions?.manualMinutes||new Map(),roads=new Map();
    let roadQueue=Promise.resolve(),addSameCity=null,manualOrder=routeOptions?.manualOrder||false;
+   let beforeOptimization=Array.isArray(routeOptions?.beforeOptimization)?routeOptions.beforeOptimization.slice():stops.slice();
    const budgetSection=make("section"),estimatePanel=make("section"),budgetEditor=make("div"),allocationPanel=make("section");
    budgetSection.className="panel itinerary-budget-section";
    estimatePanel.className="itinerary-budget";
@@ -1287,33 +1288,72 @@
    lockLast.type="checkbox";lockLast.checked=routeOptions?.lockLast||false;
    rememberRoute=()=>{
     selection=stops.slice();
-    routeOptions={manualMinutes,manualOrder,returnFirst:returnFirst.checked,lockLast:lockLast.checked};
+    routeOptions={manualMinutes,manualOrder,returnFirst:returnFirst.checked,lockLast:lockLast.checked,
+     optimize:bestRoute.checked,beforeOptimization:beforeOptimization.slice()};
    };
    lastLabel.append(lockLast,document.createTextNode(" Garder la ville de départ du vol retour"));
+   const bestPanel=make("section"),bestLabel=make("label"),bestRoute=make("input");
+   bestPanel.className="panel route-optimization";bestPanel.hidden=stayMode!=="stages";
+   bestRoute.type="checkbox";bestRoute.checked=routeOptions?.optimize===true;
+   bestLabel.append(bestRoute,document.createTextNode(" Calculer le meilleur itinéraire"));
+   bestPanel.append(bestLabel,make("small","Compare les durées estimées des trajets entre tes étapes, selon les informations disponibles. Horaires, prix et disponibilités restent à vérifier."),geoStatus);
+   route.insertBefore(bestPanel,body);
    function optimize(){
-    const result=M.optimizeGeoOrder(stops,{returnToFirst:returnFirst.checked,lockLast:lockLast.checked});
+    const confirmed=Boolean(flightContext&&flightCalendars.get(flightContext));
+    const result=M.optimizeTravelOrder(stops,{
+     origin:M.originLocation(p),returnToFirst:returnFirst.checked,lockFirst:confirmed,
+     lockLast:lockLast.checked||confirmed&&!returnFirst.checked,profile:p,
+     legData:(from,to)=>({manualMinutes:manualMinutes.get(legKey(from,to)),road:roads.get(legKey(from,to))?.route})
+    });
     if(result.status!=="ok"){
-     geoStatus.textContent=stops.length>1?"Ordre conservé · certaines coordonnées manquent.":"";
-     return;
+     geoStatus.textContent=stops.length>1?"Ordre conservé : précise les coordonnées des étapes pour comparer les trajets.":"Ajoute au moins deux étapes pour comparer les trajets.";
+     return false;
     }
     stops=result.stops;
-    geoStatus.textContent="Ordre proposé · "+Math.round(result.optimizedKm)+" km à vol d’oiseau"
-     +(returnFirst.checked?", retour inclus.":".");
+    const hours=Math.floor(result.optimizedMinutes/60),minutes=result.optimizedMinutes%60;
+    geoStatus.textContent="Ordre proposé · environ "+hours+" h "+String(minutes).padStart(2,"0")+" de trajets estimés"
+     +(returnFirst.checked?", retour inclus.":".")
+     +(!result.hasOrigin?" Départ non renseigné : première étape conservée.":"")
+     +(confirmed?" Villes des vols confirmés conservées.":"")
+     +" Horaires et prix à vérifier.";
+    return true;
    }
+   function restoreOrder(){
+    const key=place=>JSON.stringify([place.name,place.countryCode,place.country]);
+    const positions=new Map(beforeOptimization.map((place,i)=>[key(place),i]));
+    stops=stops.map((place,i)=>({place,i,position:positions.get(key(place))}))
+     .sort((a,b)=>(a.position??Number.MAX_SAFE_INTEGER)-(b.position??Number.MAX_SAFE_INTEGER)||a.i-b.i)
+     .map(item=>item.place);
+   }
+   bestRoute.onchange=()=>{
+    if(bestRoute.checked){
+     beforeOptimization=stops.slice();manualOrder=false;
+     if(!optimize())bestRoute.checked=false;
+    }else{
+     restoreOrder();manualOrder=true;geoStatus.textContent="Ordre précédent rétabli.";
+    }
+    draw();
+   };
    returnFirst.onchange=lockLast.onchange=()=>{
-    if(!manualOrder)optimize();
+    if(bestRoute.checked&&!optimize())bestRoute.checked=false;
     draw();
    };
    geo.append(make("summary","Options de trajet"),returnLabel,lastLabel,
-    button("Réoptimiser l’ordre",()=>{manualOrder=false;optimize();draw()}),geoStatus);
+    button("Réoptimiser l’ordre",()=>{
+     if(!bestRoute.checked)beforeOptimization=stops.slice();
+     bestRoute.checked=true;manualOrder=false;
+     if(!optimize())bestRoute.checked=false;
+     draw();
+    }));
    route.append(geo);
    if(stayMode==="stages"){
     const extra=make("div"),name=input(extra,"Ajouter une étape de ton choix","search","",{maxLength:100,placeholder:"Ville ou quartier"}),suggested=make("div"),locationMsg=make("small");
     let lookupSeq=0,lookupTimer=null;
     function appendStage(place){
      if(stops.length>=6){locationMsg.textContent="Six étapes maximum.";return}
-     stops.push(M.sameCityStage(stops,place));
-     if(!manualOrder)optimize();
+     const added=M.sameCityStage(stops,place);
+     stops.push(added);beforeOptimization.push(added);
+     if(bestRoute.checked)optimize();
      name.value="";suggested.replaceChildren();locationMsg.textContent="";
      draw();
     }
@@ -1588,7 +1628,7 @@
     if(from===to||to<0||to>=stops.length)return;
     const [city]=stops.splice(from,1);
     stops.splice(to,0,city);
-    manualOrder=true;geoStatus.textContent="Ordre personnalisé.";
+    manualOrder=true;bestRoute.checked=false;beforeOptimization=stops.slice();geoStatus.textContent="Ordre personnalisé.";
     draw();
     msg.textContent=city.name+" en position "+(to+1)+" sur "+stops.length+".";
     if(focus){
@@ -1640,6 +1680,7 @@
     grip.addEventListener("lostpointercapture",clear);
    }
    function draw(){
+    bestRoute.disabled=stops.length<2;
     const turn=++drawVersion;
     body.replaceChildren();
     if(addSameCity)addSameCity.textContent="Ajouter une autre étape dans "+stops[0].name;
@@ -1684,7 +1725,15 @@
      }
      if(index>0){
       const from=stops[index-1],key=legKey(from,city);
-      row.append(button("Retirer",()=>{stops.splice(index,1);draw()}));
+      row.append(button("Retirer",()=>{
+       const [removed]=stops.splice(index,1);
+       const key=place=>JSON.stringify([place.name,place.countryCode,place.country]);
+       beforeOptimization=beforeOptimization.filter(place=>key(place)!==key(removed));
+       if(bestRoute.checked){
+        if(stops.length<2||!optimize())bestRoute.checked=false;
+       }
+       draw();
+      }));
       const duration=input(row,"Trajet depuis "+from.name+" (minutes, facultatif)","number",String(manualMinutes.get(key)??""),{min:"1",max:"2880",step:"1"});
       duration.oninput=()=>{
        if(duration.value==="")manualMinutes.delete(key);
@@ -1711,9 +1760,8 @@
     });
     calculate();
    }
-   if(routeOptions){
-    if(manualOrder)geoStatus.textContent="Ordre personnalisé.";
-   }else optimize();
+   if(bestRoute.checked){if(!optimize())bestRoute.checked=false}
+   else if(routeOptions&&manualOrder)geoStatus.textContent="Ordre personnalisé.";
    draw();
   }
   show(1);
