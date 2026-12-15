@@ -836,5 +836,37 @@ const fake={
   assert.equal(inside.payload.p_trip.p_end,"2028-04-15");
   assert.equal(inside.payload.p_preferences.budget,1850);
   console.log("PASS: trips outside the Sandbox date window can be saved without hotel searches, and a feasible offset keeps the boundary searchable");
+
+  await reviewFlorence({returnDay:20,flexible:true});
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  await page.evaluate(()=>{window.fixtureHotelOffset=-1});
+  const adoptRefreshedDates=hotels.getByRole("button",{name:"Adopter ces dates",exact:true});
+  const retainedHotel=hotels.getByRole("button",{name:"Hôtel retenu",exact:true});
+  const createTrip=page.getByRole("button",{name:"Créer ce voyage",exact:true});
+  await verifyHotels.click();
+  await adoptRefreshedDates.click();
+  await retainedHotel.waitFor();
+  await page.clock.setFixedTime(new Date("2027-04-14T12:16:00Z"));
+  await createTrip.click();
+  const expiredNotice=page.getByText("La vérification des hôtels a expiré. Actualise les disponibilités.",{exact:true});
+  await expiredNotice.waitFor();
+  assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+  await page.evaluate(()=>{window.fixtureHotelOffset=1});
+  await verifyHotels.click();
+  await adoptRefreshedDates.waitFor();
+  assert.equal(await retainedHotel.count(),0);
+  await adoptRefreshedDates.click();
+  await retainedHotel.waitFor();
+  assert.equal(await expiredNotice.count(),0);
+  await createTrip.click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const refreshed=await submittedFlorence();
+  assert(refreshed.hotelActions.every(action=>action.startsWith("sandbox-")));
+  assert.deepEqual(refreshed.hotelActions.filter(action=>action!=="sandbox-hotel-photos"),
+   ["sandbox-availability-status","sandbox-availability","sandbox-availability"]);
+  assert.equal(refreshed.payload.p_preferences.budget,1850);
+  assert.deepEqual(refreshed.pending.filter(item=>item.p_kind==="hotel").map(item=>[item.p_day,item.p_end_day,item.p_confirmed]),
+   [["2027-04-16","2027-04-21",false]]);
+  console.log("PASS: refreshing an expired Sandbox offer clears its warning and saves only the newly adopted stay dates");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

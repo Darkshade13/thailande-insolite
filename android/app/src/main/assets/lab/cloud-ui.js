@@ -516,6 +516,7 @@
   return found;
  }
  function designerDetails(card,p,s,profile){const why=make("details");why.className="designer-research";why.append(make("summary","Pourquoi ce choix ?"));for(const reason of M.designerReasons(p,profile))why.append(make("p",reason));for(const link of M.designerResearchLinks(p,s,profile)){const a=make("a",link.label);a.href=link.url;a.rel="noreferrer noopener";a.referrerPolicy="no-referrer";a.className="research-link";why.append(a)}const source=make("a","Source : "+p.source);source.href=p.sourceUrl;source.rel="noreferrer noopener";source.referrerPolicy="no-referrer";why.append(source,make("small","Les liens ouvrent une recherche externe, pas une offre ni une réservation vérifiée."));card.append(why);const request=M.designerArticleRequest(p);if(request){let started=false;why.addEventListener("toggle",async()=>{if(!why.open||started||!card.isConnected)return;started=true;const account=auth.localAccountId(),figure=make("figure");figure.className="designer-verified-photo";const status=make("small","Recherche d’une photographie du lieu…");figure.append(status);why.prepend(figure);try{const result=M.normalizeDestinationBrief(await auth.destinationBrief(request));if(account!==auth.localAccountId()||!card.isConnected)return;if(!result?.photo){status.textContent="Aucune photographie vérifiée disponible.";return}const img=make("img");img.alt=p.title;figure.replaceChildren(img,photoCredit(result.photo));loadPhoto(img,result.photo,()=>{},()=>{figure.replaceChildren(make("small","Photo momentanément indisponible."))})}catch{if(card.isConnected)status.textContent="Photographie indisponible."}})}}
+ const expiredHotelVerification="La vérification des hôtels a expiré. Actualise les disponibilités.";
  function wizardHotels(parent,stages,profile,period,draft,event,session,guard,onDates,onBusy){
   const mode=profile.hotelProviderMode||"sandbox",sandbox=mode==="sandbox",action=name=>sandbox?"sandbox-"+name:name;
   const section=make("section"),message=make("p"),results=make("div");
@@ -761,7 +762,7 @@
   }
   function submission(){
    if(!plan||!adopted)return {offset:0,hotels:[]};
-   if(selected.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error("La vérification des hôtels a expiré. Actualise les disponibilités.");
+   if(selected.some(Boolean)&&Date.now()-plan.verifiedAt>900000)throw Error(expiredHotelVerification);
    return {offset:plan.offset,hotels:selected,verifiedAt:plan.verifiedAt,currency:plan.currency,mode};
   }
   return {open,submission};
@@ -1679,7 +1680,10 @@
      preparation.textContent=remaining?"Évasion prépare les activités…":"Recherche d’activités terminée.";
      if(stage===5&&!submitting)submit.disabled=remaining>0||view.hotelsBusy;
     });
-    view.hotels=wizardHotels(designer,mapped,profile,v.period,draft,chosenEvent||p.event_wish,hotelSession,guard,setDates,pending=>{
+    view.hotels=wizardHotels(designer,mapped,profile,v.period,draft,chosenEvent||p.event_wish,hotelSession,guard,offset=>{
+     setDates(offset);
+     if(msg.textContent===expiredHotelVerification)msg.textContent="";
+    },pending=>{
      view.hotelsBusy=pending;
      if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
     });
