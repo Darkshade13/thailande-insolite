@@ -368,6 +368,17 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  console.log("PASS: hotels ranked near relevant activities rather than town center");
 }
 
+{
+ const stage={latitude:4.71,longitude:-74.07},activities=[
+  {latitude:4.77,longitude:-74.10},{latitude:4.772,longitude:-74.10},{latitude:4.775,longitude:-74.10}
+ ];
+ assert.deepEqual(M.hotelSearchAnchor(stage,activities),activities[1]);
+ assert.deepEqual(M.hotelSearchAnchor(stage,[{latitude:100},activities[2]]),activities[2]);
+ assert.deepEqual(M.hotelSearchAnchor(stage,[]),stage);
+ assert.equal(M.hotelSearchAnchor({},[]),null);
+ console.log("PASS: hotel search uses the activity closest to the other selected venues or falls back to the stage");
+}
+
 // Mode selection must remain valid through review, route edits and creation.
 {
  const a={name:"Alicante",countryCode:"ES"},b={name:"Valence",countryCode:"ES"},c={name:"Lisbonne",countryCode:"PT"},repeat={...a,name:"Alicante · étape 2"};

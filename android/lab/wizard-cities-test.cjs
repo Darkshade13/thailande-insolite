@@ -753,7 +753,7 @@ const fake={
   console.log("PASS: featured verified hotel with wrapped name and two photos, five visible choices before expansion, explicit date adoption and shifted hotel draft without a booking.");
 
   await page.clock.setFixedTime(new Date("2027-04-14T12:00:00Z"));
-  async function reviewFlorence({returnDay,departDay=15,monthsAhead=0,flexible=false,nextMonth=false}){
+  async function reviewFlorence({returnDay,departDay=15,monthsAhead=0,flexible=false,nextMonth=false,beforeItinerary}){
    await newTrip();
    await page.getByLabel("Où rêves-tu de partir ?").fill("Florence");
    await page.getByRole("button",{name:"Florence · Italie",exact:true}).click();
@@ -768,6 +768,7 @@ const fake={
    await page.getByRole("textbox",{name:"Devise du budget",exact:true}).fill("EUR");
    await page.getByRole("button",{name:"Une seule ville",exact:true}).click();
    await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
+   if(beforeItinerary)await page.evaluate(beforeItinerary);
    await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
    await page.evaluate(()=>{
     window.hotelActionsForDuration=[];
@@ -893,5 +894,77 @@ const fake={
   assert.equal(adoptedStage.departure,"2027-04-19");
   assert(withoutHotel.pending.every(item=>item.p_kind!=="hotel"));
   console.log("PASS: deselecting an expired Sandbox offer clears the warning and saves the adopted dates without a hotel");
+
+  await reviewFlorence({returnDay:20,flexible:true,beforeItinerary:()=>{
+   window.hotelAreaRequests=[];
+   LabAuth.discoverExperiences=async(latitude,longitude,kind)=>{
+    if(kind!=="designer")return null;
+    const activity=(id,title,shift)=>({id:"node/"+id,title,latitude:latitude+shift,longitude,kind:"culture",
+     tag:"museum",sourceUrl:"https://www.openstreetmap.org/node/"+id});
+    return {status:"ok",kind,source:"OpenStreetMap",latitude,longitude,radiusMeters:5000,
+     observedAt:new Date().toISOString(),places:[activity(311,"Musée fictif Nord",0.006),activity(312,"Galerie fictive Sud",0.025)]};
+   };
+   const sandbox=LabAuth.hotelSandbox;
+   LabAuth.hotelSandbox=async query=>{
+    if(query.action!=="sandbox-availability")return sandbox(query);
+    const attempt=window.hotelAreaRequests.push(query),offset=attempt===2?1:0;
+    const response={mode:"sandbox",provider:"LiteAPI",status:"ok",currency:query.currency,offset,
+     observedAt:new Date().toISOString(),legs:query.stages.map(stage=>({
+      checkin:LabModel.shift(stage.checkin,offset),checkout:LabModel.shift(stage.checkout,offset),
+      offers:[{id:"auto-"+attempt,name:"Hôtel automatique "+attempt,amount:221,latitude:stage.latitude,longitude:stage.longitude},
+       {id:"manual-"+attempt,name:"Hôtel choisi "+attempt,amount:380,latitude:stage.latitude,longitude:stage.longitude}]
+     }))};
+    if(attempt===2)return new Promise(resolve=>{window.releaseOldHotelArea=()=>resolve(response)});
+    return response;
+   };
+  }});
+  await hotels.getByLabel(/Nationalité du voyageur principal/).fill("FR");
+  await page.locator(".designer-programme").getByText(/^\d+ activité\(s\) proposées$/).waitFor();
+  await page.getByText("Modifier les choix par étape",{exact:true}).click();
+  const areaActivities=page.locator(".designer-stage details.designer-options");
+  await areaActivities.locator(":scope > summary").click();
+  const north=areaActivities.getByRole("checkbox",{name:"Musée fictif Nord",exact:true});
+  const south=areaActivities.getByRole("checkbox",{name:"Galerie fictive Sud",exact:true});
+  await north.check();await south.uncheck();
+  await verifyHotels.click();
+  const previousOffer=hotels.getByRole("heading",{name:"Hôtel automatique 1",exact:true});
+  await previousOffer.waitFor();
+  await south.check();await north.uncheck();
+  const oldArea=hotels.getByText(/Les offres automatiques précédentes sont retirées/);
+  await oldArea.waitFor();
+  assert.equal(await previousOffer.count(),0);
+  assert.equal(await retainedHotel.count(),0);
+  assert.equal(await page.evaluate(()=>window.hotelAreaRequests.length),1);
+
+  await verifyHotels.click();
+  await waitForPage(()=>typeof window.releaseOldHotelArea==="function");
+  await north.check();await south.uncheck();
+  await page.evaluate(()=>window.releaseOldHotelArea());
+  await oldArea.waitFor();
+  assert.equal(await hotels.getByRole("heading",{name:"Hôtel automatique 2",exact:true}).count(),0);
+  assert.equal(await adoptRefreshedDates.count(),0);
+  const anchors=await page.evaluate(()=>window.hotelAreaRequests.map(query=>query.stages[0].latitude));
+  assert.equal(anchors.length,2);
+  assert(Math.abs(anchors[1]-anchors[0]-0.019)<1e-8);
+
+  await verifyHotels.click();
+  const currentOffer=hotels.getByRole("heading",{name:/Hôtel automatique [13]/});
+  await currentOffer.waitFor();
+  await hotels.getByText("Autres hôtels disponibles",{exact:true}).click();
+  const manual=hotels.locator(".verified-hotel-card").filter({has:page.getByRole("heading",{name:/Hôtel choisi [13]/})});
+  const picked=await manual.getByRole("heading").textContent();
+  await manual.getByRole("button",{name:"Retenir cet hôtel",exact:true}).click();
+  await south.check();await north.uncheck();
+  await oldArea.waitFor();
+  assert.equal(await currentOffer.count(),0);
+  await manual.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  await createTrip.click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const areaTrip=await submittedFlorence();
+  assert(areaTrip.hotelActions.every(action=>action.startsWith("sandbox-")));
+  assert.equal(areaTrip.payload.p_preferences.budget,1850);
+  assert.deepEqual(areaTrip.pending.filter(item=>item.p_kind==="hotel")
+   .map(item=>[item.p_title,item.p_day,item.p_end_day,item.p_confirmed]),[[picked,"2027-04-15","2027-04-20",false]]);
+  console.log("PASS: Sandbox withdraws automatic hotel offers from the old activity area, discards late replies and keeps a manual hotel");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
