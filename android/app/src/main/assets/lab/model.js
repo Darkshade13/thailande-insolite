@@ -356,14 +356,18 @@ function materializeDraft(draft,metadata,ids){
 }
 function geoPoint(x){return Boolean(x&&Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)&&Math.abs(x.latitude)<=90&&Math.abs(x.longitude)<=180)}
 function geoDistance(a,b){if(!geoPoint(a)||!geoPoint(b))return null;const rad=Math.PI/180,lat=(b.latitude-a.latitude)*rad,lon=(b.longitude-a.longitude)*rad,h=Math.sin(lat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(lon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))))}
-function optimizeGeoOrder(stops,{returnToFirst=false,lockLast=false,legMinutes=null}={}){
+function optimizeGeoOrder(stops,{returnToFirst=false,lockLast=false,legMinutes=null,origin=null,accessMinutes=null}={}){
  if(!Array.isArray(stops)||stops.length<2||stops.length>6||!stops.every(geoPoint))return {status:"missing-coordinates"};
- const duration=typeof legMinutes==="function";
+ const duration=typeof legMinutes==="function",door=duration&&geoPoint(origin)&&typeof accessMinutes==="function";
  const leg=duration?legMinutes:geoDistance;
- const score=rows=>rows.slice(1).reduce((n,x,i)=>n+leg(rows[i],x),0)+(returnToFirst?leg(rows.at(-1),rows[0]):0);
+ const score=rows=>{
+  const first=rows[0],last=rows.at(-1),exit=returnToFirst?first:last;
+  return rows.slice(1).reduce((n,x,i)=>n+leg(rows[i],x),0)+(returnToFirst?leg(last,first):0)
+   +(door?accessMinutes(origin,first)+accessMinutes(exit,origin):0);
+ };
  let best=stops.slice(),cost=score(best);const original=cost,first=stops[0],last=lockLast?stops.at(-1):null;
  function permute(path,remaining){if(!remaining.length){const rows=last?[...path,last]:path,c=score(rows);if(c<cost-1e-8){best=rows;cost=c}return}for(let i=0;i<remaining.length;i++)permute([...path,remaining[i]],remaining.filter((_,j)=>i!==j))}
- permute([first],stops.slice(1,lockLast?-1:undefined));
+ permute(door?[]:[first],stops.slice(door?0:1,lockLast?-1:undefined));
  return duration?{status:"ok",stops:best,originalMinutes:original,optimizedMinutes:cost,returnToFirst,lockLast,metric:"estimated-transfer-time"}
   :{status:"ok",stops:best,originalKm:original,optimizedKm:cost,returnToFirst,lockLast,metric:"straight-line"};
 }
@@ -395,6 +399,52 @@ function flightGatewayPlan(stops,profile,returnToFirst=flightRoutingPreference(p
  const closed=stops.length===1||cityIdentity(first)===cityIdentity(last)||Boolean(returnToFirst);
  return {priority:flightRoutingPreference(profile),draftGateway:closed?"same-airport":"open",arrivalCity:first,departureCity:closed?first:last,arrivalAirport:null,departureAirport:null,originAirport:null,returnTransfer:closed&&cityIdentity(first)!==cityIdentity(last)?{from:last,to:first,amount:null,durationMinutes:null,status:"to-research"}:null,requiresAirportResolution:true,confirmed:false};
 }
+// The trip dates are local to the origin. Hotel nights use the dates at the destinations.
+function flightStayWindow(period,schedule,{origin,arrival,departure}){
+ function endpoint(value,place){
+  if(!validDate(value?.day))throw Error("Renseigne les quatre dates locales des trajets.");
+  const time=value.time||null,timezone=place.timezone||null;
+  const instant=time?reminderInstant(value.day,time,timezone):null;
+  if(time&&instant===null)throw Error("Vérifie l’heure locale à "+place.name+". Tu peux confirmer la date seule.");
+  return {day:value.day,time,timezone,city:place.name,instant};
+ }
+ function leg(from,to){
+  const {instant:start,...departure}=from,{instant:end,...arrival}=to;
+  if(days(departure.day,arrival.day)<-1||start!==null&&end!==null&&end<=start)throw Error("Vérifie l’ordre des départs et des arrivées.");
+  const durationMinutes=start!==null&&end!==null?(end-start)/60000:null;
+  const overnight=durationMinutes!==null?homeLocalDay(departure.timezone,end)>departure.day:null;
+  return {departure,arrival,durationMinutes,overnight};
+ }
+ const start=endpoint(schedule?.departHome,origin),arrive=endpoint(schedule?.arriveThere,arrival);
+ const leave=endpoint(schedule?.departThere,departure),end=endpoint(schedule?.arriveHome,origin);
+ const travelNights=days(start.day,end.day),nights=days(arrive.day,leave.day);
+ if(travelNights<1||travelNights>365||start.day<period.earliestDeparture||start.day>period.latestDeparture||
+    end.day<period.earliestReturn||end.day>period.latestReturn||period.mode==="month"&&travelNights!==period.nights){
+  throw Error("Les dates à l’aller et au retour doivent correspondre à la période du voyage. Modifie d’abord les dates si nécessaire.");
+ }
+ if(nights<0||nights>365||arrive.instant!==null&&leave.instant!==null&&leave.instant<=arrive.instant){
+  throw Error("Le départ de la dernière ville doit suivre l’arrivée à destination.");
+ }
+ const outbound=leg(start,arrive),inbound=leg(leave,end);
+ return {start:arrive.day,end:leave.day,nights,outbound,inbound};
+}
+// Indicative only: no timetable is inferred. Keep long journeys out of hotel nights.
+function estimateTripCalendar(period,{origin,arrival,departure}){
+ if(!["exact","flex"].includes(period?.mode)||![origin,arrival,departure].every(geoPoint))return null;
+ const out=travelFit(origin,arrival,period.nights).minutes,back=travelFit(departure,origin,period.nights).minutes;
+ const nights=minutes=>minutes>=1440?2:minutes>=600?1:0;
+ const start=shift(period.start,nights(out)),end=shift(period.end,-nights(back));
+ if(start>=end)return {status:"too-short"};
+ const c=flightStayWindow(period,{departHome:{day:period.start},arriveThere:{day:start},departThere:{day:end},
+  arriveHome:{day:period.end}},{origin,arrival,departure});
+ return {...c,estimated:true,outbound:{...c.outbound,durationMinutes:out,overnight:start!==period.start},
+  inbound:{...c.inbound,durationMinutes:back,overnight:end!==period.end}};
+}
+function shiftTripCalendar(calendar,offset){
+ if(!calendar||!offset)return calendar;
+ const leg=x=>({...x,departure:{...x.departure,day:shift(x.departure.day,offset)},arrival:{...x.arrival,day:shift(x.arrival.day,offset)}});
+ return {...calendar,start:shift(calendar.start,offset),end:shift(calendar.end,offset),outbound:leg(calendar.outbound),inbound:leg(calendar.inbound)};
+}
 function flightGatewayCandidates(stops,profile){
  const closed=flightGatewayPlan(stops,profile,true),open=flightGatewayPlan(stops,profile,false);if(stops.length===1||cityIdentity(stops[0].name)===cityIdentity(stops.at(-1).name))return [closed];
  // Different airport within one city can still matter. Resolve actual IATA codes before live search.
@@ -418,8 +468,13 @@ function chooseGatewayQuote(candidates,context,profile,now=Date.now()){
 }
 // Daily suggestions are derived from CURRENT stages and bookings, never persisted as reservations.
 const dayThemes={nature:"Découverte de la nature",beach:"Moment à la plage",culture:"Découverte culturelle",food:"Découverte gastronomique",adventure:"Activité d’aventure",wellness:"Moment de détente",shopping:"Balade et shopping",nightlife:"Découverte de la vie nocturne",events:"Événement local à rechercher",romance:"Moment à deux",family:"Activité en famille",wildlife:"Observation responsable de la faune"};
-function plannedDayRange(trip,stages){
+function plannedDayRange(trip,stages,profile=null){
  const bounds=tripDateBounds(trip);if(!bounds)return null;
+ const calendar=profile?.itinerary_draft?.flight_gateway?.calendar;
+ if(calendar&&["exact","flex"].includes(bounds.mode)&&calendar.outbound?.departure?.day>=bounds.min&&calendar.inbound?.arrival?.day<=bounds.max){
+  const dates=[calendar.outbound?.departure?.day,calendar.inbound?.arrival?.day,calendar.outbound?.arrival?.day,calendar.inbound?.departure?.day].filter(validDate).sort();
+  return {start:dates[0],end:dates.at(-1),source:"trip"};
+ }
  const dated=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<s.departure_date).slice().sort((a,b)=>a.arrival_date.localeCompare(b.arrival_date));
  if(dated.length){const start=dated[0].arrival_date,end=dated.reduce((z,s)=>s.departure_date>z?s.departure_date:z,dated[0].departure_date);if(start>=bounds.min&&end<=bounds.max&&days(start,end)<=365)return {start,end,source:"stages"}}
  if(bounds.mode==="exact"&&days(bounds.preferredStart,bounds.preferredEnd)<=365)return {start:bounds.preferredStart,end:bounds.preferredEnd,source:"trip"};
@@ -427,22 +482,30 @@ function plannedDayRange(trip,stages){
 }
 function dailyProgramme(trip,stages,profile,bookings,date){
  if(!validDate(date)||!Array.isArray(stages)||!Array.isArray(bookings))return null;
- const range=plannedDayRange(trip,stages);if(!range||date<range.start||date>range.end)return null;
+ const range=plannedDayRange(trip,stages,profile);if(!range||date<range.start||date>range.end)return null;
  const active=stages.filter(s=>validDate(s.arrival_date)&&validDate(s.departure_date)&&s.arrival_date<=date&&date<s.departure_date);
  const arriving=active.filter(s=>s.arrival_date===date),leaving=stages.filter(s=>s.departure_date===date&&validDate(s.arrival_date)&&s.arrival_date<date);
  const events=bookings.filter(e=>validDate(e.day)&&e.day<=date&&(e.end_day||e.day)>=date);
  const nonHotel=events.filter(e=>e.kind!=="hotel"),transport=nonHotel.filter(e=>e.kind==="transport");
- const first=date===range.start,last=date===range.end,transition=arriving.length>0&&leaving.length>0;
- const warnings=[],ideas=[];let type=first?"arrival":last?"departure":transition?"transfer":"stay";
+ const calendar=profile?.itinerary_draft?.flight_gateway?.calendar;
+ const outbound=calendar?.outbound,inbound=calendar?.inbound;
+ const travelLeg=[outbound,inbound].find(leg=>leg?.departure&&leg.arrival&&date>=leg.departure.day&&date<=leg.arrival.day);
+ const first=date===(outbound?.arrival?.day||range.start),last=date===(inbound?.departure?.day||range.end),transition=arriving.length>0&&leaving.length>0;
+ const warnings=[],ideas=[];let type=first?"arrival":last?"departure":travelLeg?"travel":transition?"transfer":"stay";
  const add=(title,detail,kind="idea")=>ideas.push({title,detail,kind,confirmed:false});
  if(active.length>1){warnings.push("Plusieurs étapes se chevauchent. Vérifie les dates avant de prévoir des activités.");type="overlap"}
- else if(!active.length&&!last){warnings.push("Aucune étape datée pour cette journée.");if(!first)type="unassigned"}
+ else if(!active.length&&!last&&!travelLeg){warnings.push("Aucune étape datée pour cette journée.");if(!first)type="unassigned"}
  if(type==="arrival"){add("Arrivée et installation","Temps réservé à l’arrivée et à l’installation.","logistics");}
  if(type==="transfer"){add("Changement d’étape",leaving.map(s=>s.name).join(" / ")+" → "+arriving.map(s=>s.name).join(" / ")+" · journée réservée au transfert.","logistics");}
  if(type==="departure"){add("Départ et retour","Temps réservé au transfert et aux formalités de départ.","logistics");}
+ if(travelLeg){
+  const endpoint=point=>point.city+" · "+point.day+(point.time?" à "+point.time:"");
+  add(travelLeg===outbound?"Trajet aller":"Trajet retour",endpoint(travelLeg.departure)+" → "+endpoint(travelLeg.arrival),"logistics");
+ }
  const g=profile?.itinerary_draft?.flight_gateway,ordered=stages.slice().sort((a,b)=>(a.position??0)-(b.position??0)),lastStage=ordered.at(-1),firstStage=ordered[0];
  const gateway=Boolean(g?.returnTransfer&&lastStage&&firstStage&&searchText(g.returnTransfer.from)===searchText(lastStage.name)&&searchText(g.returnTransfer.to)===searchText(firstStage.name)&&searchText(lastStage.name)!==searchText(firstStage.name));
- const returnBuffer=gateway&&(date===range.end||date===shift(range.end,-1));
+ const returnDay=inbound?.departure?.day||range.end;
+ const returnBuffer=gateway&&(date===returnDay||date===shift(returnDay,-1));
  if(returnBuffer){add("Retour vers "+firstStage.name,"Marge réservée pour le retour au point de départ. Transfert non confirmé.","logistics");}
  const chosen=profile?.selected_event,wish=profile?.event_wish;
  const event=chosen?.date===date?{name:chosen.title,city:chosen.city,source:"published"}:wish?.date===date?{name:wish.name,city:null,source:"wish"}:null;
@@ -935,12 +998,13 @@ function photoIdentity(p){if(!p||typeof p.name!=="string"||!/^[A-Z]{2}$/.test(p.
 function validDocumentBytes(bytes,mime){if(!(bytes instanceof Uint8Array)||bytes.length<12||bytes.length>5000000)return false;const match=(at,vals)=>vals.every((v,i)=>bytes[at+i]===v);return mime==="application/pdf"?match(0,[37,80,68,70,45]):mime==="image/jpeg"?match(0,[255,216,255]):mime==="image/png"?match(0,[137,80,78,71,13,10,26,10]):mime==="image/webp"?match(0,[82,73,70,70])&&match(8,[87,69,66,80]):false}
 // Geolocated candidates, not live hotel inventory, reviews or confirmed prices.
 function hotelDateOffsets(period,draft,event){
- if(period.mode!=="flex"||!validDate(draft.start)||!validDate(draft.end))return [0];
+ if((draft.flight_gateway?.calendar&&!draft.flight_gateway.calendar.estimated)||period.mode!=="flex"||!validDate(draft.start)||!validDate(draft.end))return [0];
  const eventStage=event?.date&&draft.stops.find(s=>s.arrival<event.date&&event.date<s.departure&&
   (!event.city||cityIdentity(s.name)===cityIdentity(event.city)));
  return [0,-1,1,-2,2,-3,3].filter(offset=>{
   if(offset===0)return true;
-  const start=shift(draft.start,offset),end=shift(draft.end,offset);
+  const calendar=draft.flight_gateway?.calendar;
+  const start=shift(calendar?.outbound.departure.day||draft.start,offset),end=shift(calendar?.inbound.arrival.day||draft.end,offset);
   if(start<period.earliestDeparture||start>period.latestDeparture||end<period.earliestReturn||end>period.latestReturn)return false;
   return !event?.date||Boolean(eventStage&&shift(eventStage.arrival,offset)<event.date&&event.date<shift(eventStage.departure,offset));
  });
@@ -1353,5 +1417,5 @@ function stayModeCheck(mode,stops){
  else result.ok=true;
  return result;
 }
-const api={normalizeDestinationHighlights,stayCountryIdeas,stayModeCheck,hotelDateOffsets,hotelOccupancies,hotelDisplayName,hotelProviderPhoto,liveHotelPlan,hotelSearchAnchor,rankLiveHotels,normalizeWikidataHotels,rankOpenDestinations,bestStayCity,designerHotelCriteria,designerCriteriaKeys,designerHotelFit,rankDesignerHotels,designerCriteriaLink,designerBudget,designerQuoteAssessment,designerWikiHotels,designerAutoChoice,designerProgramme,designerArticleRequest,designerResearchLinks,designerReasons,mergeDesignerSources,normalizeDesigner,designerActivityLimit,designerDrafts,forecastLocation,cityBase,cityIdentity,sameCityStage,originLocation,travelFit,rankReachable,validDocumentBytes,destinationBriefRequest,normalizeDestinationBrief,photoIdentity,planningBudget,planningBudgetCurrency,countryChoice,locationChoices,locationCandidates,exactCity,recommendedCities,activeCurrencyTrip,tripCurrency,normalizePairRate,homeDiscovery,reminderPreferences,reminderSchedule,searchText,hotelPhotoReference,compactHotelDates,dayRail,photoCandidates,reminderInstant,reminderOptions,planningDayView,hotelCardData,homeLocalDay,tripHomeSummary,fxCurrency,normalizeReferenceRate,referenceConversion,explorerProject,explorerUnproject,explorerVisibleTiles,explorerCandidates,forecastWindow,forecastRequest,normalizeScenarioForecast,scenarioResearchLinks,destinationPhoto,scenarioVisualComparison,scenarioSnapshotContext,makeScenarioSnapshot,restoreScenarioSnapshot,scenarioCostBreakdown,scenarioLocation,scenarioEvidence,recommendTripScenarios,scenarioContext,compareTripScenario,tripResolutionOptions,auditTrip,adaptiveDayIdeas,optimizeDaySector,excursionReservationDraft,normalizeExcursionComparison,compareExcursions,excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,suggestLegTransport,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
+const api={flightStayWindow,estimateTripCalendar,shiftTripCalendar,normalizeDestinationHighlights,stayCountryIdeas,stayModeCheck,hotelDateOffsets,hotelOccupancies,hotelDisplayName,hotelProviderPhoto,liveHotelPlan,hotelSearchAnchor,rankLiveHotels,normalizeWikidataHotels,rankOpenDestinations,bestStayCity,designerHotelCriteria,designerCriteriaKeys,designerHotelFit,rankDesignerHotels,designerCriteriaLink,designerBudget,designerQuoteAssessment,designerWikiHotels,designerAutoChoice,designerProgramme,designerArticleRequest,designerResearchLinks,designerReasons,mergeDesignerSources,normalizeDesigner,designerActivityLimit,designerDrafts,forecastLocation,cityBase,cityIdentity,sameCityStage,originLocation,travelFit,rankReachable,validDocumentBytes,destinationBriefRequest,normalizeDestinationBrief,photoIdentity,planningBudget,planningBudgetCurrency,countryChoice,locationChoices,locationCandidates,exactCity,recommendedCities,activeCurrencyTrip,tripCurrency,normalizePairRate,homeDiscovery,reminderPreferences,reminderSchedule,searchText,hotelPhotoReference,compactHotelDates,dayRail,photoCandidates,reminderInstant,reminderOptions,planningDayView,hotelCardData,homeLocalDay,tripHomeSummary,fxCurrency,normalizeReferenceRate,referenceConversion,explorerProject,explorerUnproject,explorerVisibleTiles,explorerCandidates,forecastWindow,forecastRequest,normalizeScenarioForecast,scenarioResearchLinks,destinationPhoto,scenarioVisualComparison,scenarioSnapshotContext,makeScenarioSnapshot,restoreScenarioSnapshot,scenarioCostBreakdown,scenarioLocation,scenarioEvidence,recommendTripScenarios,scenarioContext,compareTripScenario,tripResolutionOptions,auditTrip,adaptiveDayIdeas,optimizeDaySector,excursionReservationDraft,normalizeExcursionComparison,compareExcursions,excursionThemes,excursionThemeOrder,excursionResearch,osmExperienceDetails,experiencePractical,placeEvidence,experienceAssessment,rankExperienceCandidates,experienceTags,normalizeExperiences,mergePlaceCandidates,nearbyGroups,classifyPlace,normalizeDiscoveredPlaces,dayPlaceCandidates,advisoryCountry,assessTravelAdvice,plannedDayRange,dailyProgramme,flightRoutingPreference,flightGatewayPlan,flightGatewayCandidates,comparableGatewayCost,chooseGatewayQuote,geoPoint,geoDistance,optimizeGeoOrder,normalizeRoadRoute,suggestLegTransport,materializeDraft,itinerarySuggestions,itineraryDraft,eventWish,eventDateOptions,normalizeEvents,budgetAdvice,fareProviders,costSlots,fareResearchPlan,normalizeFareOffer,priceScenario,marketFromScenarios,dateSearchCandidates,seasonalMonths,normalizeSeasonalContext,normalizeLocationResults,destinationCatalog,destinationMatches,destinationIdeas,budgetDiagnostic,budgetContext,tripPreferences,interestLabels,paceLabels,comfortLabels,priorityLabels,expensePaymentState,expenseTotals,filterExpenses,expenseCandidates,filterReservations,tripDateBounds,reservationDateStatus,makeTrip,generate,addDestination,setExpense,categories,period,days,shift,validDate,events,availableExpense,addReservation,editReservation,eventsOn,unscheduled};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api
 })(globalThis);

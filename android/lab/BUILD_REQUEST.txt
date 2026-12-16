@@ -40,3 +40,5 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 16 décembre : APK Lab consolidé incluant le retrait des offres automatiques de l’ancienne zone et la conservation des choix manuels.
 
 16 décembre : validation Lab de l’ordre des étapes, du calcul indicatif des trajets et du bouton de relance Sandbox unique.
+
+16 décembre : valider l’aller et le retour depuis la ville d’origine dans les dates, sans compter les nuits de trajet comme des nuits d’hôtel.
