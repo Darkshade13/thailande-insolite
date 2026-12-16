@@ -178,7 +178,7 @@ label.interest-chip:has(>input:checked){background:var(--range);border-color:var
 .route-stage-heading>strong{padding-top:10px;overflow-wrap:anywhere}
 .route-stage-order{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:.5rem 0}
 #onlinePanel .route-stage-order button{margin:0;min-height:42px}
-.route-stage-grip{display:grid;place-items:center;width:44px;height:44px;color:var(--ink);touch-action:none;user-select:none;cursor:grab}
+#onlinePanel .route-stage-grip{display:grid;place-items:center;padding:0;margin:0;min-width:44px;background:transparent;border:0;width:44px;height:44px;color:var(--ink);touch-action:none;user-select:none;cursor:grab}
 .route-stage-grip:active{cursor:grabbing}
 .route-stages .route-drop-target{outline:2px solid var(--gold);outline-offset:2px}
 .route-transport-status strong,.route-transport-status small{display:block}

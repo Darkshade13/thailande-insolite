@@ -523,7 +523,9 @@
   section.className="panel wizard-verified-hotels";message.setAttribute("role","status");
   section.append(make("h3",sandbox?"Hébergements proposés":"Hébergements disponibles"));
   if(sandbox)section.append(make("small","Mode test · tarifs et disponibilités simulés par LiteAPI. Aucune réservation ni paiement."));
-  section.append(message,results);
+  const retryAvailability=button("Réessayer la recherche",()=>{void open()});
+  retryAvailability.hidden=true;
+  section.append(message,retryAvailability,results);
   parent.prepend(section);
   const stageRequests=stages.map(stage=>({latitude:stage.latitude,longitude:stage.longitude,checkin:stage.arrival,checkout:stage.departure}));
   const offsets=M.hotelDateOffsets(period,draft,event);
@@ -703,14 +705,15 @@
     message.textContent="Localisation exacte indisponible pour une des étapes.";
     return;
    }
+   retryAvailability.hidden=true;
    message.textContent="Connexion au service de disponibilités…";
    session.ready??=auth.hotelSandbox?.({action:action("availability-status")}).catch(()=>null);
    const capability=await session.ready;
    if(!guard())return;
    if(capability?.status!=="ready"||capability.mode!==mode||capability.provider!=="LiteAPI"){
-    message.textContent=capability?.status==="not-configured"&&sandbox?"L’API de test LiteAPI n’est pas activée côté serveur.":sandbox?"Le service de test est indisponible.":"Le service de disponibilité en temps réel est indisponible.";
+    message.textContent=capability?.status==="not-configured"&&sandbox?"La configuration LiteAPI du Lab est indisponible. Tu peux continuer sans hébergement.":sandbox?"Le service de test est indisponible.":"Le service de disponibilité en temps réel est indisponible.";
     session.ready=null;opened=false;
-    const retry=button("Réessayer la recherche",()=>{retry.remove();void open()});section.insertBefore(retry,results);
+    retryAvailability.hidden=false;
     return;
    }
    message.textContent="";
@@ -1621,23 +1624,38 @@
     routeOptions={manualMinutes,manualOrder,returnFirst:returnFirst.checked,lockLast:lockLast.checked};
    };
    lastLabel.append(lockLast,document.createTextNode(" Garder la ville de départ du vol retour"));
-   function optimize(){
-    const result=M.optimizeGeoOrder(stops,{returnToFirst:returnFirst.checked,lockLast:lockLast.checked});
+   function estimatedLegMinutes(from,to){
+    const key=legKey(from,to),given=manualMinutes.get(key);
+    if(Number.isFinite(given)&&given>0&&given<=2880)return given;
+    const km=M.geoDistance(from,to),road=roads.get(key)?.route;
+    switch(M.suggestLegTransport(from,to,p,road)){
+     case "local":return 20+km*3;
+     case "road":return road.minutes;
+     case "air":return 150+km/650*60;
+     case "rail":return 45+km/95*60;
+     default:return 20+km/65*60;
+    }
+   }
+   function optimize(byTime=false){
+    const result=M.optimizeGeoOrder(stops,{returnToFirst:returnFirst.checked,lockLast:lockLast.checked,legMinutes:byTime?estimatedLegMinutes:null});
     if(result.status!=="ok"){
      geoStatus.textContent=stops.length>1?"Ordre conservé · certaines coordonnées manquent.":"";
      return;
     }
     stops=result.stops;
-    geoStatus.textContent="Ordre proposé · "+Math.round(result.optimizedKm)+" km à vol d’oiseau"
-     +(returnFirst.checked?", retour inclus.":".");
+    const time=Math.round(result.optimizedMinutes||0);
+    geoStatus.textContent=byTime
+     ?"Ordre proposé · "+Math.floor(time/60)+" h "+String(time%60).padStart(2,"0")+" de trajets estimés"+(returnFirst.checked?", retour inclus.":".")+" Horaires non vérifiés."
+     :"Ordre proposé · "+Math.round(result.optimizedKm)+" km à vol d’oiseau"+(returnFirst.checked?", retour inclus.":".");
    }
    returnFirst.onchange=lockLast.onchange=()=>{
     if(!manualOrder)optimize();
     draw();
    };
-   geo.append(make("summary","Options de trajet"),returnLabel,lastLabel,
-    button("Réoptimiser l’ordre",()=>{manualOrder=false;optimize();draw()}),geoStatus);
-   route.append(geo);
+   geo.append(make("summary","Options de trajet"),returnLabel,lastLabel);
+   const proposeRoute=button("Proposer le meilleur itinéraire",()=>{manualOrder=false;optimize(true);draw()});
+   const routeTools=make("div");routeTools.append(proposeRoute,geoStatus,geo);
+   route.insertBefore(routeTools,body);
    if(stayMode!=="stay"){
     const country=stayMode==="same-country"?requestedStayCountry(v)||countryOf(first):null;
     const extra=make("div"),name=input(extra,"Ajouter une étape de ton choix","search","",{maxLength:100,placeholder:"Ville ou quartier"}),suggested=make("div"),locationMsg=make("small");
@@ -1885,7 +1903,7 @@
     msg.textContent=city.name+" en position "+(to+1)+" sur "+stops.length+".";
     if(focus){
      const row=body.querySelector('[data-route-index="'+to+'"]');
-     (row?.querySelector('[data-move="'+focus+'"]:not(:disabled)')||row?.querySelector("[data-move]:not(:disabled)"))?.focus();
+      row?.querySelector(".route-stage-grip")?.focus({preventScroll:true});
     }
    }
    function bindStageDrag(grip,index){
@@ -1935,7 +1953,8 @@
     const turn=++drawVersion;
     body.replaceChildren();
     if(addSameCity)addSameCity.textContent="Ajouter une autre étape dans "+stops[0].name;
-    if(stops.length>1)body.append(make("p","Utilise la poignée à droite ou les boutons Monter et Descendre pour modifier l’ordre.","muted"));
+    proposeRoute.hidden=geo.hidden=stops.length<2;
+    if(stops.length>1)body.append(make("p","Glisse les trois traits à droite pour modifier l’ordre des étapes.","muted"));
     stops.forEach((city,index)=>{
      const row=make("section");
      row.className="panel";
@@ -1943,19 +1962,19 @@
      const title=make("strong",(index+1)+". "+city.name+(city.country?" · "+city.country:""));
      const current=()=>turn===drawVersion&&stage===4&&row.isConnected;
      if(stops.length>1){
-      const heading=make("div"),controls=make("div"),grip=make("span");
-      heading.className="route-stage-heading";
-      controls.className="route-stage-order";grip.className="route-stage-grip";grip.setAttribute("aria-hidden","true");
-      grip.append(glyph("menu"));heading.append(title,grip);
-      bindStageDrag(grip,index);
-      for(const [delta,label] of [[-1,"Monter"],[1,"Descendre"]]){
-       const next=index+delta,move=button(label,()=>moveStop(index,next,label));
-       move.dataset.move=label;
-       move.setAttribute("aria-label",label+" "+city.name);
-       move.disabled=next<0||next>=stops.length;
-       controls.append(move);
-      }
-      row.append(heading,controls);
+       const heading=make("div"),grip=make("button");
+       heading.className="route-stage-heading";
+       grip.type="button";grip.className="route-stage-grip";
+       grip.setAttribute("aria-label","Déplacer "+city.name+" avec les flèches haut et bas");
+       grip.setAttribute("aria-keyshortcuts","ArrowUp ArrowDown");
+       grip.append(glyph("menu"));heading.append(title,grip);
+       grip.onkeydown=event=>{
+        if(event.key!=="ArrowUp"&&event.key!=="ArrowDown")return;
+        event.preventDefault();
+        moveStop(index,index+(event.key==="ArrowUp"?-1:1),true);
+       };
+       bindStageDrag(grip,index);
+       row.append(heading);
      }else row.append(title);
      if(!M.geoPoint(city)){
       const note=make("p","Lieu à identifier pour optimiser le trajet"),options=make("div");

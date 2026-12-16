@@ -73,7 +73,7 @@ const fake={
  },
  hotelSandbox:async request=>{
   const live={mode:"sandbox",provider:"LiteAPI"};
-  if(request.action==="sandbox-availability-status")return {...live,status:"ready"};
+  if(request.action==="sandbox-availability-status")return {...live,status:window.fixtureSandboxDisabled?"not-configured":"ready"};
   if(request.action==="sandbox-hotel-photos")return {...live,status:"ok",id:request.id,
    photos:["https://static.cupid.travel/hotels/101.jpg","https://static.cupid.travel/hotels/102.jpg"]};
   if(request.action!=="sandbox-availability")throw Error("unexpected supplier request");
@@ -183,10 +183,16 @@ const fake={
   await budget.fill("2500");
   await budget.press("Tab");
   await page.locator(".itinerary-budget-allocation").getByText(/Budget indiqué.*2.*500/).waitFor();
+  const proposeRoute=page.getByRole("button",{name:"Proposer le meilleur itinéraire",exact:true});
+  assert(await proposeRoute.isVisible());
+  assert.equal(await page.getByRole("button",{name:/^(Monter|Descendre) /}).count(),0);
+  await proposeRoute.click();
+  await page.getByText(/Ordre proposé .* de trajets estimés/).waitFor();
+  assert.deepEqual(await timeline.allTextContents(),["Bogotá","Cali","Popayán"]);
   const duration=page.getByLabel("Trajet depuis Bogotá (minutes, facultatif)");
   await duration.fill("777");
-  const rise=page.getByRole("button",{name:"Monter Popayán",exact:true});
-  await rise.press("Enter");
+  const rise=page.getByRole("button",{name:"Déplacer Popayán avec les flèches haut et bas",exact:true});
+  await rise.press("ArrowUp");
   assert.deepEqual(await timeline.allTextContents(),["Bogotá","Popayán","Cali"]);
   assert(await rise.evaluate(button=>button===document.activeElement));
 
@@ -483,7 +489,7 @@ const fake={
    await next.click();
    const final=page.getByRole("button",{name:"Voir mon séjour",exact:true});
    await final.waitFor();
-   await page.getByRole("button",{name:"Monter Popayán",exact:true}).click();
+   await page.getByRole("button",{name:"Déplacer Popayán avec les flèches haut et bas",exact:true}).press("ArrowUp");
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Popayán","Cali"]);
    await page.getByRole("button",{name:"Modifier le montant",exact:true}).click();
    const budget=page.getByLabel("Budget total pour tous les voyageurs",{exact:true});
@@ -782,6 +788,15 @@ const fake={
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id))||[];
    return {payload,pending,hotelActions:window.hotelActionsForDuration};
   });
+  await reviewFlorence({returnDay:28,beforeItinerary:()=>{window.fixtureSandboxDisabled=true}});
+  await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();
+  const retry=hotels.getByRole("button",{name:"Réessayer la recherche",exact:true});
+  assert.equal(await retry.count(),1);
+  await retry.click();
+  await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();
+  assert.equal(await retry.count(),1);
+  assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["sandbox-availability-status","sandbox-availability-status"]);
+  await page.evaluate(()=>{window.fixtureSandboxDisabled=false});
   await reviewFlorence({returnDay:16,nextMonth:true});
   await hotels.getByText(/limitée à 30 nuits par étape/).waitFor();
   assert.equal(await hotels.getByRole("button",{name:"Vérifier la disponibilité",exact:true}).count(),0);

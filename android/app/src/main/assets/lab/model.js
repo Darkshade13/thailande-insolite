@@ -356,13 +356,16 @@ function materializeDraft(draft,metadata,ids){
 }
 function geoPoint(x){return Boolean(x&&Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)&&Math.abs(x.latitude)<=90&&Math.abs(x.longitude)<=180)}
 function geoDistance(a,b){if(!geoPoint(a)||!geoPoint(b))return null;const rad=Math.PI/180,lat=(b.latitude-a.latitude)*rad,lon=(b.longitude-a.longitude)*rad,h=Math.sin(lat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(lon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))))}
-function optimizeGeoOrder(stops,{returnToFirst=false,lockLast=false}={}){
+function optimizeGeoOrder(stops,{returnToFirst=false,lockLast=false,legMinutes=null}={}){
  if(!Array.isArray(stops)||stops.length<2||stops.length>6||!stops.every(geoPoint))return {status:"missing-coordinates"};
- const score=rows=>rows.slice(1).reduce((n,x,i)=>n+geoDistance(rows[i],x),0)+(returnToFirst?geoDistance(rows.at(-1),rows[0]):0);
+ const duration=typeof legMinutes==="function";
+ const leg=duration?legMinutes:geoDistance;
+ const score=rows=>rows.slice(1).reduce((n,x,i)=>n+leg(rows[i],x),0)+(returnToFirst?leg(rows.at(-1),rows[0]):0);
  let best=stops.slice(),cost=score(best);const original=cost,first=stops[0],last=lockLast?stops.at(-1):null;
  function permute(path,remaining){if(!remaining.length){const rows=last?[...path,last]:path,c=score(rows);if(c<cost-1e-8){best=rows;cost=c}return}for(let i=0;i<remaining.length;i++)permute([...path,remaining[i]],remaining.filter((_,j)=>i!==j))}
  permute([first],stops.slice(1,lockLast?-1:undefined));
- return {status:"ok",stops:best,originalKm:original,optimizedKm:cost,returnToFirst,lockLast,metric:"straight-line"};
+ return duration?{status:"ok",stops:best,originalMinutes:original,optimizedMinutes:cost,returnToFirst,lockLast,metric:"estimated-transfer-time"}
+  :{status:"ok",stops:best,originalKm:original,optimizedKm:cost,returnToFirst,lockLast,metric:"straight-line"};
 }
 function normalizeRoadRoute(payload,from,to,now=Date.now()){
  if(!payload||payload.status!=="ok"||payload.source!=="openrouteservice"||!geoPoint(from)||!geoPoint(to))return null;const r=payload.route;
