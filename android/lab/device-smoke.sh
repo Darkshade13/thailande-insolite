@@ -5,12 +5,23 @@ APK="$1"
 OUT="$2"
 mkdir -p "$OUT"
 PKG="${3:-com.evasion.lab}"
+PREVIOUS_APK="${4:-}"
+PREVIOUS_CODE="${5:-}"
+EXPECTED_CODE="${6:-}"
 ACTIVITY="$PKG/fr.evasion.carnet.MainActivity"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb shell getprop ro.build.version.sdk >> "$OUT/android-version.txt"
+if [[ -n "$PREVIOUS_APK" ]]; then
+  adb install "$PREVIOUS_APK"
+  adb shell dumpsys package "$PKG" | grep -E 'versionCode=|versionName=' > "$OUT/previous-package-version.txt"
+  grep -Fq "versionCode=$PREVIOUS_CODE " "$OUT/previous-package-version.txt"
+fi
 adb install -r "$APK"
 adb shell dumpsys package "$PKG" | grep -E 'versionCode=|versionName=' > "$OUT/package-version.txt"
+if [[ -n "$EXPECTED_CODE" ]]; then
+  grep -Fq "versionCode=$EXPECTED_CODE " "$OUT/package-version.txt"
+fi
 adb shell logcat -b crash -c
 adb shell input keyevent 82 || true
 

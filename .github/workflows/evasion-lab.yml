@@ -252,13 +252,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            set -euo pipefail
-            adb install "previous-lab/$PREVIOUS_ARTIFACT.apk"
-            adb shell dumpsys package "$LAB_PACKAGE" > previous-package.txt
-            grep -q "versionCode=$PREVIOUS_VERSION_CODE " previous-package.txt
+          script: >-
             bash android/lab/device-smoke.sh "signed-lab/$LAB_ARTIFACT.apk" device-qa "$LAB_PACKAGE"
-            grep -q 'versionCode=21118 ' device-qa/package-version.txt
+            "previous-lab/$PREVIOUS_ARTIFACT.apk" "$PREVIOUS_VERSION_CODE" 21118
       - uses: actions/upload-artifact@v4
         if: always()
         with:
