@@ -175,6 +175,11 @@ const fake={
   const suggested=(await estimate.locator(":scope > strong").textContent()).replace(/\D/g,"");
   const keep=estimate.getByRole("button",{name:"Garder ce budget",exact:true});
   await keep.click();
+  const showEstimate=estimate.getByText("Voir l’estimation",{exact:true});
+  await showEstimate.waitFor();
+  assert.match(await estimate.locator(":scope > :first-child").textContent(),/^Budget retenu · /);
+  assert.equal(await costLines.first().isVisible(),false);
+  await showEstimate.click();
   assert(await keep.isDisabled());
   await page.getByRole("button",{name:"Modifier le montant",exact:true}).click();
   const budget=page.getByLabel("Budget total pour tous les voyageurs",{exact:true});
@@ -687,6 +692,8 @@ const fake={
   assert.equal(await manualCurrency.inputValue(),"JPY");
   await manualCurrency.fill("EUR");
   await directItinerary.click();
+  assert.equal(await itineraryEstimate.locator("strong").isVisible(),false);
+  await itineraryEstimate.getByText("Voir l’estimation",{exact:true}).click();
   await itineraryEstimate.locator("strong").waitFor();
   await allocation.getByText("Disponible pour les étapes",{exact:false}).waitFor();
   console.log("PASS: JPY explains the missing estimate, preserves the entered amount, and switching to EUR restores the range.");
@@ -1016,6 +1023,9 @@ const fake={
   const nights=page.locator(".itinerary-preview");
   await nights.getByText(/Dates et durées estimées/).waitFor();
   await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
+  assert.match(await itineraryEstimate.locator(":scope > :first-child").textContent(),/^Budget retenu · 2.*900/);
+  assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines").isVisible(),false);
+  await itineraryEstimate.getByText("Voir l’estimation",{exact:true}).click();
   await itineraryEstimate.getByText(/Vol aller-retour · Toulouse ↔ Tokyo/).waitFor();
   const transport=await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent();
   const hotelBefore=await itineraryEstimate.getByText(/^Hébergement · /).textContent();

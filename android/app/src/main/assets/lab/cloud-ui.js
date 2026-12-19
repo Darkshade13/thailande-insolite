@@ -1704,7 +1704,7 @@
    const manualMinutes=routeOptions?.manualMinutes||new Map(),roads=new Map();
    let roadQueue=Promise.resolve(),addSameCity=null,manualOrder=routeOptions?.manualOrder||false;
    let beforeProposal=routeOptions?.beforeProposal||null;
-   const budgetSection=make("section"),estimatePanel=make("section"),budgetEditor=make("div"),allocationPanel=make("section");
+   const budgetSection=make("section"),estimatePanel=make("section"),estimateDetails=make("details"),budgetEditor=make("div"),allocationPanel=make("section");
    budgetSection.className="panel itinerary-budget-section";
    estimatePanel.className="itinerary-budget";
    budgetEditor.className="itinerary-budget-editor";
@@ -2020,9 +2020,23 @@
  const estimatedMoney=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:0});
  const range=({low,high})=>estimatedMoney.format(low)+" – "+estimatedMoney.format(high);
  const changeAmount=button("Modifier le montant",openBudgetEditor);
- estimatePanel.replaceChildren(make("h3","Budget estimé"));
+ const hasBudget=p.budget!==null;
+ if(hasBudget){
+  const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:2});
+  const kept=make("h3","Budget retenu · "+money.format(p.budget),"itinerary-budget-kept");
+  kept.setAttribute("aria-live","polite");kept.tabIndex=-1;
+  estimatePanel.replaceChildren(kept,changeAmount);
+ }else{
+  estimateDetails.open=false;
+  estimatePanel.replaceChildren(make("h3","Budget estimé"));
+ }
  if(envelope){
-  estimatePanel.append(make("strong",estimatedMoney.format(envelope.suggested)),make("p",range(envelope)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuit(s) d’hôtel et "+envelope.rooms+" chambre(s) estimée(s)."));
+  const estimateContent=hasBudget?estimateDetails:estimatePanel;
+  if(hasBudget){
+   estimateDetails.replaceChildren(make("summary","Voir l’estimation"));
+   estimatePanel.append(estimateDetails);
+  }
+  estimateContent.append(make("strong",estimatedMoney.format(envelope.suggested)),make("p",range(envelope)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuit(s) d’hôtel et "+envelope.rooms+" chambre(s) estimée(s)."));
   const lines=make("div");lines.className="itinerary-budget-lines";
   const [outbound,inbound]=envelope.gatewayTransport;
   if(singleCity){
@@ -2036,13 +2050,13 @@
   }
   const labels={hotel:"Hébergement",daily:"Repas, déplacements et activités",transfers:"Transferts entre étapes",reserve:"Marge pour imprévus"};
   for(const cost of envelope.costs.slice(1))lines.append(make("p",labels[cost.id]+" · "+range(cost)));
-  estimatePanel.append(lines,make("small","Estimation indicative pour tous les voyageurs. Tarifs et disponibilités à vérifier."));
+  estimateContent.append(lines,make("small","Estimation indicative pour tous les voyageurs. Tarifs et disponibilités à vérifier."));
   const keepAmount=button("Garder ce budget",()=>{
    budgetAmount.value=String(envelope.suggested);
    if(updateBudget())estimatePanel.querySelector(".itinerary-budget-kept")?.focus({preventScroll:true});
   });
   keepAmount.disabled=p.budget===envelope.suggested;
-  estimatePanel.append(keepAmount);
+  estimateContent.append(keepAmount);
  }else if(unsupportedBudgetCurrency){
   estimatePanel.append(make("small","Fourchette indicative indisponible en "+p.budget_currency+". Elle est calculée en "+M.planningBudgetCurrency+"."));
  }else if(!M.originLocation(p)){
@@ -2051,12 +2065,7 @@
  }else{
   estimatePanel.append(make("p","Vérifie les lieux de chaque étape pour calculer l’estimation complète."));
  }
- estimatePanel.append(changeAmount);
- if(p.budget!==null){
-  const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:2});
-  const kept=make("p","Budget retenu · "+money.format(p.budget),"itinerary-budget-kept");
-  kept.setAttribute("role","status");kept.tabIndex=-1;estimatePanel.append(kept);
- }
+ if(!hasBudget)estimatePanel.append(changeAmount);
  const allocationStages=result.stops.map((stop,index)=>({...stops[index],nights:stop.nights}));
  const allocation=M.designerBudget(allocationStages,p,returnToFirst);
  allocationPanel.replaceChildren();
