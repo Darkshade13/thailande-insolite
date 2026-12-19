@@ -273,6 +273,12 @@ const fake={
   await page.getByText("La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Hôtel documenté (fixture)",{exact:true}).count(),0);
   await page.locator(".designer-programme").getByText("Musée local 345",{exact:true}).waitFor();
+  const documentedHotels=page.locator(".documented-hotel-stage").filter({hasText:"Popayán"});
+  await documentedHotels.getByText("Popayán · Hébergements documentés",{exact:true}).click();
+  const documentedHotel=documentedHotels.locator("article").filter({hasText:"Hôtel documenté (fixture)"});
+  await documentedHotel.getByRole("button",{name:"Retenir cet hébergement",exact:true}).click();
+  await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.testSandboxSearches),undefined);
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
@@ -281,7 +287,11 @@ const fake={
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
   assert.equal(payload.p_preferences.budget,2500);
-  console.log("PASS: Colombia multi-city, preserved manual order, automatic budget, return transport, automatic activities and no unverified hotel in month mode.");
+  const monthHotels=await page.evaluate(id=>JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+id)).filter(item=>item.p_kind==="hotel"),payload.p_trip.p_id);
+  assert.deepEqual(monthHotels.map(item=>[item.p_title,item.p_destination,item.p_day,item.p_end_day,item.p_confirmed,item.p_expense]),
+   [["Hôtel documenté (fixture)",payload.p_trip.p_destination_id,null,null,false,null]]);
+  assert.match(monthHotels[0].p_notes,/Tarif, disponibilité et horaires non vérifiés/);
+  console.log("PASS: a deliberately selected documented hotel saves without dates, a price, or a provider query; Colombia keeps the manual route and budget.");
 
   async function newTrip(){
    await page.goto("https://appassets.androidplatform.net/assets/lab/index.html");
@@ -841,6 +851,16 @@ const fake={
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
   await hotels.getByRole("button",{name:"Adopter ces dates",exact:true}).click();
   await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  const hotelBeforeBudget=await hotels.locator(".verified-hotel-card h5").first().textContent();
+  await page.locator(".designer-programme").getByText("Hôtel retenu · "+hotelBeforeBudget+" · offre simulée",{exact:true}).waitFor();
+  const summaryBudget=page.locator(".designer-budget-editor");
+  await summaryBudget.getByText("Modifier mon budget",{exact:true}).click();
+  await summaryBudget.getByLabel("Budget total pour tous les voyageurs (EUR)",{exact:true}).fill("1925");
+  await summaryBudget.getByRole("button",{name:"Enregistrer le budget",exact:true}).click();
+  await summaryBudget.getByText("Budget mis à jour. Tes choix d’hôtels et d’activités sont conservés.",{exact:true}).waitFor();
+  await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).waitFor();
+  assert.equal(await hotels.locator(".verified-hotel-card h5").first().textContent(),hotelBeforeBudget);
+  assert.equal(await page.evaluate(()=>window.testSandboxSearches),1);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
   const inside=await submittedFlorence();
@@ -850,7 +870,7 @@ const fake={
   assert.equal(hotelDraft.p_confirmed,false);
   assert.equal(inside.payload.p_trip.p_start,"2028-04-09");
   assert.equal(inside.payload.p_trip.p_end,"2028-04-15");
-  assert.equal(inside.payload.p_preferences.budget,1850);
+  assert.equal(inside.payload.p_preferences.budget,1925);
   console.log("PASS: trips outside the Sandbox date window can be saved without hotel searches, and a feasible offset keeps the boundary searchable");
 
   await reviewFlorence({returnDay:20,flexible:true});

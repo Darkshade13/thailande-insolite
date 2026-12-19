@@ -1,13 +1,15 @@
 plugins { id 'com.android.application' }
+def sandboxLab = providers.environmentVariable('EVASION_LAB_VARIANT').orNull == 'sandbox'
 android {
  namespace 'fr.evasion.carnet'
  compileSdk 35
  defaultConfig {
-   applicationId 'com.evasion.lab'
+   applicationId(sandboxLab ? 'com.evasion.lab.sandbox' : 'com.evasion.lab')
    minSdk 26
    targetSdk 35
-   versionCode 21114
-   versionName '21.1.14-lab'
+   versionCode 21118
+   versionName(sandboxLab ? '21.1.18-lab-sandbox' : '21.1.18-lab')
+   manifestPlaceholders = [labAppLabel: sandboxLab ? 'Évasion Lab Sandbox' : 'Évasion Lab']
  }
  signingConfigs {
    lab {

@@ -508,5 +508,9 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  const a={name:"A",latitude:0,longitude:10},b={name:"B",latitude:1,longitude:1},d={name:"D",latitude:0,longitude:1},home={name:"Chez moi",latitude:0,longitude:0};
  const best=M.optimizeGeoOrder([a,b,d],{origin:home,legMinutes:()=>10,accessMinutes:M.geoDistance,lockLast:true});
  assert.deepEqual(best.stops.map(x=>x.name),["B","A","D"]);
+ const confirmed=M.optimizeGeoOrder([a,b,d],{
+  origin:home,legMinutes:()=>10,accessMinutes:M.geoDistance,lockFirst:true,lockLast:true
+ });
+ assert.deepEqual(confirmed.stops.map(x=>x.name),["A","B","D"]);
  console.log("PASS : trajet de la ville d’origine à la ville d’origine, nuits en transit et marge flexible.");
 }

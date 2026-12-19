@@ -4,7 +4,7 @@ set -euo pipefail
 APK="$1"
 OUT="$2"
 mkdir -p "$OUT"
-PKG=com.evasion.lab
+PKG="${3:-com.evasion.lab}"
 ACTIVITY="$PKG/fr.evasion.carnet.MainActivity"
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
@@ -25,7 +25,7 @@ open_and_check() {
     adb shell rm -f /sdcard/evasion-window.xml
     adb shell uiautomator dump /sdcard/evasion-window.xml >/dev/null 2>&1 || true
     if adb pull /sdcard/evasion-window.xml "$OUT/$label-ui.xml" >/dev/null 2>&1; then
-      if python3 - "$OUT/$label-ui.xml" <<'PY'
+      if python3 - "$OUT/$label-ui.xml" "$PKG" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 try:
@@ -33,7 +33,7 @@ try:
     if any(n.get("package") == "android" and n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
         sys.exit(42)
     text = " ".join(n.get("text", "") + " " + n.get("content-desc", "")
-                    for n in nodes if n.get("package") == "com.evasion.lab")
+                    for n in nodes if n.get("package") == sys.argv[2])
     assert "Se connecter" in text and ("Adresse e-mail" in text or "Mot de passe" in text)
 except (AssertionError, OSError, ET.ParseError):
     sys.exit(1)
@@ -67,11 +67,11 @@ check_exit_prompt() {
   adb shell input keyevent KEYCODE_BACK
   adb shell uiautomator dump /sdcard/evasion-exit.xml >/dev/null
   adb pull /sdcard/evasion-exit.xml "$OUT/root-exit-ui.xml" >/dev/null
-  python3 - "$OUT/root-exit-ui.xml" <<'PYTHON'
+  python3 - "$OUT/root-exit-ui.xml" "$PKG" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
 
-nodes = [node for node in ET.parse(sys.argv[1]).iter("node") if node.get("package") == "com.evasion.lab"]
+nodes = [node for node in ET.parse(sys.argv[1]).iter("node") if node.get("package") == sys.argv[2]]
 assert any(node.get("text") == "Quitter Évasion ?" for node in nodes)
 buttons = {node.get("text", "").casefold() for node in nodes
            if node.get("class") == "android.widget.Button" and node.get("enabled") == "true"}
@@ -80,12 +80,12 @@ PYTHON
   adb shell input keyevent KEYCODE_BACK
   adb shell uiautomator dump /sdcard/evasion-cancel-exit.xml >/dev/null
   adb pull /sdcard/evasion-cancel-exit.xml "$OUT/root-exit-cancelled-ui.xml" >/dev/null
-  python3 - "$OUT/root-exit-cancelled-ui.xml" <<'PYTHON'
+  python3 - "$OUT/root-exit-cancelled-ui.xml" "$PKG" <<'PYTHON'
 import sys
 import xml.etree.ElementTree as ET
 
 nodes = list(ET.parse(sys.argv[1]).iter("node"))
-assert any(node.get("package") == "com.evasion.lab" and
+assert any(node.get("package") == sys.argv[2] and
            "Se connecter" in (node.get("text"), node.get("content-desc")) for node in nodes)
 assert all(node.get("text") != "Quitter Évasion ?" for node in nodes)
 PYTHON

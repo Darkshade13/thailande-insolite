@@ -1,4 +1,5 @@
 Version Lab 21.1.14 demandée pour le test sur Samsung.
+2026-12-19 — Compilation des deux APK 21.1.18 depuis le même commit. Évasion Lab et Évasion Lab Sandbox gardent leurs identités Android et vérifient la mise à jour des APK déjà livrés.
 Relance avec les vérifications Chromium compatibles avec la politique de sécurité.
 2026-12-11 — Compilation APK consolidée : descriptions touristiques personnalisées, tests anti-régression, garde LiteAPI et migration Lab déployée.
 2026-12-11 22:16 CET — APK signé consolidé : parcours hôtels Sandbox, type de séjour strict, maintien des corrections antérieures et tests de non-régression.

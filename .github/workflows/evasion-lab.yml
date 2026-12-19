@@ -1,15 +1,39 @@
-name: Évasion Lab APK
+name: Évasion Lab — APK Lab et Sandbox
 on:
   workflow_dispatch:
   push:
-    branches: [staging/lab-v21.1.14]
+    branches: [staging/lab-v21.1.14, build/lab-consolidated-21.1.18]
     paths:
       - 'android/lab/BUILD_REQUEST.txt'
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: evasion-lab-signed-android
+  cancel-in-progress: false
 jobs:
   build:
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - variant: lab
+            package: com.evasion.lab
+            label: Évasion Lab
+            version: 21.1.18-lab
+            artifact: Evasion-Lab-V21.1.18
+          - variant: sandbox
+            package: com.evasion.lab.sandbox
+            label: Évasion Lab Sandbox
+            version: 21.1.18-lab-sandbox
+            artifact: Evasion-Lab-Sandbox-V21.1.18
+    env:
+      EVASION_LAB_VARIANT: ${{ matrix.variant }}
+      LAB_PACKAGE: ${{ matrix.package }}
+      LAB_LABEL: ${{ matrix.label }}
+      LAB_VERSION: ${{ matrix.version }}
+      LAB_ARTIFACT: ${{ matrix.artifact }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -84,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Evasion-Lab-V21.1.14-photo-render-QA
+          name: ${{ matrix.artifact }}-photo-render-QA
           path: |
             ${{ runner.temp }}/evasion-photo-render.png
             ${{ runner.temp }}/evasion-library-render.png
@@ -122,7 +146,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
-          grep -Fq "package: name='com.evasion.lab' versionCode='21114' versionName='21.1.14-lab'" /tmp/lab-badging.txt
+          grep -Fq "package: name='$LAB_PACKAGE' versionCode='21118' versionName='$LAB_VERSION'" /tmp/lab-badging.txt
+          grep -Fxq "application-label:'$LAB_LABEL'" /tmp/lab-badging.txt
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
           mkdir -p dist
@@ -132,15 +157,15 @@ jobs:
           for font in Inter.ttf OFL-Inter.txt; do
             unzip -p "$APK" "assets/lab/fonts/$font" | cmp - "android/app/src/main/assets/lab/fonts/$font"
           done
-          for asset in cloud-ui.js v1919-theme.css; do
+          for asset in auth.js cloud-ui.js index.html model.js v1919-theme.css; do
             unzip -p "$APK" "assets/lab/$asset" | cmp - "android/app/src/main/assets/lab/$asset"
           done
-          cp "$APK" dist/Evasion-Lab-V21.1.14.apk
-          (cd dist && sha256sum Evasion-Lab-V21.1.14.apk > SHA256SUMS.txt)
+          cp "$APK" "dist/$LAB_ARTIFACT.apk"
+          (cd dist && sha256sum "$LAB_ARTIFACT.apk" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         id: upload_apk
         with:
-          name: Evasion-Lab-V21.1.14
+          name: ${{ matrix.artifact }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -156,7 +181,7 @@ jobs:
           archive="$RUNNER_TEMP/verified-evasion.zip"
           trap 'rm -f "$archive"' EXIT
           for attempt in 1 2 3 4 5 6; do
-            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" Evasion-Lab-V21.1.14.apk | cmp - dist/Evasion-Lab-V21.1.14.apk; then
+            if gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$archive" && unzip -tq "$archive" && unzip -p "$archive" "$LAB_ARTIFACT.apk" | cmp - "dist/$LAB_ARTIFACT.apk"; then
               echo "Published APK archive verified: https://github.com/$REPOSITORY/actions/runs/${GITHUB_RUN_ID}/artifacts/$ARTIFACT_ID"
               exit 0
             fi
@@ -169,6 +194,26 @@ jobs:
   android-smoke:
     name: Android startup (signed APK)
     needs: build
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - package: com.evasion.lab
+            artifact: Evasion-Lab-V21.1.18
+            previous: Evasion-Lab-V21.1.14
+            previous_run: 49683351488
+            previous_version_code: 21114
+          - package: com.evasion.lab.sandbox
+            artifact: Evasion-Lab-Sandbox-V21.1.18
+            previous: Evasion-Lab-Sandbox-V21.1.17
+            previous_run: 49561114306
+            previous_version_code: 21117
+    env:
+      LAB_PACKAGE: ${{ matrix.package }}
+      LAB_ARTIFACT: ${{ matrix.artifact }}
+      PREVIOUS_ARTIFACT: ${{ matrix.previous }}
+      PREVIOUS_VERSION_CODE: ${{ matrix.previous_version_code }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -182,8 +227,14 @@ jobs:
           packages: 'platform-tools build-tools;35.0.0'
       - uses: actions/download-artifact@v4
         with:
-          name: Evasion-Lab-V21.1.14
+          name: ${{ matrix.artifact }}
           path: signed-lab
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.previous }}
+          path: previous-lab
+          run-id: ${{ matrix.previous_run }}
+          github-token: ${{ github.token }}
       - name: Verify the signed Lab archive
         working-directory: signed-lab
         run: sha256sum --check SHA256SUMS.txt
@@ -201,11 +252,17 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash android/lab/device-smoke.sh signed-lab/Evasion-Lab-V21.1.14.apk device-qa
+          script: |
+            set -euo pipefail
+            adb install "previous-lab/$PREVIOUS_ARTIFACT.apk"
+            adb shell dumpsys package "$LAB_PACKAGE" > previous-package.txt
+            grep -q "versionCode=$PREVIOUS_VERSION_CODE " previous-package.txt
+            bash android/lab/device-smoke.sh "signed-lab/$LAB_ARTIFACT.apk" device-qa "$LAB_PACKAGE"
+            grep -q 'versionCode=21118 ' device-qa/package-version.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Evasion-Lab-V21.1.14-Android-QA
+          name: ${{ matrix.artifact }}-Android-QA
           path: device-qa/
           if-no-files-found: warn
           retention-days: 7
