@@ -7,6 +7,9 @@ assert(native);
 for(const method of ['POST','OPTIONS']){
  const allow=native.split('"'+method+'".equals(m)&&')[1].split(/\|\|\("(?:GET|OPTIONS)"\.equals\(m\)/)[0];
  assert(allow.includes('"/functions/v1/evasion-wikidata-hotels".equals(p)'),method);
+ for(const version of ["20","21"]){
+  assert(allow.includes('"/rest/v1/rpc/evasion_create_itinerary_trip_v'+version+'".equals(p)'),method+" itinerary v"+version);
+ }
 }
 const cities=[
  {name:"Bogotá",id:"1",latitude:4.71,longitude:-74.07},
