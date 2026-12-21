@@ -9,7 +9,11 @@ const source=fs.readFileSync(require("node:path").join(__dirname,"../../supabase
 const nativeNow=Date.now();
 let clock=nativeNow,attempt=0,handler;
 const requests=[];
-const thumb="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Example.jpg/500px-Example.jpg", full="https://upload.wikimedia.org/wikipedia/commons/a/ab/Example.jpg", redirected=new URL(thumb);redirected.hostname="thumb.wikimedia.org";
+const file="Alicante_panorama.jpg";
+const thumb=`https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${file}/960px-${file}`;
+const full=`https://upload.wikimedia.org/wikipedia/commons/a/ab/${file}`;
+const redirected=new URL(thumb);
+redirected.hostname="thumb.wikimedia.org";
 const respond=v=>Response.json(v);
 const mock=async v=>{
   const u=new URL(v);requests.push(u.href);
@@ -17,8 +21,11 @@ const mock=async v=>{
     if(u.pathname==="/auth/v1/user")return respond({id:"test-account"});
     if(u.pathname==="/rest/v1/evasion_accounts")return respond([{enabled:true}]);
   }
-  if(u.hostname==="fr.wikipedia.org")return respond({query:{pages:[{title:"Alicante",extract:"Description de test",pageimage:"Example.jpg",coordinates:[{lat:38.345,lon:-0.481}]}]}});
-  if(u.hostname==="commons.wikimedia.org")return respond({query:{pages:[{title:"File:Example.jpg",imageinfo:[{mime:"image/jpeg",thumburl:thumb,url:full,extmetadata:{Artist:{value:"Auteur de test"},LicenseShortName:{value:"CC BY 4.0"},LicenseUrl:{value:"https://creativecommons.org/licenses/by/4.0/"}}}]}]}});
+  if(u.hostname==="fr.wikipedia.org")return respond({query:{pages:[{title:"Alicante",extract:"Description de test",pageimage:file,coordinates:[{lat:38.345,lon:-0.481}]}]}});
+  if(u.hostname==="commons.wikimedia.org")return respond({query:{pages:[{title:"File:"+file,imageinfo:[{
+    mime:"image/jpeg",thumburl:thumb,url:full,thumbwidth:960,thumbheight:640,
+    extmetadata:{Artist:{value:"Auteur de test"},LicenseShortName:{value:"CC BY 4.0"},LicenseUrl:{value:"https://creativecommons.org/licenses/by/4.0/"}}
+  }]}]}});
   if(u.href===thumb)return attempt===0?new Response(null,{status:503}):new Response(null,{status:302,headers:{location:redirected.href}});
   if(u.href===redirected.href&&attempt===1)return new Response(image,{headers:{"content-type":"image/jpeg"}});
   if(u.href===full)return new Response(null,{status:503});
@@ -29,9 +36,16 @@ vm.runInNewContext(stripTypeScriptTypes(source),{URL,URLSearchParams,Response,Ab
 const get=()=>handler(new Request("https://test.invalid/functions/v1/evasion-destination-brief",{method:"POST",headers:{Authorization:"Bearer test",Origin:"https://appassets.androidplatform.net"},body:JSON.stringify({name:"Alicante",kind:"city",countryCode:"ES",latitude:38.345,longitude:-0.481})}));
 (async()=>{
  let r=await (await get()).json();assert.equal(r.status,"ok");assert.equal(r.photo,null);
+ assert.equal(requests.filter(u=>u===thumb).length,1);
  clock+=2000;attempt=1;
  r=await (await get()).json();assert.equal(r.status,"ok");
+ assert(r.photo,"The simulated panorama meets the city cover requirements.");
+ assert.equal(requests.filter(u=>u===redirected.href).length,1);
  assert.deepEqual(Buffer.from(r.photo.data.split(",")[1],"base64"),image);
- const calls=requests.filter(u=>u===thumb).length;clock+=2000;await get();assert.equal(requests.filter(u=>u===thumb).length,calls);
+ assert.equal(requests.filter(u=>u===thumb).length,2);
+ clock+=2000;
+ const cached=await (await get()).json();
+ assert.deepEqual(cached.photo,r.photo);
+ assert.equal(requests.filter(u=>u===thumb).length,2);
  console.log("PASS: missing photo is not cached; retry follows an approved redirect and returns exact bytes of a real JPEG; successful photo is cached.");
 })().catch(err=>{console.error(err);process.exitCode=1});
