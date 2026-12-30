@@ -50,6 +50,20 @@ function buildTripFields(f,lookup,onKnownCity){const t=input(f,"Nom du voyage (f
    throw Error("Choisis un départ à partir d’aujourd’hui.");
   const p=M.period(mode,start,end,monthFrom,monthTo,nights),title=t.value.trim(),requestedDestinations=destinationMode==="known"?[known.trim()].filter(Boolean):destinationMode==="compare"?[...new Set(compare.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean))]:[];if(destinationMode==="known"&&(!known.trim()||requestedDestinations.length>6)||destinationMode==="compare"&&(requestedDestinations.length<2||requestedDestinations.length>8)||requestedDestinations.some(q=>q.length>160))throw Error("Renseigne les destinations à étudier.");return {title,destination:destinationMode==="known"?known.trim():requestedDestinations.length===1?requestedDestinations[0]:"",destinationMode,requestedDestinations,knownLocation:destinationMode==="known"?resolvedLocation():null,period:p}};
  read.refreshKnownAdvice=()=>refreshKnownAdvice();
+ read.extendStay=extra=>{
+  const current=read().period,total=current.nights+extra;
+  if(!Number.isInteger(extra)||extra<1||total>365)throw Error("Vérifie la durée du séjour.");
+  if(mode==="month"){
+   M.period(mode,start,end,monthFrom,monthTo,total);
+   nights=total;
+  }else{
+   end=M.shift(start,total);
+   selecting="end";
+   cursor=new Date(end+"T12:00:00");
+   cursor.setDate(1);
+  }
+  drawDates();
+ };
  read.durationControl=()=>body.querySelector(mode==="month"?'input[type="number"]':".date-pair .date-field:last-child");
  return read;
 }

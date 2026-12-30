@@ -544,6 +544,24 @@ const fake={
    await final.click();
    await page.locator(".wizard-label small").getByText("Étape 5 sur 5",{exact:true}).waitFor();
    console.log("PASS: night limit before itinerary, transfer-driven limit, direct focus on rhythm/duration, and retained order, budget and route details through step 5.");
+   const stepButton=n=>page.locator(".wizard-bars button").nth(n-1);
+   await stepButton(1).click();
+   await page.getByLabel("Durée souhaitée (nuits)").fill("10");
+   await stepButton(2).click();
+   await stepButton(3).click();
+   await stepButton(4).click();
+   await warning.getByRole("button",{name:"Garder mes dates et accélérer le rythme"}).click();
+   await final.waitFor();
+   assert(await final.isEnabled());
+   await stepButton(3).click();
+   await stepButton(4).click();
+   await warning.getByRole("button",{name:"Ajouter 2 nuits"}).click();
+   await final.waitFor();
+   await stepButton(5).click();
+   await page.locator(".wizard-label small").getByText("Étape 5 sur 5",{exact:true}).waitFor();
+   await stepButton(1).click();
+   assert.equal(await page.getByLabel("Durée souhaitée (nuits)").inputValue(),"12");
+   console.log("PASS: wizard shortcuts, optional pace and persisted extension");
    if(process.env.QA_NIGHT_RECOVERY==="1")return;
   }
 

@@ -530,3 +530,15 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.equal(dated(undefined,"2027-01-16T00:00:00Z"),false);
  console.log("PASS: hotel comparison uses destination midnight with UTC fallback");
 }
+{
+ const stops=["A","B","C"].map(name=>({name})),profile={pace:"relaxed"};
+ const plan=(n,minutes,override)=>M.itineraryDraft(M.period("month",null,null,"2029-01","2029-01",n),profile,stops,[{minutes}],null,override);
+ assert.equal(plan(10,60,false).canCompress,true);
+ const fast=plan(10,60,true);
+ assert.equal(fast.stops.reduce((n,s)=>n+s.nights,0),10);
+ assert(fast.stops.every(s=>s.nights>=1));
+ assert.equal(plan(4,1500,true).canCompress,false);
+ assert.equal(plan(4,1500,true).status,"too-many-stops");
+ assert.equal(plan(5,1500,true).stops[1].nights,3);
+ console.log("PASS: optional pace preserves nights and transfer constraints");
+}

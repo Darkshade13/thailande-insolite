@@ -1217,12 +1217,44 @@
    const checks=[...grouped.values()];
    return {checkedAt:new Date().toISOString(),acknowledged:checks.some(x=>x.requiresReview),checks,transitCountries:"not-checked",nationalitySpecific:"not-checked"};
   }
+  let compactRoute=false;
+  const stepNames=["","Destination et dates","Préférences","Choisir les villes","Itinéraire proposé","Hôtels et activités"];
+  function drawSteps(n){
+   const nav=make("nav");
+   nav.className="wizard-bars";
+   nav.setAttribute("aria-label","Étapes du voyage");
+   const direct=n===2?!!shortStayCity(read()):n>=4&&directRoute;
+   const next=n===2&&direct?4:n+1;
+   for(let i=1;i<=5;i++){
+    const tab=button(String(i),()=>{
+     if(stage!==n||busy||submitting||attempt||nextPrefs.disabled)return;
+     if(i<n){
+      if(n===5)wizardBack();
+      if(stage!==i)show(i);
+     }else if(i===next){
+      const action=n===1?nextBasics:n===2?nextPrefs:
+       (n===3?review:route).querySelector(".primary.wizard-next");
+      if(action&&!action.disabled)action.click();
+      else (n===3?review:route).querySelector(".itinerary-night-warning:not([hidden])")?.focus();
+     }
+    });
+    tab.setAttribute("aria-label","Étape "+i+" · "+stepNames[i]);
+    tab.disabled=i===n||i>next||(direct&&i===3);
+    if(i===n)tab.setAttribute("aria-current","step");
+    if(i<=n)tab.className="reached";
+    nav.append(tab);
+   }
+   step.firstElementChild?.remove();
+   step.prepend(nav);
+  }
   function show(n){
    if(stage===4&&n<4){
     rememberRoute();
     if(n===3){selected=null;drawReview(read(),readPreferences())}
    }
-   stage=n;if(n<4)designerView=null;basics.hidden=n!==1;prefs.hidden=n!==2;review.hidden=n!==3;route.hidden=n!==4;designer.hidden=n!==5;submit.hidden=n!==5;updateCreation();step.replaceChildren();const bars=make("div");bars.className="wizard-bars";bars.setAttribute("aria-hidden","true");for(let i=1;i<=5;i++){const bar=make("span");if(i<=n)bar.className="reached";bars.append(bar)}const labels=make("div");labels.className="wizard-label";labels.append(make("strong",["","Destination et dates","Préférences","Choisir les villes","Itinéraire proposé","Hôtels et activités"][n]),make("small","Étape "+n+" sur 5"));step.append(bars,labels);msg.textContent="";
+   stage=n;if(n<4)designerView=null;basics.hidden=n!==1;prefs.hidden=n!==2;review.hidden=n!==3;route.hidden=n!==4;designer.hidden=n!==5;submit.hidden=n!==5;updateCreation();step.replaceChildren();if(n<4)compactRoute=false;
+   drawSteps(n);
+   const labels=make("div");labels.className="wizard-label";labels.append(make("strong",stepNames[n]),make("small","Étape "+n+" sur 5"));step.append(labels);msg.textContent="";
    if(n===1){readPreferences.setDestination(null);read.refreshKnownAdvice()}
    if(n===2){readPreferences.refresh();refreshShortStay()}
    if(n===3)refreshSelectedAdvice();
@@ -1260,12 +1292,29 @@
    warning.tabIndex=-1;
    return warning;
   }
-  function explainNightLimit(warning,result,preferences,count){
+  function explainNightLimit(warning,result,preferences,count,retry){
    const message=make("p","Tu as choisi "+count+" destinations pour "+result.nights+" nuits. Pour garder le rythme « "+M.paceLabels[preferences.pace]+" » avec les déplacements et le séjour, prévois au moins "+result.minimumNights+" nuits.");
    message.setAttribute("role","alert");
    warning.replaceChildren(message,
     button("Modifier mes préférences",()=>openTripControl(2,readPreferences.paceControl)),
     button("Modifier la durée du séjour",()=>openTripControl(1,read.durationControl)));
+   if(result.canCompress)warning.append(button("Garder mes dates et accélérer le rythme",()=>{
+    compactRoute=true;
+    retry();
+   }));
+   const extra=result.minimumNights-result.nights;
+   warning.append(button("Ajouter "+extra+(extra===1?" nuit":" nuits"),()=>{
+    try{
+     const direct=stage===4&&directRoute;
+     if(stage===4)rememberRoute();
+     const first=selectedCity(selection[0]);
+     checkedAdvice(selection);
+     read.extendStay(extra);
+     compactRoute=false;
+     show(4);
+     drawRoute(first,selection.slice(1),direct);
+    }catch(error){creationError(error.message)}
+   }));
    warning.hidden=false;
   }
   const nextBasics=button("Continuer · personnaliser",()=>{try{read();show(2)}catch(e){msg.textContent=e.message}});nextBasics.className="primary wizard-next";basics.append(nextBasics);
@@ -1291,7 +1340,7 @@
   function refreshShortStay(){
    shortStay.replaceChildren();
    const place=shortStayCity(read());
-   nextPrefs.textContent=place?"Voir l’itinéraire proposé":"Voir les propositions";
+   if(stage===2)drawSteps(2);nextPrefs.textContent=place?"Voir l’itinéraire proposé":"Voir les propositions";
    if(!place)return;
    const warning=make("div");
    shortStay.append(make("strong","Séjour à "+place.name),warning);
@@ -1580,6 +1629,14 @@
      if(!details.open||loaded||stage!==3||!item.isConnected)return;
      loaded=true;
      heading.after(photoCard(d.name,d,{compact:true}));
+     const estimate=M.planningBudget({period:v.period,knownLocation:d,destination:d.name},p);
+     if(estimate&&p.comfort!=="any"){
+      const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:estimate.currency,maximumFractionDigits:0});
+      const comparison=estimate.fit==="below"?" · Au-dessus de ton budget":estimate.fit==="tight"?" · Budget serré":"";
+      summary.before(make("p",M.comfortLabels[p.comfort]+" · "+estimate.nights+" nuits sur place · "+
+       money.format(estimate.low)+" à "+money.format(estimate.high)+comparison,
+       "city-cost-range"),make("small","Estimation pour tout le groupe si vous restez dans cette ville, trajet aller-retour compris. Tarifs à vérifier."));
+     }
      if(summary.autoLoad&&automaticHighlights<3){automaticHighlights++;summary.autoLoad()}
     };
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
@@ -1690,9 +1747,9 @@
       const minutes=routeOptions?.manualMinutes.get(legKey(stops[index],to));
       return minutes===undefined?undefined:{minutes};
      });
-     const result=M.itineraryDraft(currentTrip.period,currentPreferences,stops,legs);
+     const result=M.itineraryDraft(currentTrip.period,currentPreferences,stops,legs,null,compactRoute);
      if(result.status==="too-many-stops"){
-      explainNightLimit(durationWarning,result,currentPreferences,stops.length);
+      explainNightLimit(durationWarning,result,currentPreferences,stops.length,()=>nextRoute.click());
       editPreferences.hidden=true;
       durationWarning.focus();
       return;
@@ -2004,7 +2061,7 @@
      let calendar=saved||estimated;
      const nights=calendar?.nights??v.period.nights;
      const lodgingPeriod=calendar&&nights>0?M.period(calendar.estimated&&v.period.mode==="flex"?"flex":"exact",calendar.start,calendar.end):v.period;
-     const result=nights>0?M.itineraryDraft(lodgingPeriod,p,stops,legs,event):null;
+     const result=nights>0?M.itineraryDraft(lodgingPeriod,p,stops,legs,event,compactRoute):null;
      if(calendar?.estimated&&result?.start&&calendar.start!==result.start){
       calendar=M.shiftTripCalendar(calendar,M.days(calendar.start,result.start));
      }
@@ -2027,7 +2084,7 @@
       nextDesigner.disabled=true;return;
      }
      if(result.status==="too-many-stops"){
-      explainNightLimit(durationWarning,result,p,stops.length);
+      explainNightLimit(durationWarning,result,p,stops.length,calculate);
       editPreferences.hidden=true;nextDesigner.disabled=true;
       return;
      }

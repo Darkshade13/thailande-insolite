@@ -406,3 +406,10 @@ a.research-link::after{
 }
 .city-bubble > summary:focus-visible,a.research-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cal-day:disabled{opacity:.42;cursor:default}
+#onlinePanel .wizard-bars button{
+ width:100%;min-width:0;min-height:44px;margin:0;padding:0;
+ background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:16px
+}
+#onlinePanel .wizard-bars button.reached{border:2px solid var(--gold);color:var(--gold)}
+#onlinePanel .wizard-bars button[aria-current]{background:var(--gold);color:var(--field);opacity:1}
+#onlinePanel .wizard-bars button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}

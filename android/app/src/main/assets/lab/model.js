@@ -311,7 +311,7 @@ function itinerarySuggestions(first,p,nights,additionalCities=[]){
   .map(d=>({...d,score:(d.tags||[]).filter(t=>p.interests.includes(t)).length}))
   .sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"fr")).slice(0,count);
 }
-function itineraryDraft(period,profile,stops,legs=[],event=null){
+function itineraryDraft(period,profile,stops,legs=[],event=null,compact=false){
  if(!period||!Number.isInteger(period.nights)||period.nights<1||period.nights>365||!Array.isArray(stops)||stops.length<1||stops.length>6)throw Error("Vérifie les étapes et la durée.");
  const n=period.nights,pace=profile.pace||"any",minPace=({relaxed:4,balanced:3,intense:2,any:3})[pace]||3;
  const names=new Set();const places=stops.map(s=>{const name=String(s?.name||"").trim(),country=String(s?.country||"").trim();const key=searchText(name+" "+country);if(!name||name.length>160||country.length>100||names.has(key))throw Error("Chaque étape doit être distincte.");names.add(key);return {name,country,tags:Array.isArray(s.tags)?s.tags.filter(t=>Object.hasOwn(interestLabels,t)):[]}});
@@ -319,10 +319,18 @@ function itineraryDraft(period,profile,stops,legs=[],event=null){
  const transfers=places.slice(1).map((s,i)=>{const l=legs[i],minutes=l?.minutes===null||l?.minutes===undefined?null:Number(l.minutes);if(minutes!==null&&(!Number.isFinite(minutes)||minutes<=0||minutes>2880))throw Error("Vérifie les durées des déplacements.");const road=l?.source==="openrouteservice"&&Number.isFinite(l.distanceKm)&&l.distanceKm>0&&l.mode==="driving-car"&&Number.isFinite(Date.parse(l.observedAt))&&l.from?.latitude===stops[i].latitude&&l.from?.longitude===stops[i].longitude&&l.to?.latitude===stops[i+1].latitude&&l.to?.longitude===stops[i+1].longitude;return {from:places[i].name,to:s.name,minutes,source:minutes===null?null:road?"openrouteservice":"user-estimate",...(road?{distanceKm:l.distanceKm,mode:l.mode,observedAt:l.observedAt}:{}),verified:false}});
  const minimum=places.map((s,i)=>{const repeat=places.some((other,j)=>j!==i&&cityIdentity(other.name)===cityIdentity(s.name)&&searchText(other.country)===searchText(s.country));return (repeat?1:Math.min(n,minPace))+(i&&transfers[i-1].minutes!==null?Math.floor(transfers[i-1].minutes/720):0)});
  if(places.length===1)minimum[0]=1;
- if(minimum.reduce((a,b)=>a+b,0)>n)return {status:"too-many-stops",nights:n,minimumNights:minimum.reduce((a,b)=>a+b,0),stops:[],transfers,warnings:["Réduis le nombre d’étapes ou augmente la durée pour respecter le rythme choisi."]};
+ const minimumNights=minimum.reduce((a,b)=>a+b,0);
+ const compressed=minimumNights>n;
+ if(compressed){
+  // Keep a night in every city and the extra nights required by long transfers.
+  const floor=places.map((_,i)=>1+(i?Math.floor((transfers[i-1].minutes||0)/720):0));
+  const canCompress=floor.reduce((a,b)=>a+b,0)<=n;
+  if(!compact||!canCompress)return {status:"too-many-stops",nights:n,minimumNights,canCompress,stops:[],transfers,warnings:["Réduis le nombre d’étapes ou augmente la durée pour respecter le rythme choisi."]};
+  minimum.splice(0,minimum.length,...floor);
+ }
  const allocations=minimum.slice(),weights=places.map(s=>1+s.tags.filter(t=>(profile.interests||[]).includes(t)).length);
  for(let remaining=n-allocations.reduce((a,b)=>a+b,0);remaining>0;remaining--){let best=0;for(let i=1;i<places.length;i++)if(weights[i]/(allocations[i]+1)>weights[best]/(allocations[best]+1))best=i;allocations[best]++}
- const warnings=[];if(transfers.some(t=>t.minutes===null))warnings.push("Durées et moyens de transport entre les étapes à vérifier.");
+ const warnings=compressed?["Itinéraire plus intense que le rythme choisi."]:[];if(transfers.some(t=>t.minutes===null))warnings.push("Durées et moyens de transport entre les étapes à vérifier.");
  if(transfers.some(t=>t.source==="user-estimate"))warnings.push("Durées de déplacement saisies à titre indicatif, non vérifiées.");if(transfers.some(t=>t.source==="openrouteservice"))warnings.push("Estimations routières : trafic, horaires et disponibilité de transport non vérifiés.");
  const first=period.mode==="exact"?period.start:period.earliestDeparture,last=period.mode==="exact"?period.start:period.latestDeparture;
  if(!validDate(first)||!validDate(last)||first>last)throw Error("Période invalide.");
