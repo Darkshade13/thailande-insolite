@@ -387,3 +387,18 @@ body>header img{width:min(43vw,180px);max-height:54px}
 
 #onlinePanel .trip-select-trigger,#onlinePanel .trip-selection-bar button,#onlinePanel .library-tools button{min-height:44px}
 #onlinePanel .trip-select-trigger{border-color:var(--gold);background:var(--inner)}
+
+.destination-suggestion .city-bubble > summary,
+a.research-link:not([hidden]){
+ display:flex;align-items:center;gap:.6rem;min-height:44px;padding:10px 14px;
+ border:1px solid var(--line);border-radius:18px;background:var(--field);
+ color:var(--ink);font-weight:600;overflow-wrap:anywhere;cursor:pointer;
+}
+.city-bubble > summary::-webkit-details-marker{display:none}
+.city-bubble > summary::after,a.research-link::after{margin-left:auto;color:var(--gold);font-size:1.15rem}
+.city-bubble > summary::after{content:"＋" / ""}
+.city-bubble[open] > summary::after{content:"−" / ""}
+a.research-link:not([hidden]){margin:8px 0;text-decoration:none}
+a.research-link::after{content:"↗" / ""}
+.city-bubble > summary:focus-visible,a.research-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.cal-day:disabled{opacity:.42;cursor:default}

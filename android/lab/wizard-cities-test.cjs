@@ -290,6 +290,7 @@ const fake={
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
+  await page.getByText(/Enregistrement simulé/).waitFor();
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
@@ -565,12 +566,16 @@ const fake={
   const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
   const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
   const tokyoSummary=tokyoCard.locator(".destination-introduction");
+  assert.equal(await tokyoCard.locator("img").count(),0);
+  assert(!await tokyoSummary.isVisible());
+  await tokyoCard.locator(".city-bubble > summary").click();
   await tokyoSummary.getByText(/Pour tes envies, Tokyo.*Ginza et Shibuya/).waitFor();
   assert(await tokyoSummary.getByText(/Sensō-ji/).isVisible());
   await tokyoCard.getByRole("img",{name:"Image de test de Tokyo",exact:true}).waitFor();
   assert.equal(await page.getByText(/Tokyo réunit des quartiers commerçants|Cette seconde phrase/).count(),0);
   await tokyoCard.getByText("Crédit photo",{exact:true}).click();
   assert(await tokyoCard.getByText(/Auteur de test · CC BY-SA 4.0/).isVisible());
+  await alicanteCard.locator(".city-bubble > summary").click();
   await alicanteCard.scrollIntoViewIfNeeded();
   await alicanteCard.getByRole("img",{name:"Image de test de Alicante",exact:true}).waitFor();
   assert((await alicanteCard.locator(".destination-introduction").textContent()).includes("plage du Postiguet"));
@@ -591,6 +596,7 @@ const fake={
   await page.getByRole("checkbox",{name:"Culture et patrimoine",exact:true}).check();
   await page.getByRole("checkbox",{name:"Bien-être",exact:true}).check();
   await proposals.click();
+  await tokyoCard.locator(".city-bubble > summary").click();
   await tokyoSummary.locator("p").first().getByText(/Sensō-ji/).waitFor();
   await tokyoSummary.getByText(/Les quartiers animés le soir.*détente/).waitFor();
   assert.equal(await tokyoCard.locator(".destination-advice").getByText("À savoir",{exact:true}).count(),0);
@@ -615,6 +621,7 @@ const fake={
   const recommendation=await city.inputValue();
   assert(["Bogotá","Cali"].includes(recommendation));
   const unprofiled=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir "+recommendation,exact:true})});
+  await unprofiled.locator(".city-bubble > summary").click();
   await unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true}).waitFor();
   if(!await unprofiled.getByRole("link",{name:/Musée local/}).count()){
    const lookup=unprofiled.getByRole("button",{name:"Découvrir les lieux à visiter",exact:true});
@@ -704,6 +711,8 @@ const fake={
   await page.getByLabel("Où rêves-tu de partir ?").fill("Alicante");
   await page.getByRole("button",{name:/Alicante · Espagne/}).click();
   await page.getByRole("button",{name:"± 3 jours",exact:true}).click();
+  assert(await page.getByRole("button",{name:"Mois précédent",exact:true}).isDisabled());
+  assert.equal(await page.locator(".calendar .cal-day:disabled").count(),await page.evaluate(()=>new Date().getDate()-1));
   await page.getByRole("button",{name:"Mois suivant",exact:true}).click();
   await page.locator(".calendar .cal-day").nth(9).click();
   await page.locator(".calendar .cal-day").nth(14).click();
@@ -808,7 +817,7 @@ const fake={
   });
   await reviewFlorence({returnDay:28,beforeItinerary:()=>{window.fixtureSandboxDisabled=true}});
   await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();
-  const retry=hotels.getByRole("button",{name:"Réessayer la recherche",exact:true});
+  const retry=hotels.getByRole("button",{name:"Actualiser la recherche",exact:true});
   assert.equal(await retry.count(),1);
   await retry.click();
   await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();

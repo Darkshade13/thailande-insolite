@@ -525,7 +525,7 @@
   section.className="panel wizard-verified-hotels";message.setAttribute("role","status");
   section.append(make("h3",sandbox?"Hébergements proposés":"Hébergements disponibles"));
   if(sandbox)section.append(make("small","Mode test · tarifs et disponibilités simulés par LiteAPI. Aucune réservation ni paiement."));
-  const retryAvailability=button("Réessayer la recherche",()=>{void open()});
+  const retryAvailability=button("Actualiser la recherche",()=>{void open()});
   retryAvailability.hidden=true;
   const documentedResults=make("div");
   section.append(message,retryAvailability,results,documentedResults);
@@ -1093,6 +1093,18 @@
   const step=make("div"),basics=make("section"),prefs=make("section"),review=make("section"),route=make("section"),designer=make("section");step.className="wizard-progress";fields.classList.add("wizard-fields");for(const s of [basics,prefs,review,route,designer])s.className="wizard-stage";fields.append(step,basics,prefs,review,route,designer);
   const read=buildTripFields(basics,async q=>M.normalizeLocationResults(await auth.searchLocations(q)),renderKnownAdvice),readPreferences=buildPreferenceFields(prefs,read,async q=>M.normalizeLocationResults(await auth.searchLocations(q)));
   const submit=make("button","Créer ce voyage"),cancel=button("Retour aux voyages",()=>showOnline());submit.type="submit";submit.className="primary";const bottom=make("div");bottom.className="wizard-actions";bottom.append(submit,cancel);f.append(bottom);const msg=status(f,"");
+  function creationError(message){
+   msg.textContent=message;
+   msg.scrollIntoView({block:"center"});
+  }
+  f.addEventListener("invalid",event=>{
+   if(stage!==5)return;
+   const field=event.target;
+   const index=[basics,prefs,review,route,designer].findIndex(section=>section.contains(field));
+   const label=field.labels?.[0]?.firstChild?.textContent?.trim()||field.getAttribute("aria-label")||"Champ à vérifier";
+   if(index>=0&&index<4)event.preventDefault();
+   creationError((index>=0?"Étape "+(index+1)+" · ":"")+label+" — "+field.validationMessage);
+  },true);
   let selection=[],stayMode="",chosenStayCountry=null,directRoute=false,destinationKey=null,routeOptions=null,automaticHighlights=0;
   let rememberRoute=()=>{};
   const flightCalendars=new Map();
@@ -1102,7 +1114,7 @@
   let stage=1,selected=null,attempt=null,submitting=false,zone,currency,city,chosenEvent=null,draft=null,routeMetadata=[],routeFirst=null,adviceGate=null,designerChoices=[],designerSignature="",designerView=null;
   const adviceByCountry=new Map(),confirmedAdvice=new Set();
   let adviceQueue=Promise.resolve(),lastAdviceRequest=0;
-  let refreshSelectedAdvice=()=>{},cityCardObserver=null;
+  let refreshSelectedAdvice=()=>{};
   const adviceKey=advice=>JSON.stringify([advice.country,advice.level,advice.updatedAt]);
   function adviceFor(place){
    const country=M.advisoryCountry(place);
@@ -1320,7 +1332,7 @@
   nextPrefs.className="primary wizard-next";
   prefs.append(nextPrefs,button("Retour · destination et dates",()=>show(1)));
   function drawReview(v,p){
-   cityCardObserver?.disconnect();
+
    review.replaceChildren();
    const singleStay=stayMode==="stay",nights=v.period.nights;
    const sameCountry=stayMode==="same-country",severalCountries=stayMode==="countries";
@@ -1497,18 +1509,6 @@
     }
     return summary;
    }
-   const visibleCards=new WeakMap();
-   const observer=new IntersectionObserver(entries=>{
-    if(!review.isConnected){observer.disconnect();return}
-    if(stage!==3)return;
-    for(const entry of entries){
-     if(!entry.isIntersecting)continue;
-     observer.unobserve(entry.target);
-     visibleCards.get(entry.target)?.();
-    }
-   },{rootMargin:"160px"});
-   cityCardObserver=observer;
-
    const picks=make("div"),durationWarning=nightWarning(),stayStatus=make("p");picks.className="selected-city-list";picks.setAttribute("aria-label","Villes retenues");stayStatus.className="stay-mode-status";stayStatus.setAttribute("role","status");
    function syncSelection(){
     picks.replaceChildren();
@@ -1561,9 +1561,17 @@
    if(p.event_wish?.date){const options=M.eventDateOptions(v.period,p.event_wish);if(options.status==="outside"||options.status==="travel-day"){const n=make("p",options.status==="outside"?"Ton événement souhaité est hors de la période sélectionnée.":"Ton événement souhaité tombe sur une journée de transport.");review.append(n,button("Revoir les dates",()=>show(1)))}}
    function addCard(d,parent){if(!inStayCountry(d,country))return;const item=make("section"),notice=make("div");item.className="panel destination-suggestion";notice.className="destination-advice";notice.hidden=true;notice.setAttribute("aria-live","polite");const b=button("Choisir "+d.name,async()=>{if(d.timezone&&d.currency){changeCity(d);return}b.disabled=true;try{const rows=M.normalizeLocationResults(await auth.searchLocations(d.name)),exact=M.exactCity(d,rows);if(!item.isConnected||stage!==3)return;if(exact?.timezone&&exact?.currency){option[0]=exact;changeCity(exact)}else msg.textContent="Choisis le lieu précis dans la recherche ci-dessous."}catch{msg.textContent="Recherche de destination indisponible."}finally{b.disabled=false}});b.className="destination-choice";const option=[d,b,notice];options.push(option);syncSelection();
     const summary=citySummary(d);
-    item.append(make("strong",[...new Set([d.name,d.region,d.country].filter(Boolean))].join(" · ")),summary,b,notice);
-    visibleCards.set(item,()=>{item.prepend(photoCard(d.name,d,{compact:true}));if(summary.autoLoad&&automaticHighlights<3){automaticHighlights++;summary.autoLoad()}});
-    observer.observe(item);
+    const details=make("details"),heading=make("summary",[...new Set([d.name,d.region,d.country].filter(Boolean))].join(" · "));
+    details.className="city-bubble";
+    details.append(heading,summary);
+    item.append(details,b,notice);
+    let loaded=false;
+    details.ontoggle=()=>{
+     if(!details.open||loaded||stage!==3||!item.isConnected)return;
+     loaded=true;
+     heading.after(photoCard(d.name,d,{compact:true}));
+     if(summary.autoLoad&&automaticHighlights<3){automaticHighlights++;summary.autoLoad()}
+    };
     if(Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)){
      const check=()=>{if(item.isConnected&&stage===3)void seasonalFor(d).catch(()=>{})};
      seasonActions.set(d,check);setTimeout(check,seasonDelay++*3200);
@@ -1749,7 +1757,7 @@
       button("Renseigner la ville de départ",()=>openTripControl(2,readPreferences.originControl)));
      return;
     }
-    form.append(make("p","Indique les dates locales de tes billets. Les heures sont facultatives et correspondent au fuseau de chaque ville."));
+    form.append(make("p","Tu peux continuer sans billet. Si tu connais tes horaires, tu peux remplacer les estimations ci-dessous. Utilise l’heure locale de chaque ville."));
     const controls={};
     function times(group,id,label,defaultDay,point){
      controls[id]={day:input(group,label,"date",point?.day||defaultDay),time:input(group,"Heure locale · "+label,"time",point?.time||"")};
@@ -2283,7 +2291,10 @@
    draw();
   }
   show(1);
-  f.onsubmit=async e=>{e.preventDefault();if(submitting||!auth.connected()||stage!==5||designerView?.remaining>0||designerView?.hotelsBusy)return;let payload;try{
+  f.onsubmit=async e=>{e.preventDefault();if(submitting||stage!==5)return;
+    if(!auth.connected())return creationError("Connexion interrompue. Vérifie ta session avant de créer le voyage.");
+    if(designerView?.remaining>0||designerView?.hotelsBusy)return creationError("Recherche en cours. Attends la fin des recherches avant de créer le voyage.");
+    let payload;try{
     if(attempt)payload=attempt;else{if(!draft||!adviceGate)throw Error("Vérifie le brouillon d’itinéraire.");const travelAdvice=adviceGate();const v=read(),calendar=draft.flight_gateway.calendar;
     const p=calendar&&!calendar.estimated?M.period("exact",calendar.outbound.departure.day,calendar.inbound.arrival.day):v.period;
     const profile=readPreferences();const destination=routeFirst?.name?.trim(),tz=routeFirst?.timezone?.trim(),destinationCurrency=routeFirst?.currency?.trim().toUpperCase();
@@ -2300,9 +2311,9 @@
       p_notes:(hotelPlan.mode==="sandbox"?"TEST SANDBOX — tarif simulé, non réservable. ":"Offre LiteAPI. ")+"Consultée le "+new Date(hotelPlan.verifiedAt).toISOString()+" · "+hotel.amount+" "+hotelPlan.currency+" pour le séjour. Réservation non effectuée."});
     }
     writeDesignerPending(payload.p_trip.p_id,items);attempt=payload}
-   }catch(err){msg.textContent=err.message;return}
+   }catch(err){creationError(err.message);return}
    submitting=true;busy=true;fields.disabled=true;submit.disabled=true;cancel.disabled=true;msg.textContent="Enregistrement…";
-   try{await auth.createItineraryTrip(payload);rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false})}catch(err){msg.textContent=(err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.";submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{submitting=false;busy=false;submit.disabled=false;cancel.disabled=false}
+   try{await auth.createItineraryTrip(payload);rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false})}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{submitting=false;busy=false;submit.disabled=false;cancel.disabled=false}
   };
  }
  function writeForm(title,back){

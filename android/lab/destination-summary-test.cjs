@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const M=require("../app/src/main/assets/lab/model.js");
 const source=fs.readFileSync(path.join(__dirname,"../app/src/main/assets/lab/cloud-ui.js"),"utf8");
 async function verify(M,source,assert){
- const start=source.indexOf("   const cityExamples=new Map("),end=source.indexOf("   const visibleCards=new WeakMap();",start);
+ const start=source.indexOf("   const cityExamples=new Map("),end=source.indexOf('   const picks=make("div"),durationWarning',start);
  assert(start>=0&&end>start,"summary source");
  const section=source.slice(start,end);
  const selection=source.slice(source.indexOf("   function select(d)",end),source.indexOf("   // Fare research",end));
