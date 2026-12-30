@@ -29,9 +29,16 @@ vm.runInNewContext(stripTypeScriptTypes(source),{URL,URLSearchParams,Response,Ab
 const get=()=>handler(new Request("https://test.invalid/functions/v1/evasion-destination-brief",{method:"POST",headers:{Authorization:"Bearer test",Origin:"https://appassets.androidplatform.net"},body:JSON.stringify({name:"Alicante",kind:"city",countryCode:"ES",latitude:38.345,longitude:-0.481})}));
 (async()=>{
  let r=await (await get()).json();assert.equal(r.status,"ok");assert.equal(r.photo,null);
+ assert.equal(requests.filter(u=>u===thumb).length,1);
  clock+=2000;attempt=1;
  r=await (await get()).json();assert.equal(r.status,"ok");
+ assert(r.photo,"The simulated panorama meets the city cover requirements.");
+ assert.equal(requests.filter(u=>u===redirected.href).length,1);
  assert.deepEqual(Buffer.from(r.photo.data.split(",")[1],"base64"),image);
- const calls=requests.filter(u=>u===thumb).length;clock+=2000;await get();assert.equal(requests.filter(u=>u===thumb).length,calls);
+ assert.equal(requests.filter(u=>u===thumb).length,2);
+ clock+=2000;
+ const cached=await (await get()).json();
+ assert.deepEqual(cached.photo,r.photo);
+ assert.equal(requests.filter(u=>u===thumb).length,2);
  console.log("PASS: missing photo is not cached; retry follows an approved redirect and returns exact bytes of a real JPEG; successful photo is cached.");
 })().catch(err=>{console.error(err);process.exitCode=1});
