@@ -9,7 +9,7 @@ const source=fs.readFileSync(require("node:path").join(__dirname,"../../supabase
 const nativeNow=Date.now();
 let clock=nativeNow,attempt=0,handler;
 const requests=[];
-const thumb="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Example.jpg/500px-Example.jpg", full="https://upload.wikimedia.org/wikipedia/commons/a/ab/Example.jpg", redirected=new URL(thumb);redirected.hostname="thumb.wikimedia.org";
+const thumb="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Alicante_panorama.jpg/500px-Alicante_panorama.jpg", full="https://upload.wikimedia.org/wikipedia/commons/a/ab/Alicante_panorama.jpg", redirected=new URL(thumb);redirected.hostname="thumb.wikimedia.org";
 const respond=v=>Response.json(v);
 const mock=async v=>{
   const u=new URL(v);requests.push(u.href);
@@ -17,8 +17,8 @@ const mock=async v=>{
     if(u.pathname==="/auth/v1/user")return respond({id:"test-account"});
     if(u.pathname==="/rest/v1/evasion_accounts")return respond([{enabled:true}]);
   }
-  if(u.hostname==="fr.wikipedia.org")return respond({query:{pages:[{title:"Alicante",extract:"Description de test",pageimage:"Example.jpg",coordinates:[{lat:38.345,lon:-0.481}]}]}});
-  if(u.hostname==="commons.wikimedia.org")return respond({query:{pages:[{title:"File:Example.jpg",imageinfo:[{mime:"image/jpeg",thumburl:thumb,url:full,extmetadata:{Artist:{value:"Auteur de test"},LicenseShortName:{value:"CC BY 4.0"},LicenseUrl:{value:"https://creativecommons.org/licenses/by/4.0/"}}}]}]}});
+  if(u.hostname==="fr.wikipedia.org")return respond({query:{pages:[{title:"Alicante",extract:"Description de test",pageimage:"Alicante_panorama.jpg",coordinates:[{lat:38.345,lon:-0.481}]}]}});
+  if(u.hostname==="commons.wikimedia.org")return respond({query:{pages:[{title:"File:Alicante_panorama.jpg",imageinfo:[{width:1200,height:720,mime:"image/jpeg",thumburl:thumb,url:full,extmetadata:{Artist:{value:"Auteur de test"},LicenseShortName:{value:"CC BY 4.0"},LicenseUrl:{value:"https://creativecommons.org/licenses/by/4.0/"}}}]}]}});
   if(u.href===thumb)return attempt===0?new Response(null,{status:503}):new Response(null,{status:302,headers:{location:redirected.href}});
   if(u.href===redirected.href&&attempt===1)return new Response(image,{headers:{"content-type":"image/jpeg"}});
   if(u.href===full)return new Response(null,{status:503});

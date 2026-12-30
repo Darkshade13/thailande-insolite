@@ -995,7 +995,7 @@
   const destination=[M.cityBase(stage.name),stage.country].filter(Boolean).join(" ");
   const booking=new URL("https://www.booking.com/searchresults.html");
   booking.searchParams.set("ss",destination);
-  if(M.validDate(stage.arrival)&&M.validDate(stage.departure)&&stage.departure>stage.arrival){booking.searchParams.set("checkin",stage.arrival);booking.searchParams.set("checkout",stage.departure)}
+  if(M.hotelDatesCurrent(stage)){booking.searchParams.set("checkin",stage.arrival);booking.searchParams.set("checkout",stage.departure)}
   const hotel=make("a","Rechercher un hébergement sur Booking.com");
   hotel.href=booking.href;hotel.rel="noreferrer noopener";hotel.referrerPolicy="no-referrer";hotel.className="research-link";
   const visits=make("a","Rechercher des activités sur GetYourGuide");

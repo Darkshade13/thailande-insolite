@@ -116,6 +116,14 @@ const fake={
   await page.route("**/*",route=>{
    const u=new URL(route.request().url());if(u.origin!=="https://appassets.androidplatform.net"||!u.pathname.startsWith("/assets/lab/"))return route.abort();
    const f=path.join(root,u.pathname.split("/assets/lab/")[1]);
+   // Advance only the mocked tourism queue. destination-summary-test covers real cooldown semantics.
+   if(f.endsWith("/cloud-ui.js")){
+    const source=fs.readFileSync(f,"utf8");
+    const queue="const queueTourism=createTourismQueue();";
+    assert(source.includes(queue));
+    return route.fulfill({contentType:"application/javascript",body:source.replace(queue,
+     "let fixtureClock=0;const queueTourism=createTourismQueue(()=>fixtureClock,(fn,delay)=>setTimeout(()=>{fixtureClock+=delay;fn()},0));")});
+   }
    if(f.endsWith("/auth.js"))return route.fulfill({contentType:"application/javascript",body:"const CITIES="+JSON.stringify(cities)+";globalThis.LabAuth={"+Object.entries(fake).map(([k,v])=>k+":"+v.toString()).join(",")+"};"});
    return fs.existsSync(f)?route.fulfill({path:f}):route.fulfill({status:404});
   });

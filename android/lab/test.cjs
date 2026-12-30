@@ -514,3 +514,19 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.deepEqual(confirmed.stops.map(x=>x.name),["A","B","D"]);
  console.log("PASS : trajet de la ville d’origine à la ville d’origine, nuits en transit et marge flexible.");
 }
+
+{
+ const hotel={kind:"hotel",title:"Hotel",source:"Wikidata",sourceUrl:"https://www.wikidata.org/wiki/Q123"};
+ assert.equal(M.hotelDatesCurrent({name:"Tokyo",arrival:"2027-01-15",departure:"2027-01-17"},Date.parse("2027-01-15T15:00:00Z")),false);
+ const dated=(timezone,instant)=>{
+  const stage={name:"Centre",timezone,arrival:"2027-01-15",departure:"2027-01-17"};
+  const links=M.designerResearchLinks(hotel,stage,{adults:2},Date.parse(instant));
+  return new URL(links[0].url).searchParams.has("checkin");
+ };
+ assert.equal(dated("Asia/Tokyo","2027-01-15T15:00:00Z"),false);
+ assert.equal(dated("America/Los_Angeles","2027-01-16T07:59:59Z"),true);
+ assert.equal(dated("America/Los_Angeles","2027-01-16T08:00:00Z"),false);
+ assert.equal(dated("unknown","2027-01-15T23:59:59Z"),true);
+ assert.equal(dated(undefined,"2027-01-16T00:00:00Z"),false);
+ console.log("PASS: hotel comparison uses destination midnight with UTC fallback");
+}
