@@ -399,6 +399,10 @@ a.research-link:not([hidden]){
 .city-bubble > summary::after{content:"＋" / ""}
 .city-bubble[open] > summary::after{content:"−" / ""}
 a.research-link:not([hidden]){margin:8px 0;text-decoration:none}
-a.research-link::after{content:"↗" / ""}
+a.research-link::after{
+ content:"";flex:none;width:.65rem;height:.65rem;
+ border-top:2px solid currentColor;border-right:2px solid currentColor;
+ background:linear-gradient(135deg,transparent 43%,currentColor 44% 56%,transparent 57%);
+}
 .city-bubble > summary:focus-visible,a.research-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cal-day:disabled{opacity:.42;cursor:default}

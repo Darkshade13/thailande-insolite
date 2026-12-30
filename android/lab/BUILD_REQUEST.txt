@@ -46,3 +46,4 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 16 décembre : valider l’aller et le retour depuis la ville d’origine dans les dates, sans compter les nuits de trajet comme des nuits d’hôtel.
 21.1.19 — Dates hôtelières locales et contrôle de mise à jour des deux applications depuis la version 21.1.18.
 21.1.20 — Fiches de ville repliables, dates, liens et création sans attendre les activités. Vérifier la mise à jour depuis la version 21.1.19.
+Relance 21.1.20 — Flèche décorative sans texte pour conserver le nom accessible du lien.
