@@ -7,8 +7,8 @@ android {
    applicationId(sandboxLab ? 'com.evasion.lab.sandbox' : 'com.evasion.lab')
    minSdk 26
    targetSdk 35
-   versionCode 21118
-   versionName(sandboxLab ? '21.1.18-lab-sandbox' : '21.1.18-lab')
+   versionCode 21119
+   versionName(sandboxLab ? '21.1.19-lab-sandbox' : '21.1.19-lab')
    manifestPlaceholders = [labAppLabel: sandboxLab ? 'Évasion Lab Sandbox' : 'Évasion Lab']
  }
  signingConfigs {

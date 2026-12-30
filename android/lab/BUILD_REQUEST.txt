@@ -44,3 +44,4 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 16 décembre : validation Lab de l’ordre des étapes, du calcul indicatif des trajets et du bouton de relance Sandbox unique.
 
 16 décembre : valider l’aller et le retour depuis la ville d’origine dans les dates, sans compter les nuits de trajet comme des nuits d’hôtel.
+21.1.19 — Dates hôtelières locales et contrôle de mise à jour des deux applications depuis la version 21.1.18.

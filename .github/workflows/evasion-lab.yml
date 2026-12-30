@@ -2,7 +2,7 @@ name: Évasion Lab — APK Lab et Sandbox
 on:
   workflow_dispatch:
   push:
-    branches: [staging/lab-v21.1.14, build/lab-consolidated-21.1.18]
+    branches: [staging/lab-v21.1.14, build/lab-consolidated-21.1.19]
     paths:
       - 'android/lab/BUILD_REQUEST.txt'
 permissions:
@@ -21,13 +21,13 @@ jobs:
           - variant: lab
             package: com.evasion.lab
             label: Évasion Lab
-            version: 21.1.18-lab
-            artifact: Evasion-Lab-V21.1.18
+            version: 21.1.19-lab
+            artifact: Evasion-Lab-V21.1.19
           - variant: sandbox
             package: com.evasion.lab.sandbox
             label: Évasion Lab Sandbox
-            version: 21.1.18-lab-sandbox
-            artifact: Evasion-Lab-Sandbox-V21.1.18
+            version: 21.1.19-lab-sandbox
+            artifact: Evasion-Lab-Sandbox-V21.1.19
     env:
       EVASION_LAB_VARIANT: ${{ matrix.variant }}
       LAB_PACKAGE: ${{ matrix.package }}
@@ -146,7 +146,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
-          grep -Fq "package: name='$LAB_PACKAGE' versionCode='21118' versionName='$LAB_VERSION'" /tmp/lab-badging.txt
+          grep -Fq "package: name='$LAB_PACKAGE' versionCode='21119' versionName='$LAB_VERSION'" /tmp/lab-badging.txt
           grep -Fxq "application-label:'$LAB_LABEL'" /tmp/lab-badging.txt
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
@@ -200,15 +200,15 @@ jobs:
       matrix:
         include:
           - package: com.evasion.lab
-            artifact: Evasion-Lab-V21.1.18
-            previous: Evasion-Lab-V21.1.14
-            previous_run: 49683351488
-            previous_version_code: 21114
+            artifact: Evasion-Lab-V21.1.19
+            previous: Evasion-Lab-V21.1.18
+            previous_run: 50548172024
+            previous_version_code: 21118
           - package: com.evasion.lab.sandbox
-            artifact: Evasion-Lab-Sandbox-V21.1.18
-            previous: Evasion-Lab-Sandbox-V21.1.17
-            previous_run: 49561114306
-            previous_version_code: 21117
+            artifact: Evasion-Lab-Sandbox-V21.1.19
+            previous: Evasion-Lab-Sandbox-V21.1.18
+            previous_run: 50548172024
+            previous_version_code: 21118
     env:
       LAB_PACKAGE: ${{ matrix.package }}
       LAB_ARTIFACT: ${{ matrix.artifact }}
@@ -254,7 +254,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: >-
             bash android/lab/device-smoke.sh "signed-lab/$LAB_ARTIFACT.apk" device-qa "$LAB_PACKAGE"
-            "previous-lab/$PREVIOUS_ARTIFACT.apk" "$PREVIOUS_VERSION_CODE" 21118
+            "previous-lab/$PREVIOUS_ARTIFACT.apk" "$PREVIOUS_VERSION_CODE" 21119
       - uses: actions/upload-artifact@v4
         if: always()
         with:
