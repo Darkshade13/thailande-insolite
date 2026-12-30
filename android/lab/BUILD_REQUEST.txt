@@ -49,3 +49,4 @@ Relance avec les vérifications Chromium compatibles avec la politique de sécur
 Relance 21.1.20 — Flèche décorative sans texte pour conserver le nom accessible du lien.
 21.1.21 — Navigation entre les étapes, rythme facultatif, prolongation et estimation par ville. Mise à jour depuis la version 21.1.20.
 Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactile et libellés accessibles.
+21.1.22 — ÉVASION, application unique, mise à jour de com.evasion.lab. Modes hôtel Test et Réel par compte.

@@ -488,11 +488,16 @@ LabAuth.addReservation=async row=>{
   assert.deepEqual(await page.locator("#onlinePanel section>h2").allTextContents(),["Mes préférences","Voyage actif","Accès sécurisé"]);
   const accountNav=page.locator(".account-navigation"),accountPrefs=page.locator(".account-preferences");
   assert((await accountNav.boundingBox()).y<(await accountPrefs.boundingBox()).y);
+  const providerMode=accountPrefs.getByLabel("Mode de recherche des hôtels");
+  assert.equal(await providerMode.inputValue(),"sandbox");
+  await providerMode.selectOption("live");
+  await accountPrefs.getByText(/Les tarifs réels dépendent/).waitFor();
   const themeChoice=accountPrefs.getByLabel("Apparence");
   await themeChoice.selectOption(theme);assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
   await accountPrefs.getByLabel("Pseudo").fill("Nouveau pseudo");
   await accountPrefs.getByRole("button",{name:"Enregistrer mes préférences"}).click();
   await accountPrefs.getByText("Préférences enregistrées sur cet appareil.").waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("evasion-account-settings-v1:"+LabAuth.localAccountId())).hotelMode),"live");
   await page.getByText("Sources et informations juridiques",{exact:true}).click();
   await page.locator(".account-legal").getByRole("link",{name:/OpenStreetMap/}).waitFor();
   await page.evaluate(({trip,stage})=>{

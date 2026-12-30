@@ -25,7 +25,7 @@ function createClient(request,base,key,now=()=>Date.now()){
    if(!s||typeof s.access_token!=="string"||!Number.isFinite(s.expires_in)||s.expires_in<=0)throw Error("Réponse de connexion invalide.");
    access=s.access_token;
    const accounts=await call("/rest/v1/evasion_accounts?select=enabled","GET",undefined,access);
-   if(!Array.isArray(accounts)||accounts.length!==1||accounts[0].enabled!==true)throw Error("Ce compte n'est pas encore autorisé dans Évasion Lab.");
+   if(!Array.isArray(accounts)||accounts.length!==1||accounts[0].enabled!==true)throw Error("Ce compte n'est pas encore autorisé dans ÉVASION.");
    if(turn!==epoch||expected&&s.user?.id!==expected)throw Error("Connexion annulée ou compte différent.");
    token=access;refreshToken=typeof s.refresh_token==="string"&&s.refresh_token.length<=8192?s.refresh_token:null;expires=now()+s.expires_in*1000;accountId=typeof s.user?.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.user.id)?s.user.id.toLowerCase():null;
    return true;

@@ -834,11 +834,11 @@ const fake={
    return {payload,pending,hotelActions:window.hotelActionsForDuration};
   });
   await reviewFlorence({returnDay:28,beforeItinerary:()=>{window.fixtureSandboxDisabled=true}});
-  await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();
+  await hotels.getByText(/Le service de test LiteAPI est indisponible/).waitFor();
   const retry=hotels.getByRole("button",{name:"Actualiser la recherche",exact:true});
   assert.equal(await retry.count(),1);
   await retry.click();
-  await hotels.getByText(/La configuration LiteAPI du Lab est indisponible/).waitFor();
+  await hotels.getByText(/Le service de test LiteAPI est indisponible/).waitFor();
   assert.equal(await retry.count(),1);
   assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["sandbox-availability-status","sandbox-availability-status"]);
   await page.evaluate(()=>{window.fixtureSandboxDisabled=false});
@@ -1105,5 +1105,18 @@ const fake={
   assert.equal(partial.payload.p_preferences.budget,1850);
   assert(!partial.pending.some(item=>item.p_kind==="activity"));
   console.log("PASS: optional activity lookup cannot block explicit trip creation");
+  await page.evaluate(()=>localStorage.setItem("evasion-account-settings-v1:"+LabAuth.localAccountId(),JSON.stringify({hotelMode:"live"})));
+  await reviewFlorence({returnDay:20,beforeItinerary:()=>{
+   LabAuth.hotelSandbox=async()=>({provider:"LiteAPI",mode:"sandbox",status:"ready"});
+  }});
+  await page.getByText(/Tarifs réels indisponibles/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["availability-status"]);
+  assert.equal(await page.getByLabel(/Nationalité du voyageur principal/).count(),0);
+  await reviewFlorence({returnDay:20,beforeItinerary:()=>{
+   LabAuth.hotelSandbox=async()=>({provider:"LiteAPI",mode:"live",status:"ready"});
+  }});
+  await page.getByLabel(/Nationalité du voyageur principal/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["availability-status"]);
+  console.log("PASS: live mode requires live provider and rejects simulated responses");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

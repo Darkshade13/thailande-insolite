@@ -109,8 +109,25 @@
   async function action(a){try{const result=await sendReminder(row,a);if(current())msg.textContent=labels[result]||"Action non confirmée."}catch(e){if(current())msg.textContent=e.message}}
   const save=button("Enregistrer et programmer",async()=>{if(!current())return;save.disabled=true;const p=currentPrefs();try{const [stages,data]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id)]);if(!current())return;const result=await syncReminders(row,p,data.events,stages);if(!current())return;if(result==="replaced"||result==="cleared"){localStorage.setItem(reminderKey(row),JSON.stringify(p));msg.textContent=labels[result]+" "+M.reminderSchedule(data.events,stages,p).length+" rappel(s) éligible(s)."}else msg.textContent=labels[result]||"Action non confirmée."}catch(e){if(current())msg.textContent=e.message||"Impossible de confirmer la programmation."}finally{save.disabled=false}});save.className="primary";panel.append(save,button("Autoriser les notifications",()=>action("permission")),button("Tester une notification",()=>action("test")));onlinePanel.append(panel);msg.textContent="Préférences propres à ton compte sur cet appareil. Rappels locaux : Android peut retarder la livraison. Seules les réservations confirmées avec date, heure et fuseau fiables sont éligibles.";
  }
- function accountSettings(){const id=auth.localAccountId();if(!id)return {};try{const raw=JSON.parse(localStorage.getItem("evasion-account-settings-v1:"+id)||"{}");return {nickname:typeof raw.nickname==="string"?raw.nickname.slice(0,40):"",homeCurrency:M.fxCurrency(raw.homeCurrency)||"EUR"}}catch{return {homeCurrency:"EUR"}}}
- function showAccount(){LabDocuments.close();if(!auth.connected())return;LabVaultUI.lockActive();++version;onlinePanel.replaceChildren();hideTripNav();onlinePanel.append(make("h1","Mon compte"));const nav=make("div");nav.className="account-navigation";nav.append(button("‹ Retour",()=>activeTrip?showTripHome(activeTrip):showOnline()),button("Mes voyages",()=>showOnline()));const panel=make("section");panel.className="panel account-preferences";panel.append(make("h2","Mes préférences"));const nick=input(panel,"Pseudo","text",accountSettings().nickname||"",{maxLength:40,autocomplete:"off"}),appearance=selectField(panel,"Apparence",[["auto","Automatique (téléphone)"],["light","Clair"],["dark","Sombre"]]);const homeCurrency=input(panel,"Ma devise habituelle","text",accountSettings().homeCurrency||"EUR",{maxLength:3,autocapitalize:"characters"});appearance.value=document.documentElement.dataset.theme||"auto";appearance.onchange=()=>setAppearance(appearance.value);panel.append(button("Enregistrer mes préférences",()=>{const id=auth.localAccountId();if(!id)return;try{localStorage.setItem("evasion-account-settings-v1:"+id,JSON.stringify({nickname:nick.value.trim().slice(0,40),homeCurrency:M.fxCurrency(homeCurrency.value)||"EUR"}));status(panel,"Préférences enregistrées sur cet appareil.")}catch{status(panel,"Stockage indisponible.")}}));panel.append(make("small","Préférences propres à cet appareil."));const biometric=make("section");biometric.className="panel account-security";biometric.append(make("h2","Accès sécurisé"),button("Activer la connexion par empreinte",async()=>{try{await LabSecureAccess.enroll(auth);if(biometric.isConnected)status(biometric,"Accès protégé activé. Touche le champ e-mail ou mot de passe pour te connecter par empreinte.")}catch(e){if(biometric.isConnected)status(biometric,e.message)}}),button("Désactiver l’accès biométrique",async()=>{await LabSecureAccess.deactivate();if(biometric.isConnected)status(biometric,"Accès biométrique désactivé sur cet appareil.")}));const tripTools=make("section");tripTools.className="panel account-trip-settings";if(activeTrip)tripTools.append(make("h2","Voyage actif"),button("Notifications",()=>showReminders(activeTrip)),button("Accès hors connexion",()=>showVault(activeTrip)));const legal=make("details");legal.className="panel account-legal";legal.append(make("summary","Sources et informations juridiques"),make("p","Les données et informations présentées proviennent notamment des services suivants."));
+ function accountSettings(){const id=auth.localAccountId();if(!id)return {};try{const raw=JSON.parse(localStorage.getItem("evasion-account-settings-v1:"+id)||"{}");return {hotelMode:raw.hotelMode==="live"?"live":"sandbox",nickname:typeof raw.nickname==="string"?raw.nickname.slice(0,40):"",homeCurrency:M.fxCurrency(raw.homeCurrency)||"EUR"}}catch{return {homeCurrency:"EUR"}}}
+ function hotelModeSettings(panel){
+  const mode=selectField(panel,"Mode de recherche des hôtels",[
+   ["sandbox","Test · tarifs simulés"],["live","Réel · disponibilités LiteAPI"]
+  ]);
+  mode.value=accountSettings().hotelMode||"sandbox";
+  const hint=make("small");
+  hint.setAttribute("role","status");
+  function describe(){
+   hint.textContent=mode.value==="live"
+    ?"Les tarifs réels dépendent de l’activation du fournisseur. Aucune réservation ni paiement automatique."
+    :"Les offres sont simulées. Les voyages créés restent enregistrés dans ton compte.";
+  }
+  mode.onchange=describe;
+  describe();
+  panel.append(hint,make("small","ÉVASION · V21.1.22 · Enregistre tes préférences avant de créer ton prochain voyage."));
+  return mode;
+ }
+ function showAccount(){LabDocuments.close();if(!auth.connected())return;LabVaultUI.lockActive();++version;onlinePanel.replaceChildren();hideTripNav();onlinePanel.append(make("h1","Mon compte"));const nav=make("div");nav.className="account-navigation";nav.append(button("‹ Retour",()=>activeTrip?showTripHome(activeTrip):showOnline()),button("Mes voyages",()=>showOnline()));const panel=make("section");panel.className="panel account-preferences";panel.append(make("h2","Mes préférences"));const nick=input(panel,"Pseudo","text",accountSettings().nickname||"",{maxLength:40,autocomplete:"off"}),appearance=selectField(panel,"Apparence",[["auto","Automatique (téléphone)"],["light","Clair"],["dark","Sombre"]]);const homeCurrency=input(panel,"Ma devise habituelle","text",accountSettings().homeCurrency||"EUR",{maxLength:3,autocapitalize:"characters"});appearance.value=document.documentElement.dataset.theme||"auto";appearance.onchange=()=>setAppearance(appearance.value);const hotelMode=hotelModeSettings(panel);panel.append(button("Enregistrer mes préférences",()=>{const id=auth.localAccountId();if(!id)return;try{localStorage.setItem("evasion-account-settings-v1:"+id,JSON.stringify({hotelMode:hotelMode.value,nickname:nick.value.trim().slice(0,40),homeCurrency:M.fxCurrency(homeCurrency.value)||"EUR"}));status(panel,"Préférences enregistrées sur cet appareil.")}catch{status(panel,"Stockage indisponible.")}}));panel.append(make("small","Préférences propres à cet appareil."));const biometric=make("section");biometric.className="panel account-security";biometric.append(make("h2","Accès sécurisé"),button("Activer la connexion par empreinte",async()=>{try{await LabSecureAccess.enroll(auth);if(biometric.isConnected)status(biometric,"Accès protégé activé. Touche le champ e-mail ou mot de passe pour te connecter par empreinte.")}catch(e){if(biometric.isConnected)status(biometric,e.message)}}),button("Désactiver l’accès biométrique",async()=>{await LabSecureAccess.deactivate();if(biometric.isConnected)status(biometric,"Accès biométrique désactivé sur cet appareil.")}));const tripTools=make("section");tripTools.className="panel account-trip-settings";if(activeTrip)tripTools.append(make("h2","Voyage actif"),button("Notifications",()=>showReminders(activeTrip)),button("Accès hors connexion",()=>showVault(activeTrip)));const legal=make("details");legal.className="panel account-legal";legal.append(make("summary","Sources et informations juridiques"),make("p","Les données et informations présentées proviennent notamment des services suivants."));
  for(const [label,url] of [["OpenStreetMap · données cartographiques","https://www.openstreetmap.org/copyright"],["Wikipédia · conditions et licences","https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use/fr"],["Wikidata · accès aux données","https://www.wikidata.org/wiki/Wikidata:Data_access"],["Open-Meteo · données météorologiques et géographiques","https://open-meteo.com/en/terms"]])externalLink(legal,label,url);
  legal.append(make("p","Les crédits propres aux photographies et les liens vers les sources d’un lieu restent consultables sur les contenus concernés."));
  onlinePanel.append(nav,panel);if(activeTrip)onlinePanel.append(tripTools);onlinePanel.append(biometric,legal,button("Déconnexion",()=>logout()))}
@@ -525,6 +542,7 @@
   section.className="panel wizard-verified-hotels";message.setAttribute("role","status");
   section.append(make("h3",sandbox?"Hébergements proposés":"Hébergements disponibles"));
   if(sandbox)section.append(make("small","Mode test · tarifs et disponibilités simulés par LiteAPI. Aucune réservation ni paiement."));
+  else section.append(make("small","Mode réel · Recherche de tarifs LiteAPI. Aucune réservation ni paiement automatique."));
   const retryAvailability=button("Actualiser la recherche",()=>{void open()});
   retryAvailability.hidden=true;
   const documentedResults=make("div");
@@ -780,7 +798,7 @@
    const capability=await session.ready;
    if(!guard())return;
    if(capability?.status!=="ready"||capability.mode!==mode||capability.provider!=="LiteAPI"){
-    message.textContent=capability?.status==="not-configured"&&sandbox?"La configuration LiteAPI du Lab est indisponible. Tu peux continuer sans hébergement.":sandbox?"Le service de test est indisponible.":"Le service de disponibilité en temps réel est indisponible.";
+    message.textContent=capability?.status==="not-configured"&&sandbox?"Le service de test LiteAPI est indisponible. Tu peux continuer sans hébergement.":sandbox?"Le service de test est indisponible.":"Tarifs réels indisponibles. Continue sans offre ou choisis le mode Test dans Mon compte pour ton prochain voyage.";
     session.ready=null;opened=false;
     retryAvailability.hidden=false;
     showDocumentedFallback();
@@ -1118,7 +1136,7 @@
   let selection=[],stayMode="",chosenStayCountry=null,directRoute=false,destinationKey=null,routeOptions=null,automaticHighlights=0;
   let rememberRoute=()=>{};
   const flightCalendars=new Map();
-  const hotelSession={nationality:"",ages:[],ready:null,searches:new Map(),photos:new Map()};
+  const hotelSession={mode:accountSettings().hotelMode||"sandbox",nationality:"",ages:[],ready:null,searches:new Map(),photos:new Map()};
   const wizardVersion=version;
   wizardBack=()=>{if(version!==wizardVersion||!f.isConnected)return false;if(submitting||busy)return true;if(stage===1){if(confirm("Quitter la création de ce voyage ?"))showOnline();return true}if(stage===5){const back=Array.from(designer.querySelectorAll("button")).find(b=>b.textContent==="Retour · modifier l’itinéraire");if(back){back.click();return true}}show(stage===4&&directRoute?1:stage-1);return true};
   let stage=1,selected=null,attempt=null,submitting=false,zone,currency,city,chosenEvent=null,draft=null,routeMetadata=[],routeFirst=null,adviceGate=null,designerChoices=[],designerSignature="",designerView=null;
@@ -1987,7 +2005,7 @@
     const guard=()=>designerView===view&&turn===version&&auth.localAccountId()===account
      &&(stage===4||stage===5)&&designer.isConnected;
     const profile={...p,stay_mode:stayMode,assignDesignerDates:true,autoDesigner:true,requireLiveHotels:true,
-     hotelProviderMode:"sandbox",returnToFirst,itinerary_draft:draft,selected_event:chosenEvent};
+     hotelProviderMode:hotelSession.mode,returnToFirst,itinerary_draft:draft,selected_event:chosenEvent};
     view.suggestions=()=>M.designerDrafts(mapped,designerChoices,profile);
     const setDates=designerPanel(designer,mapped,profile,guard,designerChoices,remaining=>{
      view.remaining=remaining;
