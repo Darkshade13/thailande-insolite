@@ -1075,5 +1075,17 @@ const fake={
   const hotel=airborne.pending.find(x=>x.p_kind==="hotel");
   assert.deepEqual([hotel.p_day,hotel.p_end_day,hotel.p_confirmed,hotel.p_expense],["2027-05-11","2027-05-19",false,null]);
   console.log("PASS: confirmed local dates exclude both flight nights from the hotel quote, budget and trip draft.");
+  await reviewFlorence({returnDay:20,beforeItinerary:()=>{
+   LabAuth.discoverExperiences=()=>new Promise(()=>{});
+  }});
+  const saveNow=page.getByRole("button",{name:"Créer sans attendre les autres activités",exact:true});
+  await saveNow.waitFor();
+  assert(await page.getByRole("button",{name:"Créer ce voyage",exact:true}).isDisabled());
+  await saveNow.click();
+  await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const partial=await submittedFlorence();
+  assert.equal(partial.payload.p_preferences.budget,1850);
+  assert(!partial.pending.some(item=>item.p_kind==="activity"));
+  console.log("PASS: optional activity lookup cannot block explicit trip creation");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

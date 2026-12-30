@@ -4,7 +4,7 @@
 
 | Retour | État et contrôle attendu |
 |---|---|
-| 14. Création impossible | Diagnostic ajouté pour une session interrompue, un champ invalide ou un refus du serveur. À reproduire avec la variante, les étapes et le message exacts. Vérifier la présence du voyage dans la liste avant une nouvelle tentative. |
+| 14. Création impossible | Création possible sans attendre les suggestions d’activités. Diagnostic ajouté pour une session interrompue, un champ invalide ou un refus du serveur. À reproduire avec la variante, les étapes et le message exacts. Vérifier la présence du voyage dans la liste avant une nouvelle tentative. |
 | 8. Durée modifiée oubliée | À reproduire en revenant depuis la recommandation. Comparer les nuits par ville, les dates des hôtels et le budget avant et après validation, puis à la réouverture. |
 | 9. Recommandations bloquantes | Le calcul impose un minimum de nuits selon le rythme. Prévoir un choix explicite pour conserver un trajet plus dense lorsque les déplacements restent possibles. Vérifier aussi la validation serveur. |
 | 1. Dates passées | Jours et mois antérieurs désactivés dans le choix initial. Vérifier séparément les décalages automatiques et le mois en cours. |

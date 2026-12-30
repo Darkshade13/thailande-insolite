@@ -1093,6 +1093,16 @@
   const step=make("div"),basics=make("section"),prefs=make("section"),review=make("section"),route=make("section"),designer=make("section");step.className="wizard-progress";fields.classList.add("wizard-fields");for(const s of [basics,prefs,review,route,designer])s.className="wizard-stage";fields.append(step,basics,prefs,review,route,designer);
   const read=buildTripFields(basics,async q=>M.normalizeLocationResults(await auth.searchLocations(q)),renderKnownAdvice),readPreferences=buildPreferenceFields(prefs,read,async q=>M.normalizeLocationResults(await auth.searchLocations(q)));
   const submit=make("button","Créer ce voyage"),cancel=button("Retour aux voyages",()=>showOnline());submit.type="submit";submit.className="primary";const bottom=make("div");bottom.className="wizard-actions";bottom.append(submit,cancel);f.append(bottom);const msg=status(f,"");
+  const saveNow=make("button","Créer sans attendre les autres activités");
+  saveNow.type="submit";
+  saveNow.hidden=true;
+  bottom.insertBefore(saveNow,cancel);
+  function updateCreation(){
+   const waiting=stage===5&&designerView?.remaining>0;
+   const locked=submitting||!!designerView?.hotelsBusy;
+   submit.disabled=locked||(waiting&&!attempt);
+   saveNow.hidden=!waiting||locked||!!attempt;
+  }
   function creationError(message){
    msg.textContent=message;
    msg.scrollIntoView({block:"center"});
@@ -1212,7 +1222,7 @@
     rememberRoute();
     if(n===3){selected=null;drawReview(read(),readPreferences())}
    }
-   stage=n;if(n<4)designerView=null;basics.hidden=n!==1;prefs.hidden=n!==2;review.hidden=n!==3;route.hidden=n!==4;designer.hidden=n!==5;submit.hidden=n!==5;step.replaceChildren();const bars=make("div");bars.className="wizard-bars";bars.setAttribute("aria-hidden","true");for(let i=1;i<=5;i++){const bar=make("span");if(i<=n)bar.className="reached";bars.append(bar)}const labels=make("div");labels.className="wizard-label";labels.append(make("strong",["","Destination et dates","Préférences","Choisir les villes","Itinéraire proposé","Hôtels et activités"][n]),make("small","Étape "+n+" sur 5"));step.append(bars,labels);msg.textContent="";
+   stage=n;if(n<4)designerView=null;basics.hidden=n!==1;prefs.hidden=n!==2;review.hidden=n!==3;route.hidden=n!==4;designer.hidden=n!==5;submit.hidden=n!==5;updateCreation();step.replaceChildren();const bars=make("div");bars.className="wizard-bars";bars.setAttribute("aria-hidden","true");for(let i=1;i<=5;i++){const bar=make("span");if(i<=n)bar.className="reached";bars.append(bar)}const labels=make("div");labels.className="wizard-label";labels.append(make("strong",["","Destination et dates","Préférences","Choisir les villes","Itinéraire proposé","Hôtels et activités"][n]),make("small","Étape "+n+" sur 5"));step.append(bars,labels);msg.textContent="";
    if(n===1){readPreferences.setDestination(null);read.refreshKnownAdvice()}
    if(n===2){readPreferences.refresh();refreshShortStay()}
    if(n===3)refreshSelectedAdvice();
@@ -1897,7 +1907,7 @@
      adviceGate();
      if(!updateBudget())return;
      if(!draft||!designerView)throw Error("Vérifie ton itinéraire.");
-     show(5);submit.disabled=designerView.remaining>0||designerView.hotelsBusy;
+     show(5);
      void designerView.hotels.open();
     }catch(e){msg.textContent=e.message}
    });
@@ -1925,7 +1935,7 @@
     const setDates=designerPanel(designer,mapped,profile,guard,designerChoices,remaining=>{
      view.remaining=remaining;
      preparation.textContent=remaining?"Évasion prépare les activités…":"Recherche d’activités terminée.";
-     if(stage===5&&!submitting)submit.disabled=remaining>0||view.hotelsBusy;
+     if(designerView===view)updateCreation();
      view.hotels?.activitiesChanged();
     });
     view.hotels=wizardHotels(designer,mapped,profile,v.period,draft,chosenEvent||p.event_wish,hotelSession,guard,{
@@ -1940,7 +1950,7 @@
      onDates:setDates,
      onBusy(pending){
       view.hotelsBusy=pending;
-      if(stage===5&&!submitting)submit.disabled=view.remaining>0||pending;
+      if(designerView===view)updateCreation();
      },
      onClearExpiryWarning(){
       if(msg.textContent===expiredHotelVerification)msg.textContent="";
@@ -2293,7 +2303,7 @@
   show(1);
   f.onsubmit=async e=>{e.preventDefault();if(submitting||stage!==5)return;
     if(!auth.connected())return creationError("Connexion interrompue. Vérifie ta session avant de créer le voyage.");
-    if(designerView?.remaining>0||designerView?.hotelsBusy)return creationError("Recherche en cours. Attends la fin des recherches avant de créer le voyage.");
+    if((designerView?.remaining>0&&e.submitter!==saveNow&&!attempt)||designerView?.hotelsBusy)return creationError("Recherche en cours. Attends la fin des recherches avant de créer le voyage.");
     let payload;try{
     if(attempt)payload=attempt;else{if(!draft||!adviceGate)throw Error("Vérifie le brouillon d’itinéraire.");const travelAdvice=adviceGate();const v=read(),calendar=draft.flight_gateway.calendar;
     const p=calendar&&!calendar.estimated?M.period("exact",calendar.outbound.departure.day,calendar.inbound.arrival.day):v.period;
@@ -2312,8 +2322,8 @@
     }
     writeDesignerPending(payload.p_trip.p_id,items);attempt=payload}
    }catch(err){creationError(err.message);return}
-   submitting=true;busy=true;fields.disabled=true;submit.disabled=true;cancel.disabled=true;msg.textContent="Enregistrement…";
-   try{await auth.createItineraryTrip(payload);rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false})}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{submitting=false;busy=false;submit.disabled=false;cancel.disabled=false}
+   submitting=true;busy=true;fields.disabled=true;updateCreation();cancel.disabled=true;msg.textContent="Enregistrement…";
+   try{await auth.createItineraryTrip(payload);rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false})}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{submitting=false;busy=false;updateCreation();cancel.disabled=false}
   };
  }
  function writeForm(title,back){
