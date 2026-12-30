@@ -105,7 +105,8 @@ LabAuth.addReservation=async row=>{
   const wizard=page.locator(".wizard-progress");
   await wizard.getByText("Étape 1 sur 5",{exact:true}).waitFor();
   assert.equal(await wizard.locator(".wizard-bars .reached").count(),1);
-  const markerRows=await wizard.locator(".wizard-bars span").evaluateAll(bars=>bars.map(bar=>bar.getBoundingClientRect().y));
+  const markerRows=await wizard.locator(".wizard-bars button").evaluateAll(bars=>bars.map(bar=>bar.getBoundingClientRect().y));
+  assert(await wizard.locator(".wizard-bars button").evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height>=44&&b.hasAttribute("aria-label"))));
   assert.equal(markerRows.length,5);assert.equal(new Set(markerRows).size,1,"all five wizard stages share one row");
   await page.getByLabel("Où rêves-tu de partir ?").fill("Lisbonne");
   await page.getByRole("button",{name:"Lisbonne · Portugal",exact:true}).click();
