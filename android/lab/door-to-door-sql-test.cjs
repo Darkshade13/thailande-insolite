@@ -41,5 +41,33 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   const flexDraft={...draft,stops:[{...draft.stops[0],id:flexTrip.p_destination_id}]};
   assert.equal((await exec(flexTrip,flexDraft)).rows[0].id,flexTrip.p_id);
   console.log("PASS : fenêtre porte-à-porte, nuits d’hôtel distinctes, flex, autorisations et reprise idempotente.");
+  if(process.env.TRIP_FIXTURES){
+   await db.exec(fs.readFileSync(path.join(__dirname,"../../docs/sql/v20_atomic_itinerary_trip_creation.sql"),"utf8"));
+   const {createClient}=require("../app/src/main/assets/lab/auth.js");
+   for(const version of ["v20","v21"]){
+    const fixture=JSON.parse(fs.readFileSync(path.join(process.env.TRIP_FIXTURES,version+".json"),"utf8"));
+    const rpc="evasion_create_itinerary_trip_"+version;
+    const client=createClient(async(url,options)=>{
+     const endpoint=new URL(url).pathname;
+     if(endpoint==="/auth/v1/token")return Response.json({access_token:"test-access",expires_in:3600,user:{id:"00000000-0000-4000-8000-000000000003"}});
+     if(endpoint==="/rest/v1/evasion_accounts")return Response.json([{enabled:true}]);
+     assert.equal(endpoint,"/rest/v1/rpc/"+rpc);
+     assert.equal(options.headers.Authorization,"Bearer test-access");
+     const body=JSON.parse(options.body);
+     const args=[JSON.stringify(body.p_trip),JSON.stringify(body.p_preferences)];
+     const result=await db.query("SELECT public."+rpc+"($1::jsonb,$2::jsonb) AS id",args);
+     return Response.json(result.rows[0].id);
+    },"https://test.invalid","sb_publishable_test");
+    await client.signIn("test@example.invalid","test");
+    const tripId=fixture.p_trip.p_id;
+    for(let i=0;i<2;i++)assert.equal(await client.createItineraryTrip(fixture),tripId);
+    const saved=await db.query("SELECT name,arrival_date::text AS arrival,departure_date::text AS departure FROM public.evasion_destinations WHERE trip_id=$1 ORDER BY position",[tripId]);
+    assert.deepEqual(saved.rows,fixture.p_preferences.itinerary_draft.stops.map(({name,arrival,departure})=>({name,arrival,departure})));
+    const prefs=await db.query("SELECT octet_length(preferences::text) AS bytes FROM public.evasion_trip_preferences WHERE trip_id=$1",[tripId]);
+    assert.equal(prefs.rows.length,1);
+    assert(prefs.rows[0].bytes<=10000,"Server preference size limit");
+    console.log("PASS: browser → client → local PostgreSQL, retry and saved stops",version);
+   }
+  }
  }finally{await db.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

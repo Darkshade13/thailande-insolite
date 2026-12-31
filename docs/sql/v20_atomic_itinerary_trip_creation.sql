@@ -42,7 +42,7 @@ BEGIN
   i:=i+1;
  END LOOP;
  RETURN t;
-END $function$
+END $function$;
 
 REVOKE ALL ON FUNCTION public.evasion_create_itinerary_trip_v20(jsonb,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.evasion_create_itinerary_trip_v20(jsonb,jsonb) TO authenticated;

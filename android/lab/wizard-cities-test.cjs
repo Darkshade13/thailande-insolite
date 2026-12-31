@@ -292,6 +292,7 @@ const fake={
   await waitForPage(()=>Boolean(window.testCreatedTrip));
   await page.getByText(/Enregistrement simulé/).waitFor();
   const payload=await page.evaluate(()=>window.testCreatedTrip);
+  if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v20.json"),JSON.stringify(payload));
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
@@ -1084,6 +1085,7 @@ const fake={
   });
   assert.deepEqual([airborne.payload.p_trip.p_mode,airborne.payload.p_trip.p_start,airborne.payload.p_trip.p_end],
    ["exact","2027-05-10","2027-05-20"]);
+  if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v21.json"),JSON.stringify(airborne.payload));
   const stayDraft=airborne.payload.p_preferences.itinerary_draft;
   assert.deepEqual([stayDraft.nights,stayDraft.start,stayDraft.end],[8,"2027-05-11","2027-05-19"]);
   assert.equal(stayDraft.flight_gateway.calendar.outbound.arrival.timezone,"Asia/Tokyo");
