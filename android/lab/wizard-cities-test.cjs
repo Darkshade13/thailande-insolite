@@ -135,6 +135,20 @@ const fake={
   await page.locator("input[type=password]").fill("fixture");
   await page.getByRole("button",{name:"Se connecter",exact:true}).click();
   await page.getByRole("button",{name:"Créer un voyage",exact:true}).click();
+  async function checkHeader(step){
+   const layout=await page.evaluate(()=>{
+    const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+    const [intro,title,subtitle]=Array.from(document.querySelectorAll(".trip-heading>*"),x=>x.getBoundingClientRect());
+    const bars=rect(".wizard-bars"),label=rect(".wizard-label");
+    return {gaps:[title.top-intro.bottom,subtitle.top-title.bottom,bars.top-subtitle.bottom,label.top-bars.bottom],
+     heights:Array.from(document.querySelectorAll(".wizard-bars button"),x=>x.getBoundingClientRect().height)};
+   });
+   assert(layout.gaps.every(g=>g>=-1&&g<=3),JSON.stringify(layout));
+   assert.equal(layout.heights.length,5);
+   assert(layout.heights.every(h=>h>=44));
+   assert.equal(await page.locator(".wizard-label small").textContent(),"Étape "+step+" sur 5");
+  }
+  await checkHeader(1);
   assert.equal(await page.getByText("Autres villes à inclure dans ce voyage",{exact:false}).count(),0);
   await page.getByLabel("Où rêves-tu de partir ?").fill("Colombie");
   await page.getByRole("button",{name:/Colombie · Pays/}).click();
@@ -436,6 +450,7 @@ const fake={
    await scope.getByText("Espagne",{exact:true}).waitFor();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
+   await checkHeader(3);
    await page.getByRole("status").filter({hasText:/^Choisis au moins deux villes différentes dans le même pays\.$/}).waitFor();
    await page.getByRole("button",{name:"Choisir Valence",exact:true}).click();
    assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer","2. Valence · Retirer"]);
@@ -556,6 +571,7 @@ const fake={
    assert.equal(await budget.inputValue(),"2700");
    await final.click();
    await page.locator(".wizard-label small").getByText("Étape 5 sur 5",{exact:true}).waitFor();
+   await checkHeader(5);
    console.log("PASS: night limit before itinerary, transfer-driven limit, direct focus on rhythm/duration, and retained order, budget and route details through step 5.");
    const stepButton=n=>page.locator(".wizard-bars button").nth(n-1);
    await stepButton(1).click();
@@ -684,9 +700,11 @@ const fake={
   await directItinerary.click();
   await page.getByText("Consulte l’avertissement affiché sous la ville retenue.",{exact:true}).waitFor();
   assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 2 sur 5");
+   await checkHeader(2);
   await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
   await directItinerary.click();
   assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 4 sur 5");
+   await checkHeader(4);
   assert.deepEqual(await matches.allTextContents(),["Tokyo"]);
   assert.equal(await page.locator(".destination-suggestion").count(),0);
   await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();

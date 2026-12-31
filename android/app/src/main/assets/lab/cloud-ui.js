@@ -1263,7 +1263,7 @@
 
  function showCreate(){
   if(!auth.connected())return;
-  ++version;onlinePanel.replaceChildren();onlinePanel.append(sectionHeading("CONSTRUIRE TON ÉVASION","Nouveau voyage","Un séjour qui te ressemble."));
+  ++version;onlinePanel.replaceChildren();const heading=sectionHeading("CONSTRUIRE TON ÉVASION","Nouveau voyage","Un séjour qui te ressemble.");heading.classList.add("trip-heading");onlinePanel.append(heading);
   const f=make("form"),fields=make("fieldset");fields.className="cloud-fields";f.append(fields);onlinePanel.append(f);
   const step=make("div"),basics=make("section"),prefs=make("section"),review=make("section"),route=make("section"),designer=make("section");step.className="wizard-progress";fields.classList.add("wizard-fields");for(const s of [basics,prefs,review,route,designer])s.className="wizard-stage";fields.append(step,basics,prefs,review,route,designer);
   const read=buildTripFields(basics,async q=>M.normalizeLocationResults(await auth.searchLocations(q)),renderKnownAdvice),readPreferences=buildPreferenceFields(prefs,read,async q=>M.normalizeLocationResults(await auth.searchLocations(q)));
