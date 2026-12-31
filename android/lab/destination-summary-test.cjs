@@ -31,13 +31,14 @@ async function verify(M,source,assert){
  const tokyo=find("Tokyo","JP");p.interests=["shopping"];assert(citySummary(tokyo).children[0].textContent.includes("Ginza"),"shopping");
  p.interests=["culture"];assert(citySummary(tokyo).children[0].textContent.includes("Sensō-ji"),"culture");
  p.interests=["culture"];
- const loc={name:"Ville hors catalogue",countryCode:"CO",latitude:4.71,longitude:-74.07};
+ const loc={name:"Ville hors catalogue",tags:["culture"],countryCode:"CO",latitude:4.71,longitude:-74.07};
  const summary=citySummary(loc),lookup=summary.children.find(x=>x.tag==="button");
  assert(lookup,"unknown city lookup");
  const base={status:"ok",source:"OpenStreetMap",kind:"designer",radiusMeters:5000,latitude:loc.latitude,longitude:loc.longitude,observedAt:new Date().toISOString()};
  const museum={id:"node/1",title:"Musée de test",kind:"culture",tag:"museum",latitude:loc.latitude,longitude:loc.longitude,sourceUrl:"https://www.openstreetmap.org/node/1"};
  response={...base,places:[museum],intro:"WIKIPEDIA_FIXTURE"};
  await lookup.click();assert(summary.textContent.includes("Musée de test")&&summary.textContent.includes("correspond à tes envies"),"OSM result prioritized");
+ assert(!summary.children[0].hidden&&summary.children[0].textContent.includes("culture"),"the reason stays visible after loading nearby places");
  assert(!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"article ignored even with valid OSM payload");
  response={...base,source:"Wikipedia",places:[museum],intro:"WIKIPEDIA_FIXTURE"};await lookup.click();
  assert(/Aucun lieu touristique documenté|sources touristiques sont momentanément indisponibles/.test(summary.textContent)&&!summary.textContent.includes("Musée de test")&&!summary.textContent.includes("WIKIPEDIA_FIXTURE"),"non-OSM fallback blocked");

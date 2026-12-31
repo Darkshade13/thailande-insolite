@@ -1620,7 +1620,6 @@
     const same=known&&M.geoPoint(place)&&M.geoDistance(known,place)<35;
     const key=code+"|"+M.cityIdentity(place.name),extra=extraExamples.get(key);
     const examples=extra&&M.geoPoint(place)&&M.geoDistance(extra,place)<35?extra.ideas:same?cityExamples.get(key)||[]:[];
-    let placeholder=null;
     if(examples.length){
      const relevant=examples.filter(([tag])=>interests.includes(tag)),other=examples.filter(([tag])=>!interests.includes(tag));
      const first=(relevant.length?relevant:other).slice(0,2);
@@ -1636,10 +1635,10 @@
      summary.append(make("small","Idées Évasion · accès, horaires et disponibilités à vérifier."));
      if(extra&&examples===extra.ideas){const source=make("p");externalLink(source,"Source : ministère du Tourisme des Émirats","https://www.moet.gov.ae/en/tourist-attractions?delta=20&p_l_back_url=%2Fsearch-results%3Fq%3DInvest%2520in%2520UAE%26start%3D17");summary.append(source)}
     }else{
-     placeholder=make("p",(place.tags||[]).some(tag=>interests.includes(tag))
-      ?"Pour tes envies de "+place.tags.filter(tag=>interests.includes(tag)).map(tag=>M.interestLabels[tag].toLowerCase()).join(" et ")+"."
+     const reason=make("p",(place.tags||[]).some(tag=>interests.includes(tag)&&M.interestLabels[tag])
+      ?"Pour tes envies de "+place.tags.filter(tag=>interests.includes(tag)&&M.interestLabels[tag]).map(tag=>M.interestLabels[tag].toLowerCase()).join(" et ")+"."
       :place.tags?.length?"Ses points forts · "+place.tags.map(tag=>M.interestLabels[tag]).filter(Boolean).join(" · ")
-      :place.region?"Une étape pour explorer la région de "+place.region+".":"À explorer dans "+(place.country||place.name)+".");summary.append(placeholder);
+      :place.region?"Une étape pour explorer la région de "+place.region+".":"À explorer dans "+(place.country||place.name)+".");summary.append(reason);
     }
     // A bounded geographic search with independent structured data fallback; no article prose.
     // The photo pipeline can retrieve a licensed photo, but its article text is never rendered here.
@@ -1660,7 +1659,7 @@
        const chosen=[],categories=new Set();
        for(const entry of allowed){const tag=entry.tags?.[0];if(categories.has(tag))continue;chosen.push(entry);categories.add(tag);if(chosen.length===4)break;}
        if(!chosen.length){status.textContent=data.status==="limited"?"Recherche limitée pour le moment. Réessaie plus tard.":data.status==="unavailable"?"Les sources touristiques sont momentanément indisponibles. Réessaie.":"Aucun lieu touristique documenté dans les résultats reçus.";return;}
-       loaded=true;if(placeholder)placeholder.hidden=true;status.textContent="À découvrir à proximité · "+chosen[0].source;
+       loaded=true;status.textContent="À découvrir à proximité · "+chosen[0].source;
        for(const entry of chosen){
         const line=make("p");externalLink(line,entry.title,entry.sourceUrl);
         line.append(document.createTextNode(" · "+entry.type+(entry.matched.length?" · correspond à tes envies":"")));results.append(line);

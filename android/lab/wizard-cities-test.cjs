@@ -384,6 +384,10 @@ const fake={
    assert(await page.locator(".destination-country-proposals .destination-choice").count()>1);
    assert.equal(await page.getByLabel("Nom de ville",{exact:true}).count(),0);
    await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   const countryPhoto=page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").locator(".destination-suggestion-photo img").first();
+   await page.getByLabel("Nom du pays",{exact:true}).scrollIntoViewIfNeeded();
+   await countryPhoto.waitFor({timeout:8000});
+   assert(await countryPhoto.evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
    await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    const search=page.getByRole("heading",{name:"Ajouter une autre ville",exact:true}).locator("..");
    await search.getByLabel("Nom de ville",{exact:true}).fill("Alicante");
@@ -502,6 +506,7 @@ const fake={
    await next.click();
    await warning.getByRole("alert").getByText(/3 destinations pour 10 nuits.*au moins 12 nuits/).waitFor();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
+   assert.equal(await warning.getByRole("button").count(),3);
    await warning.getByRole("button",{name:"Revoir mes préférences",exact:true}).click();
    assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Détendu");
    await page.getByRole("button",{name:"Équilibré",exact:true}).click();
@@ -586,6 +591,7 @@ const fake={
   const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
   const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
   const tokyoSummary=tokyoCard.locator(".destination-introduction");
+  assert(await tokyoCard.locator(".city-bubble > summary small").first().innerText());
   const tileA=await tokyoCard.boundingBox(),tileB=await alicanteCard.boundingBox();
   assert(Math.abs(tileA.y-tileB.y)<2&&tileA.x!==tileB.x,"two city columns");
 
