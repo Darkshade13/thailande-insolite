@@ -443,7 +443,7 @@ a.research-link::after{
 .city-bubble>summary small{display:block;font-weight:400;margin:4px 0 0}
 #onlinePanel .destination-proposals .destination-choice{padding:7px 4px;line-height:1.2;font-size:.85rem;min-height:44px;width:100%;margin:5px 0 0}
 .city-bubble[open] .destination-suggestion-photo{margin-top:10px}
-#onlinePanel .itinerary-budget>strong{font-size:1.6rem;color:var(--gold);font-variant-numeric:tabular-nums}
+#onlinePanel .itinerary-budget strong{font-size:1.6rem;color:var(--gold);font-variant-numeric:tabular-nums}
 .itinerary-budget details>summary{padding:12px 0;color:var(--gold);font-weight:650}
 #onlinePanel .itinerary-budget-lines p{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:.92rem}
 .itinerary-budget-lines b{margin-left:auto;font-variant-numeric:tabular-nums}
