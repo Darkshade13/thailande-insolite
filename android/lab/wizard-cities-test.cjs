@@ -294,6 +294,7 @@ const fake={
   await page.getByText(/Enregistrement simulé/).waitFor();
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v20.json"),JSON.stringify(payload));
+  assert.equal(payload.p_trip.p_title,"Popayán → Bogotá → Cali");
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
@@ -344,12 +345,13 @@ const fake={
    await newTrip();
    await page.getByRole("button",{name:"Inspirez-moi",exact:true}).click();
    await preferences("7");
+   assert(await page.locator(".event-wish").isHidden());
    await page.getByLabel("Adultes",{exact:true}).fill("2");
    await page.getByLabel("Enfants",{exact:true}).fill("0");
    await page.getByRole("checkbox",{name:"Gastronomie",exact:true}).check();
    await page.getByRole("button",{name:"Standard",exact:true}).click();
    await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").fill("2100");
-   await page.getByRole("button",{name:"Plusieurs pays",exact:true}).click();
+   await page.getByRole("button",{name:"Une seule ville",exact:true}).click();
    await proposals.click();
    const results=page.locator(".destination-proposals .destination-choice");
    const more=page.getByRole("button",{name:"Charger plus de destinations",exact:true});
@@ -357,6 +359,7 @@ const fake={
    const expected=await page.evaluate(()=>LabModel.destinationIdeas("open",[],{
     origin:"Toulouse",adults:2,children:0,interests:["food"],budget:2100,budget_currency:"EUR",comfort:"standard",trip_nights:7
    },Infinity).map(x=>"Choisir "+x.name));
+   expected.unshift(...expected.splice(expected.indexOf("Choisir Bordeaux"),1));
    assert(expected.length>24&&expected.length%8!==0);
    assert.deepEqual(await results.allTextContents(),expected.slice(0,8));
    assert.equal(await more.evaluate(el=>el.nextElementSibling.textContent),"Continuer · mon itinéraire");
@@ -468,6 +471,9 @@ const fake={
    await preferences("12");
    await page.getByRole("button",{name:"Plusieurs pays",exact:true}).click();
    await proposals.click();
+   await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
+   await page.getByRole("button",{name:"Espagne",exact:true}).click();
+   await page.getByRole("button",{name:"Choisir les villes",exact:true}).click();
    await page.getByRole("button",{name:"Choisir Bogotá",exact:true}).click();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
@@ -766,7 +772,7 @@ const fake={
    ["no-offers","Aucune offre de test compatible pour ces dates et ces chambres."]
   ]){
    await page.evaluate(status=>{window.testSandboxResult=status},failure);
-   await verifyHotels.click();
+   if(failure==="provider-timeout"){await hotels.getByRole("button",{name:"Recherche rapide · dates exactes"}).click();assert.deepEqual(await page.evaluate(()=>window.testHotelRequest.offsets),[0])}else await verifyHotels.click();
    const actual=await hotels.locator(".verified-hotel-stage p").last().textContent();
    assert.equal(actual,message);
    assert.equal(await hotels.locator(".verified-hotel-card").count(),0);

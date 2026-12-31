@@ -485,7 +485,8 @@ LabAuth.addReservation=async row=>{
   await page.locator("#headerAccount").click();
   await check("compte","#onlinePanel h1");
   assert.equal(await page.locator("#onlinePanel h1").textContent(),"Mon compte");
-  assert.deepEqual(await page.locator("#onlinePanel section>h2").allTextContents(),["Mes préférences","Voyage actif","Accès sécurisé"]);
+  assert.deepEqual(await page.locator("#onlinePanel section>h2").allTextContents(),["Mes préférences","Voyage actif","Accès sécurisé","Confidentialité et application"]);
+  for(const label of ["Mes informations","Voyages partagés","Sécurité du compte","Confidentialité et données personnelles","Mentions légales","À propos d’Évasion"])assert.equal(await page.getByText(label,{exact:true}).count(),1);
   const accountNav=page.locator(".account-navigation"),accountPrefs=page.locator(".account-preferences");
   assert((await accountNav.boundingBox()).y<(await accountPrefs.boundingBox()).y);
   const providerMode=accountPrefs.getByLabel("Mode de recherche des hôtels");

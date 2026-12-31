@@ -542,3 +542,17 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.equal(plan(5,1500,true).stops[1].nights,3);
  console.log("PASS: optional pace preserves nights and transfer constraints");
 }
+
+{
+ const stops=["Bangkok","Tokyo","Porto"].map((name,i)=>({...M.exactCity({name}),nights:i?6:7}));
+ const profile={origin:"Bordeaux",adults:2,children:0,budget_currency:"EUR",comfort:"budget",budget:4500};
+ for(const returnToFirst of [true,false]){
+  const estimate=M.planningBudget({period:{nights:19}},profile,{stops,returnToFirst});
+  assert.equal(estimate.fit,returnToFirst?"below":"tight");
+  assert(estimate.suggested>4500);
+  assert.deepEqual(estimate.transferLegs.map(l=>l.to),returnToFirst?["Tokyo","Porto","Bangkok"]:["Tokyo","Porto"]);
+  assert.equal(estimate.transferLegs.reduce((sum,l)=>sum+l.low,0),estimate.costs.find(c=>c.id==="transfers").low);
+ }
+ assert.match(M.travelDuration(155),/2 h 35 min/);
+ console.log("PASS: Bordeaux, Bangkok, Tokyo, Porto with open-jaw and roundtrip costs");
+}

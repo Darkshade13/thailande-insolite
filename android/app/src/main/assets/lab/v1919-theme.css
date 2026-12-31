@@ -442,3 +442,14 @@ a.research-link::after{
 #onlinePanel .itinerary-budget-stage{padding:0 10px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--field)}
 .itinerary-budget-stage summary{cursor:pointer;padding:12px 0;font-weight:650}
 .itinerary-budget-stage p{margin:5px 0;font-variant-numeric:tabular-nums}
+
+#onlinePanel .trip-basics{padding:12px;gap:6px}
+#onlinePanel .trip-basics :is(.date-section,fieldset,p,h3,label){margin-block:5px;line-height:1.3}
+#onlinePanel .trip-basics :is(input,select){margin-block:3px}
+#onlinePanel .trip-basics .date-section{padding-block:8px}
+#onlinePanel .verified-hotel-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px}
+#onlinePanel .verified-hotel-card>*{grid-column:1/-1;margin:0}
+#onlinePanel .verified-hotel-card>button{grid-column:auto;min-width:0;min-height:44px;margin:0!important;padding:7px;font-size:13px;white-space:normal}
+#onlinePanel .verified-hotel-card p{font-size:14px;line-height:1.3}
+#onlinePanel .verified-hotel-gallery{display:flex;overflow-x:auto;min-height:1px;scroll-snap-type:x mandatory}
+#onlinePanel .verified-hotel-gallery img{flex:1 0 70%;min-width:0;height:112px;scroll-snap-align:start}

@@ -10,7 +10,7 @@ assert(start>=0&&end>start);
   await page.setContent("<main><div id='cards'></div></main>");
   await page.addScriptTag({path:path.join(root,"model.js")});
   const setup=`const M=LabModel,cards=document.querySelector("#cards"),requestedCountry=M.countryChoice("Colombie"),ideas=[],p={interests:[],pace:"balanced"},nights=10;let stage=3;
-  const displayed=[],candidates=[],countryToSearch=requestedCountry,internationalIdeas=[],singleStay=true,country=requestedCountry,fixedCountry=true,v={destinationMode:"known"},cityKey=city=>M.cityIdentity(city.name)+"|"+city.countryCode;
+  const severalCountries=false,displayed=[],candidates=[],countryToSearch=requestedCountry,internationalIdeas=[],singleStay=true,country=requestedCountry,fixedCountry=true,v={destinationMode:"known"},cityKey=city=>M.cityIdentity(city.name)+"|"+city.countryCode;
   const withMatches=city=>({...city,matched:[],score:0}),recommendCountryCity=()=>{};
   const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e},button=(text,action)=>{const b=make("button",text);b.onclick=action;return b},addCard=(city,parent)=>{const el=document.createElement("p");el.textContent=city.name;parent.append(el);displayed.push(city)};
   const auth={searchCountryCities:async code=>({source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString(),results:[
