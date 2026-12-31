@@ -1,0 +1,31 @@
+name: Evasion
+options:
+  bundleIdPrefix: com.evasion
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Evasion:
+    type: application
+    platform: iOS
+    sources:
+      - path: Evasion
+      - path: build/web/assets
+        type: folder
+      - path: build/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.evasion.lab
+        MARKETING_VERSION: "21.1.24"
+        CURRENT_PROJECT_VERSION: "21124"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: ÉVASION
+        CFBundleShortVersionString: "21.1.24"
+        CFBundleVersion: "21124"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSFaceIDUsageDescription: Protéger l'accès à votre carnet de voyage.

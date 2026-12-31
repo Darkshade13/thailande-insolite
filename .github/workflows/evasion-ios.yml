@@ -1,0 +1,38 @@
+name: ÉVASION — iOS (IPA non signée)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/**']
+    paths: ['ios/**', '.github/workflows/evasion-ios.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Préparer les fichiers web et l'icône
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install pillow==11.3.0
+          PATH="$RUNNER_TEMP/venv/bin:$PATH" ios/prepare.sh
+      - name: Compiler
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+          xcodebuild -project Evasion.xcodeproj -scheme Evasion -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO build
+          mkdir -p build/Payload
+          cp -R build/derived/Build/Products/Release-iphoneos/Evasion.app build/Payload/
+          cd build && zip -qry EVASION-V21.1.24-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EVASION-V21.1.24-ipa
+          path: ios/build/EVASION-V21.1.24-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
