@@ -385,7 +385,8 @@ assert.equal(choice.hotel.title,"Hotel A");assert.equal(choice.activities.length
  const programme=M.designerProgramme(stages,choices,profile);
  const route=programme[0].days[1].activities;
  assert.deepEqual(route.map(a=>a.title),[museum.title,gallery.title]);
- assert.deepEqual(programme[0].days.map(d=>d.activities.length),[0,2,0,1,0]);
+ assert.deepEqual(programme[0].days.map(d=>d.activities.length),[0,2,0,1]);
+ assert.equal(programme.flatMap(s=>s.days).filter(d=>d.date===programme[1].days[0].date).length,1);
  assert.deepEqual(programme[0].unscheduled.map(a=>a.title),[closed.title,short.title]);
  assert.deepEqual(programme[1].days.map(d=>d.activities.length),[0,1,0]);
  assert.equal(JSON.stringify([stages,reservations,choices]),before);
@@ -555,4 +556,15 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  }
  assert.match(M.travelDuration(155),/2 h 35 min/);
  console.log("PASS: Bordeaux, Bangkok, Tokyo, Porto with open-jaw and roundtrip costs");
+}
+{
+ const s={name:"Porto",nights:4,arrival:"2028-02-28"};
+ const hotels=[{name:"A",nights:1},{name:"B",nights:2},{name:"C",nights:1}];
+ assert.deepEqual(M.hotelSegments(s,hotels).map(h=>[h.arrival,h.departure]),[
+  ["2028-02-28","2028-02-29"],["2028-02-29","2028-03-02"],["2028-03-02","2028-03-03"]]);
+ assert.throws(()=>M.hotelSegments(s,hotels.slice(1)),/Répartis/);
+ assert(M.hotelSegments({...s,arrival:null},hotels).every(h=>!h.arrival&&!h.departure));
+ assert.equal(M.journeyTitle([{name:"Rome"},{name:"Venise"}]),"Escales · Rome → Venise");
+ assert.equal(M.dailyProgramme(dpTrip,dpStages,dpLoop,[],"2027-04-18").ideas.some(x=>x.title==="Retour vers Tokyo"),false);
+ console.log("PASS: one return transfer and contiguous hotel stays");
 }

@@ -462,3 +462,21 @@ a.research-link::after{
 #onlinePanel .wizard-progress .wizard-bars,
 #onlinePanel .wizard-progress .wizard-label{margin-block:0;padding-block:0}
 #onlinePanel .wizard-progress .wizard-label{line-height:1.2}
+
+/* Carnet V17.6 : or chaud, titres éditoriaux et surfaces claires ou nocturnes */
+#onlinePanel{--carnet-gold:#ddb779;--carnet-line:color-mix(in srgb,var(--carnet-gold) 54%,var(--line))}
+#onlinePanel :is(.wizard-stage,.journey-card,.account-preferences,.home-split-cover,.designer-stay-summary,.verified-hotel-card,.destination-suggestion){
+ border:1px solid var(--carnet-line);border-radius:18px;background:linear-gradient(140deg,color-mix(in srgb,var(--panel) 95%,var(--carnet-gold)),var(--panel) 55%);box-shadow:0 6px 20px #3122080a
+}
+#onlinePanel :is(.trip-heading h1,.home-cover-copy h1,.wizard-stage h3,.designer-stay-summary h4){font-family:Georgia,serif;font-weight:500;overflow-wrap:anywhere}
+#onlinePanel .trip-heading>span{display:flex;align-items:center;gap:8px}
+.trip-heading>span::before{content:"";width:30px;height:2px;background:var(--carnet-gold)}
+#onlinePanel :is(.wizard-stage,.night-allocation) button.primary{background:linear-gradient(125deg,#f0d8a5,#ddb779);color:#493522;border-color:#ddb779}
+#onlinePanel .city-country{display:block;width:fit-content;max-width:100%;margin:0 0 5px;padding:3px 7px;background:#f0d8a5;color:#493522;border-radius:8px;font:700 12px/1.3 sans-serif;overflow-wrap:anywhere}
+#onlinePanel .night-allocation{margin-top:8px;padding:12px;border:1px solid var(--carnet-line);border-radius:14px;background:var(--panel);overflow-wrap:anywhere}
+.night-allocation small{display:block;margin:6px 0}
+#onlinePanel .night-allocation label{display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center}
+.night-allocation input{min-width:0}
+.ev-loading::before{content:"";display:inline-block;width:19px;height:19px;vertical-align:middle;margin-right:9px;border-radius:50%;border:3px solid #ddb779;border-top-color:var(--ink);animation:ev-wait .85s linear infinite}
+@keyframes ev-wait{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ev-loading::before{animation:none}}

@@ -308,7 +308,7 @@ const fake={
   await page.getByText(/Enregistrement simulé/).waitFor();
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v20.json"),JSON.stringify(payload));
-  assert.equal(payload.p_trip.p_title,"Popayán → Bogotá → Cali");
+  assert.equal(payload.p_trip.p_title,"Escales · Popayán → Bogotá → Cali");
   assert.equal(payload.p_trip.p_destination,"Popayán");
   assert.equal(payload.p_preferences.geographic_stops[0].name,"Popayán");
   assert.equal(payload.p_trip.p_destination_id,payload.p_preferences.geographic_stops[0].id);
@@ -494,7 +494,7 @@ const fake={
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
    await page.getByRole("status").filter({hasText:/^Choisis au moins deux pays différents pour ce type de séjour\.$/}).waitFor();
    await chooseSearch("Alicante");
-   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
+   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Colombie · Retirer","2. Alicante · Espagne · Retirer"]);
    await waitForPage(()=>!Array.from(document.querySelectorAll(".destination-advice:not([hidden])")).some(node=>node.textContent.includes("Consultation")));
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
@@ -505,7 +505,7 @@ const fake={
    await page.getByRole("button",{name:"Alicante · Espagne",exact:true}).click();
    assert.deepEqual(await matches.allTextContents(),["Bogotá","Alicante"]);
    await page.getByRole("button",{name:"Retour · destination",exact:true}).click();
-   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Retirer","2. Alicante · Retirer"]);
+   assert.deepEqual(await picks.allTextContents(),["1. Bogotá · Colombie · Retirer","2. Alicante · Espagne · Retirer"]);
    console.log("PASS: several countries can be selected and restored in a trip that started with a known country.");
   }
 
@@ -822,6 +822,11 @@ const fake={
   await compare.nth(1).click();await compare.nth(2).click();
   assert.equal(await hotels.locator(".hotel-compare div").count(),2);
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),1);
+  await hotels.getByText("Répartir mes nuits entre ces hôtels",{exact:true}).click();
+  assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
+  const nightsFields=hotels.locator(".night-allocation input");
+  await nightsFields.first().fill("1");
+  if(!process.env.SPLIT_TEST)await hotels.getByText("Revenir à un seul hôtel",{exact:true}).click();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
@@ -833,6 +838,11 @@ const fake={
   const [bookedStage]=checked.payload.p_preferences.itinerary_draft.stops;
   assert.equal(checked.payload.p_preferences.stay_mode,"stay");
   assert.equal(checked.request.action,"sandbox-availability");
+  if(process.env.SPLIT_TEST){
+   const stays=checked.pending.filter(x=>x.p_kind==="hotel");
+   assert.equal(stays.length,2);assert.equal(stays[0].p_day,bookedStage.arrival);assert.equal(stays[0].p_end_day,stays[1].p_day);assert.equal(stays[1].p_end_day,bookedStage.departure);
+   assert(stays.every(x=>!x.p_confirmed&&x.p_expense===null));console.log("PASS: split stay");return;
+  }
   assert(checked.pending.some(x=>x.p_kind==="hotel"&&x.p_notes.includes("TEST SANDBOX")));
   assert.equal(checked.payload.p_trip.p_start,checked.request.stages[0].checkin);
   assert.notEqual(bookedStage.arrival,checked.payload.p_trip.p_start);
