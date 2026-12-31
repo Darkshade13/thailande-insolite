@@ -2134,6 +2134,7 @@
    }
    function applyBudget(){
     const updated=readPreferences.setBudget(budgetAmount.value,budgetCurrency.value);
+    if((p.budget===null)!==(updated.budget===null))budgetExpanded=false;
     p.budget=updated.budget;p.budget_currency=updated.budget_currency;
     budgetAmount.value=updated.budget===null?"":String(updated.budget);
     budgetCurrency.value=updated.budget_currency;
@@ -2435,9 +2436,18 @@
  const estimatedMoney=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:0});
  const range=({low,high})=>estimatedMoney.format(low)+" – "+estimatedMoney.format(high);
  const changeAmount=button("Modifier le montant",openBudgetEditor);
- estimatePanel.replaceChildren(make("h3","Budget estimé"));
+ const hasBudget=p.budget!==null;
+ if(hasBudget){
+  const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:2});
+  const kept=make("h3","Budget retenu · "+money.format(p.budget),"itinerary-budget-kept");
+  kept.setAttribute("aria-live","polite");kept.tabIndex=-1;
+  estimatePanel.replaceChildren(kept,changeAmount);
+ }else{
+  estimatePanel.replaceChildren(make("h3","Budget estimé"));
+ }
  if(envelope){
-  estimatePanel.append(make("strong",estimatedMoney.format(envelope.suggested)),make("p",range(envelope)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuit(s) d’hôtel et "+envelope.rooms+" chambre(s) estimée(s)."));
+  const amount=make("strong",estimatedMoney.format(envelope.suggested));
+  const estimateRange=make("p",range(envelope)+" pour "+envelope.travelers+" voyageurs, "+envelope.nights+" nuit(s) d’hôtel et "+envelope.rooms+" chambre(s) estimée(s).");
   if(envelope.fit==="below")estimatePanel.append(make("p","Budget insuffisant selon cette estimation. Il manque au moins "+estimatedMoney.format(envelope.low-p.budget)+"."));
   const lines=make("div");lines.className="itinerary-budget-lines";
   const [outbound,inbound]=envelope.gatewayTransport;
@@ -2454,20 +2464,23 @@
   const labels={hotel:"Hébergement",daily:"Repas, déplacements et activités",transfers:"Transferts entre étapes",reserve:"Marge pour imprévus"};
   for(const cost of envelope.costs.slice(1))if(cost.id!=="transfers")lines.append(make("p",labels[cost.id]+" · "+range(cost)));
   const breakdown=make("details");
- breakdown.open=budgetExpanded;
- breakdown.ontoggle=()=>{if(breakdown.isConnected)budgetExpanded=breakdown.open};
- for(const row of lines.children){
-  const text=row.textContent,cut=text.lastIndexOf(" · ");
-  if(cut>0)row.replaceChildren(make("span",text.slice(0,cut)),make("b",text.slice(cut+3)));
- }
- breakdown.append(make("summary","Détail du budget"),lines);
- estimatePanel.append(breakdown);
+  breakdown.open=budgetExpanded;
+  breakdown.ontoggle=()=>{if(breakdown.isConnected)budgetExpanded=breakdown.open};
+  for(const row of lines.children){
+   const text=row.textContent,cut=text.lastIndexOf(" · ");
+   if(cut>0)row.replaceChildren(make("span",text.slice(0,cut)),make("b",text.slice(cut+3)));
+  }
+  breakdown.append(make("summary","Détail du budget"));
+  if(hasBudget)breakdown.append(make("h4","Budget estimé"),amount,estimateRange);
+  else estimatePanel.append(amount,estimateRange);
+  breakdown.append(lines);
+  estimatePanel.append(breakdown);
   const keepAmount=button("Garder ce budget",()=>{
    budgetAmount.value=String(envelope.suggested);
    if(updateBudget())estimatePanel.querySelector(".itinerary-budget-kept")?.focus({preventScroll:true});
   });
   keepAmount.disabled=p.budget===envelope.suggested;
-  estimatePanel.append(keepAmount);
+  (hasBudget?breakdown:estimatePanel).append(keepAmount);
  }else if(unsupportedBudgetCurrency){
   estimatePanel.append(make("small","Fourchette indicative indisponible en "+p.budget_currency+". Elle est calculée en "+M.planningBudgetCurrency+"."));
  }else if(!M.originLocation(p)){
@@ -2476,12 +2489,7 @@
  }else{
   estimatePanel.append(make("p","Vérifie les lieux de chaque étape pour calculer l’estimation complète."));
  }
- estimatePanel.append(changeAmount);
- if(p.budget!==null){
-  const money=new Intl.NumberFormat("fr-FR",{style:"currency",currency:p.budget_currency,maximumFractionDigits:2});
-  const kept=make("p","Budget retenu · "+money.format(p.budget),"itinerary-budget-kept");
-  kept.setAttribute("role","status");kept.tabIndex=-1;estimatePanel.append(kept);
- }
+ if(!hasBudget)estimatePanel.append(changeAmount);
  const allocationStages=result.stops.map((stop,index)=>({...stops[index],nights:stop.nights}));
  const allocation=M.designerBudget(allocationStages,p,returnToFirst);
  allocationPanel.replaceChildren();
