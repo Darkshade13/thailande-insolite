@@ -413,3 +413,32 @@ a.research-link::after{
 #onlinePanel .wizard-bars button.reached{border:2px solid var(--gold);color:var(--gold)}
 #onlinePanel .wizard-bars button[aria-current]{background:var(--gold);color:var(--field);opacity:1}
 #onlinePanel .wizard-bars button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* V21.1.24 — conserver les repères fins dans des zones tactiles confortables */
+#onlinePanel .wizard-bars button,#onlinePanel .wizard-bars button.reached,#onlinePanel .wizard-bars button[aria-current]{
+ background:transparent;border:0;box-shadow:none;display:grid;align-items:center;opacity:1
+}
+#onlinePanel .wizard-bars button::before{content:"";height:5px;border-radius:6px;background:var(--line)}
+#onlinePanel .wizard-bars button.reached::before{background:var(--navaccent,var(--gold))}
+#onlinePanel .destination-proposals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+#onlinePanel .destination-proposals>.destination-suggestion{margin:0;padding:6px;min-width:0;overflow-wrap:anywhere}
+.destination-proposals>:not(.destination-suggestion),.destination-proposals>.destination-suggestion:has(.city-bubble[open]){grid-column:1/-1}
+#onlinePanel .destination-proposals .city-bubble>summary{padding:9px 7px;gap:3px;min-height:70px;font-size:.95rem;line-height:1.3}
+.city-bubble>summary span{min-width:0}
+.city-bubble>summary small{display:block;font-weight:400;margin:4px 0 0}
+#onlinePanel .destination-proposals .destination-choice{padding:7px 4px;line-height:1.2;font-size:.85rem;min-height:44px;width:100%;margin:5px 0 0}
+.city-bubble[open] .destination-suggestion-photo{margin-top:10px}
+#onlinePanel .itinerary-budget>strong{font-size:1.6rem;color:var(--gold);font-variant-numeric:tabular-nums}
+.itinerary-budget details>summary{padding:12px 0;color:var(--gold);font-weight:650}
+#onlinePanel .itinerary-budget-lines p{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:.92rem}
+.itinerary-budget-lines b{margin-left:auto;font-variant-numeric:tabular-nums}
+.designer-day .designer-unscheduled{border-left:2px solid var(--gold);padding-left:14px}
+.designer-day .designer-unscheduled-card{position:relative}
+.designer-day .designer-unscheduled-card::before{content:"";position:absolute;left:-20px;top:14px;background:var(--gold);width:10px;height:10px;border-radius:50%}
+.hotel-compare{background:var(--field);border-radius:16px;padding:12px;margin:12px 0}
+.hotel-compare>div{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:8px;overflow-wrap:anywhere}
+#onlinePanel .hotel-compare>div button{width:auto;flex:none}
+.wizard-verified-hotels progress{width:100%;display:block;accent-color:var(--gold);margin:8px 0}
+#onlinePanel .itinerary-budget-stage{padding:0 10px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+.itinerary-budget-stage summary{cursor:pointer;padding:12px 0;font-weight:650}
+.itinerary-budget-stage p{margin:5px 0;font-variant-numeric:tabular-nums}

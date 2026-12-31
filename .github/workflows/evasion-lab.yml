@@ -2,7 +2,7 @@ name: ÉVASION — APK Android
 on:
   workflow_dispatch:
   push:
-    branches: [build/evasion-21.1.23]
+    branches: [build/evasion-21.1.24]
     paths:
       - 'android/lab/BUILD_REQUEST.txt'
 permissions:
@@ -20,8 +20,8 @@ jobs:
         include:
           - package: com.evasion.lab
             label: ÉVASION
-            version: 21.1.23
-            artifact: EVASION-V21.1.23
+            version: 21.1.24
+            artifact: EVASION-V21.1.24
     env:
       LAB_PACKAGE: ${{ matrix.package }}
       LAB_LABEL: ${{ matrix.label }}
@@ -141,7 +141,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/lab-signature.txt
           grep -qi 'certificate SHA-256 digest: 090d13292355e1545c1773718412ca9a35a071ac5dc700d3b8acd5d4daca3ec6' /tmp/lab-signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > /tmp/lab-badging.txt
-          grep -Fq "package: name='$LAB_PACKAGE' versionCode='21123' versionName='$LAB_VERSION'" /tmp/lab-badging.txt
+          grep -Fq "package: name='$LAB_PACKAGE' versionCode='21124' versionName='$LAB_VERSION'" /tmp/lab-badging.txt
           grep -Fxq "application-label:'$LAB_LABEL'" /tmp/lab-badging.txt
           if grep -E "application-debuggable" /tmp/lab-badging.txt; then exit 1; fi
           grep -q "android.permission.INTERNET" /tmp/lab-badging.txt
@@ -195,10 +195,10 @@ jobs:
       matrix:
         include:
           - package: com.evasion.lab
-            artifact: EVASION-V21.1.23
-            previous: EVASION-V21.1.22
-            previous_run: 52866327093
-            previous_version_code: 21122
+            artifact: EVASION-V21.1.24
+            previous: EVASION-V21.1.23
+            previous_run: 52869093755
+            previous_version_code: 21123
     env:
       LAB_PACKAGE: ${{ matrix.package }}
       LAB_ARTIFACT: ${{ matrix.artifact }}
@@ -244,7 +244,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: >-
             bash android/lab/device-smoke.sh "signed-lab/$LAB_ARTIFACT.apk" device-qa "$LAB_PACKAGE"
-            "previous-lab/$PREVIOUS_ARTIFACT.apk" "$PREVIOUS_VERSION_CODE" 21123
+            "previous-lab/$PREVIOUS_ARTIFACT.apk" "$PREVIOUS_VERSION_CODE" 21124
       - uses: actions/upload-artifact@v4
         if: always()
         with:

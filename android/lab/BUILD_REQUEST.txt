@@ -51,3 +51,4 @@ Relance 21.1.20 — Flèche décorative sans texte pour conserver le nom accessi
 Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactile et libellés accessibles.
 21.1.22 — ÉVASION, application unique, mise à jour de com.evasion.lab. Modes hôtel Test et Réel par compte.
 21.1.23 — Corriger les deux filtres de création V21. Vérifier les enregistrements V20 et V21 avec les données du parcours et la mise à jour depuis la base V21.1.22.
+21.1.24 — Étapes cliquables, villes sur deux colonnes, comparaison d’hôtels par étape, budget repliable et chargement anticipé du statut LiteAPI.

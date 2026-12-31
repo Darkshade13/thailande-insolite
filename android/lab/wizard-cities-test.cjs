@@ -177,6 +177,7 @@ const fake={
   assert.equal(await page.getByRole("heading",{name:"Sécurité",exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>window.testRoadCalls),[[4.71,3.45],[3.45,2.44],[2.44,4.71]]);
   const estimate=page.locator(".itinerary-budget");
+  await estimate.getByText("Détail du budget",{exact:true}).click();
   const costLines=estimate.locator(".itinerary-budget-lines p");
   await costLines.first().getByText(/Vol aller · Toulouse → Bogotá/).waitFor();
   await costLines.nth(1).getByText(/Vol retour · Bogotá → Toulouse/).waitFor();
@@ -425,7 +426,7 @@ const fake={
    await page.getByLabel("Nom du pays",{exact:true}).fill("Espagne");
    await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Espagne",exact:true}).click();
    await chooseSearch("Alicante");
-   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   await scope.getByText("Espagne",{exact:true}).waitFor();
    await page.getByRole("button",{name:"Continuer · mon itinéraire",exact:true}).click();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
    await page.getByRole("status").filter({hasText:/^Choisis au moins deux villes différentes dans le même pays\.$/}).waitFor();
@@ -437,14 +438,14 @@ const fake={
    assert.equal(await page.getByRole("button",{name:"Équilibré",exact:true}).getAttribute("aria-pressed"),"true");
    await proposals.click();
    await picks.first().click();
-   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   await scope.getByText("Espagne",{exact:true}).waitFor();
    await scope.getByRole("button",{name:"Changer de pays",exact:true}).click();
    assert.deepEqual(await picks.allTextContents(),[]);
    await page.getByRole("heading",{name:"Choisir un pays",exact:true}).waitFor();
    await page.getByLabel("Nom du pays",{exact:true}).fill("Portugal");
    await page.getByRole("heading",{name:"Chercher un autre pays",exact:true}).locator("..").getByRole("button",{name:"Choisir Portugal",exact:true}).click();
    await chooseSearch("Lisbonne");
-   await scope.getByText(/limitées à ce pays · Portugal/).waitFor();
+   await scope.getByText("Portugal",{exact:true}).waitFor();
    assert.deepEqual(await picks.allTextContents(),["1. Lisbonne · Retirer"]);
    await page.getByRole("button",{name:"Modifier les destinations et dates",exact:true}).click();
    await page.getByRole("button",{name:"Je sais où partir",exact:true}).click();
@@ -453,7 +454,7 @@ const fake={
    await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
    assert.equal(await manualBudget.inputValue(),"2500");
    await proposals.click();
-   await scope.getByText(/limitées à ce pays · Espagne/).waitFor();
+   await scope.getByText("Espagne",{exact:true}).waitFor();
    assert.deepEqual(await picks.allTextContents(),["1. Alicante · Retirer"]);
    console.log("PASS: explicit country-first selection, several suggested countries, country scope retained on back, and changing country drops incompatible selections.");
 
@@ -501,7 +502,7 @@ const fake={
    await next.click();
    await warning.getByRole("alert").getByText(/3 destinations pour 10 nuits.*au moins 12 nuits/).waitFor();
    assert.equal(await page.locator(".wizard-label small").textContent(),"Étape 3 sur 5");
-   await warning.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
+   await warning.getByRole("button",{name:"Revoir mes préférences",exact:true}).click();
    assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Détendu");
    await page.getByRole("button",{name:"Équilibré",exact:true}).click();
    await proposals.click();
@@ -531,8 +532,8 @@ const fake={
    assert.equal(await page.getByLabel("Budget total pour tous les voyageurs (facultatif)").inputValue(),"2700");
    await proposals.click();
    await next.click();
-   await warning.getByRole("button",{name:"Modifier la durée du séjour"}).click();
-   assert.equal(await page.evaluate(()=>document.activeElement.closest("label").textContent),"Durée souhaitée (nuits)");
+   await page.locator(".wizard-bars button").first().click();
+   assert.equal(await page.getByLabel("Durée souhaitée (nuits)").inputValue(),"10");
    await page.getByLabel("Durée souhaitée (nuits)").fill("12");
    await page.getByRole("button",{name:"Continuer · personnaliser",exact:true}).click();
    assert.equal(await page.getByRole("button",{name:"Détendu",exact:true}).getAttribute("aria-pressed"),"true");
@@ -551,7 +552,7 @@ const fake={
    await stepButton(2).click();
    await stepButton(3).click();
    await stepButton(4).click();
-   await warning.getByRole("button",{name:"Garder mes dates et accélérer le rythme"}).click();
+   await warning.getByRole("button",{name:"Continuer comme ça"}).click();
    await final.waitFor();
    assert(await final.isEnabled());
    await stepButton(3).click();
@@ -585,9 +586,13 @@ const fake={
   const tokyoCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Tokyo",exact:true})});
   const alicanteCard=page.locator(".destination-suggestion").filter({has:page.getByRole("button",{name:"Choisir Alicante",exact:true})});
   const tokyoSummary=tokyoCard.locator(".destination-introduction");
+  const tileA=await tokyoCard.boundingBox(),tileB=await alicanteCard.boundingBox();
+  assert(Math.abs(tileA.y-tileB.y)<2&&tileA.x!==tileB.x,"two city columns");
+
   assert.equal(await tokyoCard.locator("img").count(),0);
   assert(!await tokyoSummary.isVisible());
   await tokyoCard.locator(".city-bubble > summary").click();
+  assert((await tokyoCard.boundingBox()).width>tileA.width*1.7);
   await tokyoSummary.getByText(/Pour tes envies, Tokyo.*Ginza et Shibuya/).waitFor();
   assert(await tokyoSummary.getByText(/Sensō-ji/).isVisible());
   await tokyoCard.getByRole("img",{name:"Image de test de Tokyo",exact:true}).waitFor();
@@ -600,6 +605,7 @@ const fake={
   assert((await alicanteCard.locator(".destination-introduction").textContent()).includes("plage du Postiguet"));
   assert.equal(await page.getByText("Alicante est une ville côtière ouverte sur la Méditerranée.",{exact:false}).count(),0);
   assert.equal(await alicanteCard.getByRole("button",{name:"Choisir Alicante",exact:true}).getAttribute("aria-pressed"),"false");
+  assert(!await tokyoSummary.isVisible());
   assert(await alicanteCard.getByText("Crédit photo",{exact:true}).isVisible());
   assert.deepEqual(await page.evaluate(()=>window.testBriefCalls.slice().sort()),["Alicante","Tokyo"]);
   assert.equal(await page.locator(".destination-introduction").getByText(/Wikipédia|Cette seconde phrase/).count(),0);
@@ -782,6 +788,10 @@ const fake={
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
   await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).click();
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),8);
+  const compare=hotels.locator(".hotel-compare-choice");
+  await compare.nth(1).click();await compare.nth(2).click();
+  assert.equal(await hotels.locator(".hotel-compare div").count(),2);
+  assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
@@ -821,12 +831,12 @@ const fake={
    await page.getByRole("button",{name:"Une seule ville",exact:true}).click();
    await page.locator(".known-stay-destination").getByRole("checkbox",{name:/pris connaissance/}).check();
    if(beforeItinerary)await page.evaluate(beforeItinerary);
-   await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
    await page.evaluate(()=>{
     window.hotelActionsForDuration=[];
     const sandbox=LabAuth.hotelSandbox;
     LabAuth.hotelSandbox=async query=>{window.hotelActionsForDuration.push(query.action);return sandbox(query)};
    });
+   await page.getByRole("button",{name:"Voir l’itinéraire proposé",exact:true}).click();
    await page.getByRole("button",{name:"Voir mon séjour",exact:true}).click();
   }
   const submittedFlorence=()=>page.evaluate(()=>{
@@ -1052,9 +1062,10 @@ const fake={
   const nights=page.locator(".itinerary-preview");
   await nights.getByText(/Dates et durées estimées/).waitFor();
   await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
+  await itineraryEstimate.getByText("Détail du budget",{exact:true}).click();
   await itineraryEstimate.getByText(/Vol aller-retour · Toulouse ↔ Tokyo/).waitFor();
   const transport=await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent();
-  const hotelBefore=await itineraryEstimate.getByText(/^Hébergement · /).textContent();
+  const hotelBefore=await itineraryEstimate.locator(".itinerary-budget-lines p").filter({hasText:/^Hébergement/}).textContent();
   const flights=page.locator(".itinerary-flight-dates");
   await flights.getByText("Dates et heures de l’aller et du retour",{exact:true}).click();
   for(const [name,value] of [
@@ -1067,7 +1078,7 @@ const fake={
   await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
   assert.equal(await nights.getByText(/Trajet de nuit/).count(),2);
   assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent(),transport);
-  assert.equal(await itineraryEstimate.getByText(/^Hébergement · /).textContent(),hotelBefore);
+  assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines p").filter({hasText:/^Hébergement/}).textContent(),hotelBefore);
   await itineraryEstimate.getByText(/Budget retenu.*2.*900/).waitFor();
   await page.getByRole("button",{name:"Modifier mes préférences",exact:true}).click();
   await directItinerary.click();
