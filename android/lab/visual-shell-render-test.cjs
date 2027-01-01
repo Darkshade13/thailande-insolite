@@ -60,7 +60,7 @@ LabAuth.addReservation=async row=>{
   const tripReturn=page.locator("#onlinePanel").getByRole("button",{name:"Mes voyages",exact:true});
   const checkTripHeader=async()=>{
    assert.equal(await tripReturn.count(),1);
-   assert(await tripReturn.evaluate(el=>el===el.parentElement.firstElementChild&&el.nextElementSibling?.matches("h1")));
+   assert(await tripReturn.evaluate(el=>el===el.parentElement.firstElementChild&&el.nextElementSibling?.matches("h1,.hotel-header")));
   };
   const checkImage=async selector=>{
    const naturalWidth=await page.locator(selector).evaluate(async image=>{
@@ -227,6 +227,9 @@ LabAuth.addReservation=async row=>{
   await tripReturn.press("Enter");
   await tripCard.click();
   await nav("Hôtels");await check("hotels",".hotel-tile");
+  const hotelTitle=await page.locator(".hotel-header h1").boundingBox(),addHotel=await page.locator(".hotel-add").boundingBox();
+  assert(addHotel.x>=hotelTitle.x+hotelTitle.width&&addHotel.height>=44);
+  assert(Math.abs(addHotel.y+addHotel.height/2-hotelTitle.y-hotelTitle.height/2)<1);
   await checkTripHeader();
   const hotelGrid=page.locator(".hotel-grid"),hotel=hotelGrid.locator(".hotel-tile");
   assert(Math.abs((await hotelGrid.boundingBox()).width-(await hotel.boundingBox()).width)<2,"single hotel fills the row");

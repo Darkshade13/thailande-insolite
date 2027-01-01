@@ -117,9 +117,9 @@ body>header{grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:84px;pad
 .reservation-proof small{overflow-wrap:anywhere}
 
 /* V19.19 budget colours on the Lab's existing surfaces and controls. */
-.budget-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
-.budget-header h1{margin:0;font-size:clamp(27px,7.5vw,36px);line-height:1.13}
-#onlinePanel .budget-header button{width:auto;flex:none;min-height:44px;margin:0;padding:7px 11px}
+:is(.budget-header,.hotel-header){display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
+:is(.budget-header,.hotel-header) h1{margin:0;font-size:clamp(27px,7.5vw,36px);line-height:1.13}
+#onlinePanel :is(.budget-header,.hotel-header) button{width:auto;flex:none;min-height:44px;margin:0;padding:7px 11px}
 .budget-category-bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
 #onlinePanel .budget-category-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;margin:0;padding:6px 9px;
  min-height:44px;max-width:100%;width:auto;border-radius:999px;font-size:12px;background:var(--inner);color:var(--ink)}
