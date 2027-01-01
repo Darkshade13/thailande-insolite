@@ -236,6 +236,43 @@ LabAuth.addReservation=async row=>{
   const hotelName=page.getByRole("searchbox",{name:"Rechercher un hôtel"});
   await hotelName.fill("Sans correspondance");assert.equal(await hotel.count(),0);
   await hotelName.fill("");await hotel.waitFor();
+  // Existing split stays may have lost the hotel URLs. Resolve each title independently.
+  await page.evaluate(()=>{
+   const names=["Astor House","Marlton House","Metropolitan Hotel"];
+   const previous=LabAuth.reservationData;
+   window.restoreHotels=()=>{LabAuth.reservationData=previous;delete LabAuth.discoverWikidataHotels};
+   LabAuth.reservationData=async id=>{
+    const data=await previous(id),base=data.events.find(x=>x.kind==="hotel");
+    return {...data,events:names.map((title,i)=>({...base,title,id:"split-"+i,source_id:null}))};
+   };
+   LabAuth.discoverWikidataHotels=async(latitude,longitude)=>({status:"ok",source:"Wikidata",latitude,longitude,radiusMeters:5000,observedAt:new Date().toISOString(),
+    places:names.map((title,i)=>({title,latitude,longitude,id:"Q"+(i+1),sourceUrl:"https://www.wikidata.org/wiki/Q"+(i+1)}))});
+  });
+  const headers={"Access-Control-Allow-Origin":"*"};
+  await page.route("https://www.wikidata.org/w/api.php**",route=>{
+   const id=new URL(route.request().url()).searchParams.get("ids");
+   return route.fulfill({headers,json:{entities:{[id]:{claims:{P18:[{mainsnak:{datavalue:{value:id+".jpg"}}}]}}}}});
+  });
+  await page.route("https://commons.wikimedia.org/w/api.php**",route=>{
+   const file=new URL(route.request().url()).searchParams.get("titles").slice(5);
+   const info={thumburl:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/"+file+"/640px-"+file,extmetadata:{Artist:{value:"Fixture"},LicenseShortName:{value:"CC0"}}};
+   return route.fulfill({headers,json:{query:{pages:{1:{imageinfo:[info]}}}}});
+  });
+  await page.route("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Q*/**",route=>route.fulfill({path:path.join(root,"photos/lisbonne.jpg")}));
+  await nav("Hôtels");
+  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:5000});
+  assert.deepEqual(await hotel.locator("img").evaluateAll(nodes=>nodes.map(img=>img.src.split("/").pop())),["640px-Q1.jpg","640px-Q2.jpg","640px-Q3.jpg"]);
+  await hotel.nth(1).click();
+  await page.locator(".hotel-detail-screen").getByText(/Fixture · CC0/).waitFor({timeout:3000});
+  page.once("dialog",dialog=>dialog.accept());
+  const picker=page.waitForEvent("filechooser",{timeout:3000});
+  await page.getByRole("button",{name:"Choisir une photo",exact:true}).click();
+  await (await picker).setFiles(path.join(root,"photos/lisbonne.jpg"));
+  await page.locator(".hotel-detail-screen").getByText("Photo personnelle",{exact:true}).waitFor({timeout:5000});
+  await nav("Hôtels");
+  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:5000});
+  assert.deepEqual(await hotel.locator("img").evaluateAll(nodes=>nodes.map(img=>img.src.startsWith("blob:"))),[false,true,false]);
+  await page.evaluate(()=>window.restoreHotels());
   await nav("Explorer");await check("explorer",".explorer-map-canvas");
   await checkTripHeader();
   const map=page.locator(".explorer-map-shell"),filters=page.locator(".explorer-controls");

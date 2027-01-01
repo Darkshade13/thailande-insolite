@@ -564,9 +564,7 @@ a.research-link::after{
 #onlinePanel figure.place-art img,#onlinePanel .verified-hotel-gallery img{width:100%;height:124px;object-fit:cover;border-radius:12px}
 #onlinePanel .verified-hotel-gallery{margin:6px 0;background:#51243b url(scene-hotel.svg) center/cover no-repeat;border-radius:12px;min-height:88px}
 #onlinePanel .verified-hotel-gallery small{background:var(--panel);color:var(--ink);align-self:flex-end;padding:3px 6px}
-#onlinePanel .hotel-tile:not(.hotel-photo-ready){background:linear-gradient(transparent,#261326dd),url(scene-hotel.svg) center/cover}
-#onlinePanel .hotel-tile[data-scene=culture]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-culture.svg)}
-#onlinePanel .hotel-tile[data-scene=nature]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-nature.svg)}
+#onlinePanel .hotel-tile:not(.hotel-photo-ready){background:linear-gradient(145deg,#74384d,#301729)}
 #onlinePanel .trip-tastes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 #onlinePanel .trip-tastes :is(label,select,button,fieldset,p){margin:0;min-width:0}
 #onlinePanel .trip-tastes>label{display:grid;grid-template-columns:30% minmax(0,1fr);align-items:center;gap:6px;color:var(--ink)}
