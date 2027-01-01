@@ -156,8 +156,8 @@ jobs:
           for asset in auth.js cloud-ui.js animations.js animations.css index.html model.js v1919-theme.css; do
             unzip -p "$APK" "assets/lab/$asset" | cmp - "android/app/src/main/assets/lab/$asset"
           done
-          for gif in android/app/src/main/assets/lab/animations/*.gif; do
-            unzip -p "$APK" "assets/lab/animations/$(basename "$gif")" | cmp - "$gif"
+          for png in android/app/src/main/assets/lab/animations/*.png; do
+            unzip -p "$APK" "assets/lab/animations/$(basename "$png")" | cmp - "$png"
           done
           cp "$APK" "dist/$LAB_ARTIFACT.apk"
           (cd dist && sha256sum "$LAB_ARTIFACT.apk" > SHA256SUMS.txt)

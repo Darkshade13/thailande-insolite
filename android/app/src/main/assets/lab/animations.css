@@ -1,46 +1,39 @@
-/* Only the current theme's image is requested. */
+/* Transparent APNGs share the same artwork across themes. */
 [data-wait]::before{
  content:"";display:block;width:min(144px,100%);aspect-ratio:420/260;
- background:var(--ev-wait-day) center/contain no-repeat;margin:4px auto 8px;border-radius:12px;
+ background:var(--ev-wait) center/contain no-repeat;margin:4px auto 8px;border-radius:12px;
 }
 figure [data-wait]::before{width:min(94px,100%)}
-:root[data-motion] body>header>img{content:var(--ev-wait-day);height:54px;object-fit:contain;object-position:left center}
-:root[data-theme=dark] [data-wait]::before{background-image:var(--ev-wait-night)}
-:root[data-theme=dark][data-motion] body>header>img{content:var(--ev-wait-night)}
-@media(prefers-color-scheme:dark){
- :root:not([data-theme]) [data-wait]::before{background-image:var(--ev-wait-night)}
- :root:not([data-theme])[data-motion] body>header>img{content:var(--ev-wait-night)}
-}
+:root[data-motion] body>header>img{content:var(--ev-wait);height:54px;object-fit:contain;object-position:left center}
 @media(prefers-reduced-motion:reduce){
  [data-wait]::before{background:none!important;width:16px;aspect-ratio:1;border:3px solid #ddb779;border-top-color:var(--ink);border-radius:50%}
  :root[data-motion] body>header>img{content:normal!important}
 }
-[data-wait="01"],[data-motion="01"]{--ev-wait-day:url(animations/01-jour.gif);--ev-wait-night:url(animations/01-nuit.gif)}
-[data-wait="02"],[data-motion="02"]{--ev-wait-day:url(animations/02-jour.gif);--ev-wait-night:url(animations/02-nuit.gif)}
-[data-wait="03"],[data-motion="03"]{--ev-wait-day:url(animations/03-jour.gif);--ev-wait-night:url(animations/03-nuit.gif)}
-[data-wait="04"],[data-motion="04"]{--ev-wait-day:url(animations/04-jour.gif);--ev-wait-night:url(animations/04-nuit.gif)}
-[data-wait="05"],[data-motion="05"]{--ev-wait-day:url(animations/05-jour.gif);--ev-wait-night:url(animations/05-nuit.gif)}
-[data-wait="06"],[data-motion="06"]{--ev-wait-day:url(animations/06-jour.gif);--ev-wait-night:url(animations/06-nuit.gif)}
-[data-wait="07"],[data-motion="07"]{--ev-wait-day:url(animations/07-jour.gif);--ev-wait-night:url(animations/07-nuit.gif)}
-[data-wait="08"],[data-motion="08"]{--ev-wait-day:url(animations/08-jour.gif);--ev-wait-night:url(animations/08-nuit.gif)}
-[data-wait="09"],[data-motion="09"]{--ev-wait-day:url(animations/09-jour.gif);--ev-wait-night:url(animations/09-nuit.gif)}
-[data-wait="10"],[data-motion="10"]{--ev-wait-day:url(animations/10-jour.gif);--ev-wait-night:url(animations/10-nuit.gif)}
-[data-wait="11"],[data-motion="11"]{--ev-wait-day:url(animations/11-jour.gif);--ev-wait-night:url(animations/11-nuit.gif)}
-[data-wait="12"],[data-motion="12"]{--ev-wait-day:url(animations/12-jour.gif);--ev-wait-night:url(animations/12-nuit.gif)}
-[data-wait="13"],[data-motion="13"]{--ev-wait-day:url(animations/13-jour.gif);--ev-wait-night:url(animations/13-nuit.gif)}
-[data-wait="14"],[data-motion="14"]{--ev-wait-day:url(animations/14-jour.gif);--ev-wait-night:url(animations/14-nuit.gif)}
+[data-wait="01"],[data-motion="01"]{--ev-wait:url(animations/01.png)}
+[data-wait="02"],[data-motion="02"]{--ev-wait:url(animations/02.png)}
+[data-wait="03"],[data-motion="03"]{--ev-wait:url(animations/03.png)}
+[data-wait="04"],[data-motion="04"]{--ev-wait:url(animations/04.png)}
+[data-wait="05"],[data-motion="05"]{--ev-wait:url(animations/05.png)}
+[data-wait="06"],[data-motion="06"]{--ev-wait:url(animations/06.png)}
+[data-wait="07"],[data-motion="07"]{--ev-wait:url(animations/07.png)}
+[data-wait="08"],[data-motion="08"]{--ev-wait:url(animations/08.png)}
+[data-wait="09"],[data-motion="09"]{--ev-wait:url(animations/09.png)}
+[data-wait="10"],[data-motion="10"]{--ev-wait:url(animations/10.png)}
+[data-wait="11"],[data-motion="11"]{--ev-wait:url(animations/11.png)}
+[data-wait="12"],[data-motion="12"]{--ev-wait:url(animations/12.png)}
+[data-wait="13"],[data-motion="13"]{--ev-wait:url(animations/13.png)}
+[data-wait="14"],[data-motion="14"]{--ev-wait:url(animations/14.png)}
 
-/* Extend the GIF's canvas colour across the full WebView. */
 body>button#launch-screen{
  position:fixed;inset:0;z-index:2147483647;display:block;
  width:100%;height:100%;max-width:none;max-height:none;
  margin:0!important;padding:0;border:0;border-radius:0;box-shadow:none;
- background:#f3eadc var(--ev-wait-day) center/contain no-repeat;
+ background:#f3eadc var(--ev-wait) center/contain no-repeat;
  touch-action:manipulation;transform:none;
 }
-:root[data-theme=dark] #launch-screen{background-color:#251923;background-image:var(--ev-wait-night)}
+:root[data-theme=dark] #launch-screen{background-color:#251923}
 @media(prefers-color-scheme:dark){
- :root:not([data-theme]) #launch-screen{background-color:#251923;background-image:var(--ev-wait-night)}
+ :root:not([data-theme]) #launch-screen{background-color:#251923}
 }
 
 /* Only sustained accommodation and activity searches need the larger format. */
@@ -60,13 +53,11 @@ body>button#launch-screen{
 }
 #onlinePanel .trip-saving::before{
  content:"";display:block;width:min(100vw,110vh);height:min(62vw,68vh);
- margin:0 auto 1rem;background:var(--ev-wait-day) center/contain no-repeat;
+ margin:0 auto 1rem;background:var(--ev-wait) center/contain no-repeat;
 }
 :root[data-theme=dark] #onlinePanel .trip-saving{background:#352630;color:#fff9ef}
-:root[data-theme=dark] #onlinePanel .trip-saving::before{background-image:var(--ev-wait-night)}
 @media(prefers-color-scheme:dark){
  :root:not([data-theme]) #onlinePanel .trip-saving{background:#352630;color:#fff9ef}
- :root:not([data-theme]) #onlinePanel .trip-saving::before{background-image:var(--ev-wait-night)}
 }
 @media(prefers-reduced-motion:reduce){
  #onlinePanel .trip-saving::before{display:none}

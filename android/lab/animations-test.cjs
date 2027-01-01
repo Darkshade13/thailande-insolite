@@ -12,11 +12,11 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   });
   await page.goto(base);
   const splash=page.locator("#launch-screen");
-  for(const [width,height,theme,mode] of [[360,800,"light","jour"],[800,360,"dark","nuit"]]){
+  for(const [width,height,theme] of [[360,800,"light"],[800,360,"dark"]]){
    await page.setViewportSize({width,height});
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
    assert.deepEqual(await splash.boundingBox(),{x:0,y:0,width,height});
-   assert((await splash.evaluate(e=>getComputedStyle(e).backgroundImage)).includes("14-"+mode+".gif"));
+   assert((await splash.evaluate(e=>getComputedStyle(e).backgroundImage)).includes("14.png"));
    assert.equal(await page.locator("html").getAttribute("data-motion"),null);
   }
   await splash.click();
@@ -24,21 +24,28 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   await page.reload();
   await splash.waitFor();
   await splash.waitFor({state:"detached",timeout:6000});
+  for(let i=1;i<=14;i++){
+   const png=fs.readFileSync(path.join(root,"animations",String(i).padStart(2,"0")+".png"));
+   assert.equal(png[25],6,"RGBA");
+   const control=png.indexOf("acTL");
+   assert(control>0 && png.readUInt32BE(control+4)>1,"animated PNG");
+   assert.equal(png.readUInt32BE(control+8),0,"continuous loop");
+  }
   const outcomes=await page.evaluate(async()=>{
    const ids=Array.from({length:14},(_,i)=>String(i+1).padStart(2,"0"));
    const result=[];
-   for(const id of ids)for(const mode of ["jour","nuit"]){
-    const image=new Image();image.src="animations/"+id+"-"+mode+".gif";
+   for(const id of ids){
+    const image=new Image();image.src="animations/"+id+".png";
     await image.decode();result.push(image.naturalWidth);
    }
    return result;
   });
-  assert.equal(outcomes.length,28);assert(outcomes.every(x=>x>=420));
+  assert.equal(outcomes.length,14);assert(outcomes.every(x=>x>=420));
   await page.evaluate(()=>{const p=document.createElement("p");p.id="test-wait";p.textContent="Recherche de la photographie…";document.body.append(p)});
   const icon=page.locator("#test-wait");
-  for(const [theme,variant] of [["light","jour"],["dark","nuit"]]){
+  for(const theme of ["light","dark"]){
    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
-   assert((await icon.evaluate(e=>getComputedStyle(e,"::before").backgroundImage)).includes("09-"+variant+".gif"));
+   assert((await icon.evaluate(e=>getComputedStyle(e,"::before").backgroundImage)).includes("09.png"));
   }
   await icon.evaluate(e=>e.textContent="Calcul du trajet en arrière-plan…");
   assert.equal(await icon.getAttribute("data-wait"),"08");
@@ -59,6 +66,6 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   assert.equal(await icon.getAttribute("data-wait"),null);
   await page.reload();
   assert.equal(await splash.count(),0);
-  console.log("PASS: fullscreen startup, skip, timeout, 28 GIFs, day/night, routing, reduced motion and cleanup");
+  console.log("PASS: fullscreen startup, skip, timeout, 14 APNGs, day/night, routing, reduced motion and cleanup");
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
