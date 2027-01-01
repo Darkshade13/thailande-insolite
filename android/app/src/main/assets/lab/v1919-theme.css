@@ -46,7 +46,22 @@ body>header{grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:84px;pad
 
 /* V21 candidate: quieter luxury palette, precise sizing. */
 #fxBubble[hidden]{display:none!important}.home-greeting{display:grid!important;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:0!important}.home-greeting h2{display:flex;align-items:center;gap:4px;min-width:0;font-size:clamp(16px,5vw,25px);line-height:1.15;overflow:visible}.greeting-text{min-width:0;overflow-wrap:anywhere;white-space:normal}.home-greeting h2 .ui-glyph{flex:none;margin:0}.home-greeting .network-switch{white-space:nowrap;min-width:max-content;max-width:none;padding:5px 7px!important}.home-greeting .home-network{white-space:nowrap;font-size:11px!important;display:block}.home-greeting .network-switch:before{flex:none;width:22px}.home-greeting h2:after{display:none}.home-greeting{border-bottom:1px solid var(--line);padding-bottom:7px!important}
-#onlinePanel .panel{background-color:var(--panel)}.assistant-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.assistant-tiles button{margin:0!important;padding:13px!important;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:110px;text-align:left;background:var(--inner)}.assistant-tiles .ui-glyph{color:var(--gold)}.assistant-tiles small{font-size:11px}
+#onlinePanel .panel{background-color:var(--panel)}
+#onlinePanel .travel-tools{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);margin:0 auto 76px;max-width:680px}
+#onlinePanel .tools-trip{margin:0 0 4px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#onlinePanel .travel-tools h2{margin:10px 0 0;font:600 19px/1.2 var(--font-editorial);color:var(--ink)}
+#onlinePanel .travel-tools button{display:grid;grid-template-columns:34px minmax(0,1fr) 12px;gap:10px;align-items:center;margin:0!important;padding:12px!important;width:100%;min-height:68px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left;box-shadow:none}
+#onlinePanel .travel-tools .ui-glyph{width:34px;height:34px;padding:7px;border-radius:11px;background:var(--inner);color:var(--gold)}
+#onlinePanel .travel-tools strong{display:block;font:600 15px/1.25 system-ui}
+#onlinePanel .travel-tools small{display:block;margin:3px 0 0;color:var(--muted);font:400 13px/1.35 system-ui}
+#onlinePanel .travel-tools button>span:last-child{font:26px/1 Georgia;color:var(--gold)}
+#onlinePanel .travel-tools [data-tool=audit]{background:linear-gradient(115deg,#51213f,#802d46);color:#fff7eb;border-color:#c38d69;padding-block:16px!important}
+#onlinePanel .travel-tools [data-tool=audit] .ui-glyph{background:#ffdfaa;color:#55203a}
+#onlinePanel .travel-tools [data-tool=audit] strong{font-size:17px}
+#onlinePanel .travel-tools [data-tool=audit] :is(small,span:last-child){color:#ffe5bd}
+#onlinePanel .travel-tools button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#onlinePanel .travel-tools button:active{transform:scale(.985)}
+
 
 /* V20.83: forms and routing share the geographic vocabulary. */
 .location-suggestions{display:grid;gap:4px}.location-suggestions button{margin:0!important;text-align:left;background:var(--inner);font-size:13px;border:1px solid var(--line);min-height:40px;padding:8px 10px}.route-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.route-options button{min-height:58px;margin:0!important;background:var(--inner);border:1px solid var(--gold);font-size:13px}.itinerary-preview .route-number{background:var(--action);color:#FFF5E9}.wizard-stage .panel>p{font-size:13px}.wizard-stage input[readonly]{background:var(--raised);font-weight:600}

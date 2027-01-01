@@ -176,6 +176,19 @@ LabAuth.addReservation=async row=>{
   await tripReturn.tap();
   await tripCard.click();
   await checkHome();
+  await more("Assistant de voyage");
+  await check("assistant",".travel-tools");
+  await checkTripHeader();
+  const tools=page.locator(".travel-tools button");
+  assert.equal(await tools.count(),5);
+  for(let i=0;i<5;i++){
+   await tools.nth(i).tap();
+   const back=page.getByRole("button",{name:/Retour à l’assistant/});
+   await back.waitFor({timeout:3000});
+   if(i%2)await back.tap();else assert.equal(await androidBack(),true);
+   assert(await tools.nth(i).evaluate(b=>b===document.activeElement));
+  }
+  await nav("Accueil");
   const times=page.locator(".travel-reminder");
   await times.locator("summary").click();
   for(const field of await times.locator('input[type=text]').all())await field.fill("Europe/Paris");
