@@ -5,7 +5,15 @@ const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const currency:Record<string,string>={FR:"EUR",DE:"EUR",ES:"EUR",PT:"EUR",IT:"EUR",GR:"EUR",NL:"EUR",BE:"EUR",AT:"EUR",FI:"EUR",IE:"EUR",EE:"EUR",LV:"EUR",LT:"EUR",LU:"EUR",MT:"EUR",CY:"EUR",SK:"EUR",SI:"EUR",HR:"EUR",GB:"GBP",CH:"CHF",NO:"NOK",SE:"SEK",DK:"DKK",PL:"PLN",CZ:"CZK",HU:"HUF",RO:"RON",IS:"ISK",JP:"JPY",TH:"THB",VN:"VND",ID:"IDR",MY:"MYR",SG:"SGD",PH:"PHP",KR:"KRW",CN:"CNY",HK:"HKD",TW:"TWD",IN:"INR",LK:"LKR",NP:"NPR",MA:"MAD",TN:"TND",EG:"EGP",TR:"TRY",AE:"AED",QA:"QAR",OM:"OMR",SA:"SAR",US:"USD",CA:"CAD",MX:"MXN",BR:"BRL",AR:"ARS",CL:"CLP",CO:"COP",PE:"PEN",AU:"AUD",NZ:"NZD",ZA:"ZAR",KE:"KES",TZ:"TZS",MU:"MUR",SC:"SCR",MV:"MVR"};
 const last=new Map<string,number>();
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -61,4 +69,4 @@ Deno.serve(async req=>{
   const results=(Array.isArray(data.results)?data.results:[]).filter((x:any)=>typeof x.name==="string"&&typeof x.timezone==="string"&&Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)).slice(0,10).map((x:any)=>({id:String(x.id),name:x.name,country:x.country||"",countryCode:x.country_code||"",region:x.admin1||"",timezone:x.timezone,currency:currency[x.country_code]||"",latitude:x.latitude,longitude:x.longitude}));
   return reply({results,source:"GeoNames via Open-Meteo",observedAt:new Date().toISOString()});
  }catch{return reply({error:"Recherche indisponible"},503)}
-});
+}));

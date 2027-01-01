@@ -5,7 +5,15 @@ const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status
 
 const last=new Map<string,number>();
 function point(p:any){return p&&typeof p.latitude==="number"&&typeof p.longitude==="number"&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180}
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -37,4 +45,4 @@ Deno.serve(async req=>{
   if(!summary||!Number.isFinite(summary.distance)||!Number.isFinite(summary.duration)||summary.distance<=0||summary.duration<=0)return reply({status:"unavailable",source:"openrouteservice",route:null});
   return reply({status:"ok",source:"openrouteservice",route:{from,to,mode:"driving-car",distanceMeters:summary.distance,durationSeconds:summary.duration,observedAt:new Date().toISOString()}});
  }catch{return reply({status:"unavailable",source:"openrouteservice",route:null},503)}
-});
+}));

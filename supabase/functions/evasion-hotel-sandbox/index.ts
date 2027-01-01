@@ -210,7 +210,15 @@ async function photos(id:unknown,key:string,quota:LiveQuota|null,sandbox=false){
  return reply({status:"ok",mode,provider:"LiteAPI",id,photos:urls});
 }
 
-Deno.serve(async(req:Request)=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -262,4 +270,4 @@ Deno.serve(async(req:Request)=>{
    return reply(normalizeSandbox(await r.json(),p));
   }finally{inFlight=false}
  }catch{return status("unavailable")}
-});
+}));

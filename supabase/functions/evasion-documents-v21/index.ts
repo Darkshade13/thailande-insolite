@@ -7,7 +7,15 @@ const mimes=["application/pdf","image/jpeg","image/png","image/webp"],categories
 function validBytes(b:Uint8Array,m:string){if(b.length<12||b.length>limit)return false;const match=(at:number,vals:number[])=>vals.every((x,i)=>b[at+i]===x);return m==="application/pdf"?match(0,[37,80,68,70,45]):m==="image/jpeg"?match(0,[255,216,255]):m==="image/png"?match(0,[137,80,78,71,13,10,26,10]):m==="image/webp"?match(0,[82,73,70,70])&&match(8,[87,69,66,80]):false}
 function encode(b:Uint8Array){let out="";for(let i=0;i<b.length;i+=8192)out+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(out)}
 async function boundedBody(req:Request,max:number){if(Number(req.headers.get("content-length")||0)>max)throw Error("size");const reader=req.body?.getReader();if(!reader)throw Error("body");const chunks:Uint8Array[]=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(value){size+=value.length;if(size>max){await reader.cancel();throw Error("size")}chunks.push(value)}}}finally{reader.releaseLock()}const bytes=new Uint8Array(size);let offset=0;for(const x of chunks){bytes.set(x,offset);offset+=x.length}return JSON.parse(new TextDecoder().decode(bytes))}
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
  const authorization=req.headers.get("Authorization");if(!authorization?.startsWith("Bearer "))return reply({error:"Connexion requise"},401);
@@ -40,4 +48,4 @@ Deno.serve(async req=>{
  const bytes=new Uint8Array(await download.arrayBuffer());if(bytes.length!==d.bytes||!validBytes(bytes,d.mime))return reply({error:"Document invalide"},422);
  return reply({status:"ok",document:d,data:encode(bytes)})
  }catch{return reply({error:"Service documentaire indisponible"},503)}
-});
+}));

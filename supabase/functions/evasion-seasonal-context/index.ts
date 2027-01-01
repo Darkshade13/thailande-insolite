@@ -5,7 +5,15 @@ const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 
 const last=new Map<string,number>();
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -46,4 +54,4 @@ Deno.serve(async req=>{
   const months=bins.map((b,i)=>({month:i+1,sampleDays:b.days,meanHighC:round(b.max/b.days),meanLowC:round(b.min/b.days),wetDayPct:round(100*b.wet/b.days),meanMonthlyPrecipMm:round(b.rain/5)}));
   return reply({source:"Open-Meteo / ERA5",sourceUrl:"https://open-meteo.com/en/docs/historical-weather-api",from:"2020-01-01",to:"2024-12-31",latitude:lat,longitude:lon,months,observedAt:new Date().toISOString()});
  }catch{return reply({error:"Historique indisponible"},503)}
-});
+}));

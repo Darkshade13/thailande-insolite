@@ -4,7 +4,15 @@ const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 
 const last=new Map<string,number>();const cache=new Map<string,{time:number,body:unknown}>();
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -41,4 +49,4 @@ Deno.serve(async req=>{
   places.push({id:String(p.pageid),title:p.title.slice(0,200),description:typeof p.description==="string"?p.description.slice(0,300):"",latitude:c.lat,longitude:c.lon,sourceUrl});}
   const result={status:"ok",source:"Wikipedia",language:lang,latitude:lat,longitude:lon,radiusMeters:10000,observedAt:new Date().toISOString(),places};if(cache.size>=100)cache.clear();cache.set(keyCache,{time:now,body:result});return reply(result);
  }catch{return reply({status:"unavailable",source:"Wikipedia",places:[]},503)}
-});
+}));

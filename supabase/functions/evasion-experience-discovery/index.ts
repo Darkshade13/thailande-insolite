@@ -54,7 +54,15 @@ async function destinationHighlights(lat:number,lon:number){
  }catch{console.warn("destination-highlights-wikidata-unavailable")}
  return osmSucceeded?result("OpenStreetMap",[]):{status:"unavailable",source:"OpenStreetMap",places:[]};
 }
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -122,4 +130,4 @@ Deno.serve(async req=>{
    const result={status:"ok",source:"OpenStreetMap",provider:endpoint,latitude:lat,longitude:lon,radiusMeters:kind==="designer"?5000:3000,kind,partial,observedAt:new Date().toISOString(),places};if(cache.size>=40)cache.clear();cache.set(keyCache,{time:now,body:result});return reply(result);
   }finally{inFlight=false}
  }catch{return reply({status:"unavailable",source:"OpenStreetMap",places:[]},503)}
-});
+}));

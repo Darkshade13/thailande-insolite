@@ -172,7 +172,15 @@ async function placeArticlePhoto(name:string,lat:number,lon:number,language:stri
  return photo?{status:"photo_only",title:name,photo,observedAt:new Date().toISOString()}:{status:"unavailable"};
 }
 
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
  const authorization=req.headers.get("Authorization");if(!authorization?.startsWith("Bearer "))return reply({error:"Connexion requise"},401);
@@ -188,4 +196,4 @@ Deno.serve(async req=>{
  if(inflight.size>=4&&!inflight.has(id))return reply({status:"limited"});if(!inflight.has(id))inflight.set(id,(place?placeArticlePhoto(name,lat,lon,p.language,p.pageId):lookup(name,kind,code,lat,lon)).catch(()=>{console.warn("destination-brief-lookup-failed");return {status:"unavailable"}}).finally(()=>inflight.delete(id)));
  const result=await inflight.get(id);if(["ok","photo_only"].includes(result?.status)&&result.photo){cache.set(id,{at:now,value:result});while(cache.size>20)cache.delete(cache.keys().next().value!)}return reply(result||{status:"unavailable"})
  }catch{return reply({status:"unavailable"})}
-});
+}));

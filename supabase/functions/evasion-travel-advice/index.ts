@@ -29,7 +29,15 @@ function extractAdvisoryReason(parts:unknown):string|null{
 }
 
 const last=new Map<string,number>();const cache=new Map<string,{time:number,body:unknown}>();
-Deno.serve(async req=>{
+// iOS : accepte aussi l'origine de l'application iOS, sans rien changer pour Android.
+const allowIos=(handler:(req:Request)=>Response|Promise<Response>)=>async(req:Request)=>{
+ if(req.headers.get("Origin")!=="evasion://app")return handler(req);
+ const headers=new Headers(req.headers);headers.set("Origin","https://appassets.androidplatform.net");
+ const res=await handler(new Request(req,{headers}));
+ const out=new Headers(res.headers);out.set("Access-Control-Allow-Origin","evasion://app");
+ return new Response(res.body,{status:res.status,headers:out});
+};
+Deno.serve(allowIos(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Méthode interdite"},405);
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origine interdite"},403);
@@ -64,4 +72,4 @@ Deno.serve(async req=>{
   const result={status:"ok",country,source:"UK FCDO",alerts,updatedAt:updated,observedAt:new Date().toISOString(),sourceUrl:"https://www.gov.uk"+path,license:"OGL v3.0",...(reason?{reason}:{})};
   cache.set(country,{time:now,body:result});return reply(result);
  }catch{return reply({status:"unavailable",source:"UK FCDO"},503)}
-});
+}));
