@@ -59,6 +59,7 @@ const fake={
  },
  createItineraryTrip:async payload=>{
   window.testCreatedTrip=payload;
+  if(window.holdCreation)await new Promise(resolve=>window.finishCreation=resolve);
   throw Object.assign(Error("Enregistrement simulé"),{status:400});
  },
  discoverExperiences:async(latitude,longitude,kind)=>{
@@ -303,9 +304,15 @@ const fake={
   await page.locator(".designer-programme").getByText("Hébergement proposé · Hôtel documenté (fixture)",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.testSandboxSearches),undefined);
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+  await page.evaluate(()=>window.holdCreation=true);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
+  const saving=page.locator(".trip-saving");
+  assert.deepEqual(await saving.boundingBox(),{x:0,y:0,...page.viewportSize()});
+  assert.match(await saving.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),/05-(jour|nuit)/);
+  await page.evaluate(()=>{window.holdCreation=false;window.finishCreation()});
   await page.getByText(/Enregistrement simulé/).waitFor();
+  assert.equal(await saving.count(),0);
   const payload=await page.evaluate(()=>window.testCreatedTrip);
   if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v20.json"),JSON.stringify(payload));
   assert.equal(payload.p_trip.p_title,"Escales · Popayán → Bogotá → Cali");

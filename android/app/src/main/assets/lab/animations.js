@@ -39,7 +39,8 @@
   if(!el||!el.matches("p,small,span,div,section,output,[role=status]"))return;
   const label=el.firstChild?.nodeType===3?el.firstChild.textContent.trim():"";
   const waiting=el.classList.contains("ev-loading")||(/…$/.test(label)&&/^(Chargement|Recherche|Calcul|Lecture|Ouverture|Vérification|Identification|Consultation|Enregistrement|Préparation|Connexion|Déconnexion|Synchronisation|Ajout|Évasion prépare|Voyage créé)/i.test(label));
-  if(waiting)el.dataset.wait=rules.find(([re])=>re.test(label))?.[1]||"07";
+  if(el.classList.contains("trip-saving"))el.dataset.wait="05";
+  else if(waiting)el.dataset.wait=rules.find(([re])=>re.test(label))?.[1]||"07";
   else delete el.dataset.wait;
  }
  const watch="p,small,span,output,[role=status],.ev-loading,.trip-library,.wizard-label";

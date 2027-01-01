@@ -52,3 +52,22 @@ body>button#launch-screen{
   to{width:min(300px,100%,48vh)}
  }
 }
+
+#onlinePanel .trip-saving{
+ position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;
+ margin:0;padding:0;max-width:none;text-align:center;touch-action:none;
+ background:#fff9ef;color:#493522;font-size:1.1rem;
+}
+#onlinePanel .trip-saving::before{
+ content:"";display:block;width:min(100vw,110vh);height:min(62vw,68vh);
+ margin:0 auto 1rem;background:var(--ev-wait-day) center/contain no-repeat;
+}
+:root[data-theme=dark] #onlinePanel .trip-saving{background:#352630;color:#fff9ef}
+:root[data-theme=dark] #onlinePanel .trip-saving::before{background-image:var(--ev-wait-night)}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme]) #onlinePanel .trip-saving{background:#352630;color:#fff9ef}
+ :root:not([data-theme]) #onlinePanel .trip-saving::before{background-image:var(--ev-wait-night)}
+}
+@media(prefers-reduced-motion:reduce){
+ #onlinePanel .trip-saving::before{display:none}
+}

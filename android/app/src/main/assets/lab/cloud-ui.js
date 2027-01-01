@@ -2736,17 +2736,19 @@
     }
     writeDesignerPending(payload.p_trip.p_id,items);attempt=payload}
    }catch(err){creationError(err.message);return}
-   submitting=true;busy=true;fields.disabled=true;updateCreation();cancel.disabled=true;msg.textContent="Enregistrement…";
+   submitting=true;busy=true;fields.disabled=true;updateCreation();cancel.disabled=true;
+   msg.classList.add("trip-saving");msg.dataset.motion="05";msg.textContent="Création de ton voyage…";
    try{await auth.createItineraryTrip(payload);
     const savedChoices=designerView.hotels.savedChoices();
     let storageMessage="";
     if(savedChoices.length)try{localStorage.setItem(hotelChoicesKey(payload.p_trip.p_id),JSON.stringify(savedChoices))}catch{storageMessage="Voyage créé. Sélection d’hôtels non enregistrée sur cet appareil."}
-    rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false});if(storageMessage)status(onlinePanel,storageMessage)}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{submitting=false;busy=false;updateCreation();cancel.disabled=false}
+    rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false});if(storageMessage)status(onlinePanel,storageMessage)}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{msg.classList.remove("trip-saving");delete msg.dataset.motion;submitting=false;busy=false;updateCreation();cancel.disabled=false}
   };
  }
  function writeForm(title,back){
   LabVaultUI.lockActive();hideTripNav();++version;onlinePanel.replaceChildren();onlinePanel.append(make("h1",title));const f=make("form"),fields=make("fieldset");fields.className="cloud-fields";f.append(fields);onlinePanel.append(f);const submit=make("button","Enregistrer"),cancel=button("Annuler",back);submit.type="submit";submit.className="primary";f.append(submit,cancel);const msg=status(f,"");
-  function run(fn){f.onsubmit=async e=>{e.preventDefault();if(busy||!auth.connected())return;busy=true;fields.disabled=true;submit.disabled=true;cancel.disabled=true;msg.textContent="Enregistrement…";try{await fn()}catch(err){msg.textContent=err.message||"Enregistrement impossible.";if(err.conflict)submit.hidden=true}finally{busy=false;fields.disabled=false;submit.disabled=false;cancel.disabled=false}}}
+  function run(fn){f.onsubmit=async e=>{e.preventDefault();if(busy||!auth.connected())return;busy=true;fields.disabled=true;submit.disabled=true;cancel.disabled=true;
+   msg.classList.add("trip-saving");msg.dataset.motion="05";msg.textContent="Création de ton voyage…";try{await fn()}catch(err){msg.textContent=err.message||"Enregistrement impossible.";if(err.conflict)submit.hidden=true}finally{busy=false;fields.disabled=false;submit.disabled=false;cancel.disabled=false}}}
   return {fields,msg,run}
  }
  function showAddDestination(row){
