@@ -54,11 +54,16 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   assert.equal(await width(),144);
   for(const label of ["Évasion prépare les activités…","Recherche d’hébergements documentés…"]){
    await icon.evaluate((e,label)=>{e.classList.add("ev-loading");e.textContent=label},label);
-   assert.equal(await width(),144);
-   await icon.evaluate(async e=>{await Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))});
-   assert(await width()>200&&await width()<=300);
+   const overlay=page.locator("#wait-overlay");
+   await overlay.waitFor();
+   assert.equal(await overlay.evaluate(e=>getComputedStyle(e).position),"fixed");
+   assert.equal(await page.locator("html").getAttribute("data-motion"),null);
+   await overlay.evaluate(async e=>{await Promise.all(e.getAnimations().map(a=>a.finished))});
+   const box=await overlay.boundingBox();
+   assert(box.width>240&&box.width<=300);
    await icon.evaluate(e=>{e.classList.remove("ev-loading");e.textContent="Chargement…"});
-   assert.equal(await width(),144);
+   await icon.evaluate(e=>e.textContent="Terminé");
+   await overlay.waitFor({state:"hidden"});
   }
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await icon.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),"none");

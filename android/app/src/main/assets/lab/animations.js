@@ -1,14 +1,22 @@
 "use strict";
 (()=>{
- const root=document.documentElement;
  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
- let timer;
- function header(id,ms){
-  clearTimeout(timer);
-  if(reduced.matches)return;
-  root.dataset.motion=id;
-  timer=setTimeout(()=>delete root.dataset.motion,ms);
+ const overlay=document.createElement("div");
+ overlay.id="wait-overlay";overlay.hidden=true;
+ overlay.setAttribute("aria-hidden","true");document.body.append(overlay);
+ let timer,transitioning=false;
+ function syncOverlay(){
+  const target=[...document.querySelectorAll(".wait-primary")].find(el=>el.getClientRects().length);
+  const hide=reduced.matches||(!target&&!transitioning)||!!document.querySelector(".trip-saving");
+  if(overlay.hidden!==hide)overlay.hidden=hide;
+  overlay.dataset.motion=target?.dataset.wait||"10";
  }
+ function transition(){
+  clearTimeout(timer);
+  transitioning=true;
+  timer=setTimeout(()=>{transitioning=false;syncOverlay()},900);
+ }
+ reduced.addEventListener("change",syncOverlay);
  // One complete Cœur or loop, independent of the navigation logo.
  if(!reduced.matches){
   const splash=document.createElement("button");
@@ -42,6 +50,7 @@
   if(el.classList.contains("trip-saving"))el.dataset.wait="05";
   else if(waiting)el.dataset.wait=rules.find(([re])=>re.test(label))?.[1]||"07";
   else delete el.dataset.wait;
+  if(waiting||el.classList.contains("wait-primary"))el.classList.toggle("wait-primary",waiting&&!/arrière-plan/i.test(label)&&!el.closest("figure,.trip-saving")&&el.dataset.wait!=="09"&&el.tagName!=="SPAN"&&el.tagName!=="SMALL");
  }
  const watch="p,small,span,output,[role=status],.ev-loading,.trip-library,.wizard-label";
  let step="";
@@ -52,10 +61,12 @@
     if(node.nodeType!==1)continue;
     refresh(node);
     node.querySelectorAll(watch).forEach(refresh);
-    if(node.matches(".wizard-label")&&node.textContent!==step){
-     step=node.textContent;header("10",1100);
+    const label=node.matches(".wizard-label")?node:node.querySelector(".wizard-label");
+    if(label&&label.textContent!==step){
+     step=label.textContent;transition();
     }
    }
   }
- }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["class"]});
+  syncOverlay();
+ }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["class","hidden","open"]});
 })();

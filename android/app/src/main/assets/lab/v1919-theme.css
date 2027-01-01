@@ -516,7 +516,7 @@ a.research-link::after{
 #onlinePanel .designer-day .designer-unscheduled-card strong{display:block;font-size:16px}
 #onlinePanel :is(.panel,.wizard-stage)>h3:first-child{margin-top:0}
 #onlinePanel .wizard-stage :is(.panel,.designer-stage) p{line-height:1.45;margin-block:7px}
-:root[data-theme=dark]{--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#79344988,transparent 55%),linear-gradient(150deg,#291526,#371728 65%,#211522);}
+:root[data-theme=dark]{--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#902d50aa,transparent 60%),linear-gradient(145deg,#30162b,#531e38 52%,#251422);}
 :root[data-theme=dark] body>header{background:linear-gradient(120deg,#321a2e,#6d283e);border-bottom:1px solid #cda56e}
 :root[data-theme=dark] #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root[data-theme=dark] #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
@@ -528,7 +528,7 @@ a.research-link::after{
 :root[data-theme=dark] #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}
 :root[data-theme=dark] #onlinePanel :is(.editorial-heading>span,.home-greeting h2,.panel>h3){color:var(--gold)}
 @media(prefers-color-scheme:dark){
-:root:not([data-theme]){--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#79344988,transparent 55%),linear-gradient(150deg,#291526,#371728 65%,#211522);}
+:root:not([data-theme]){--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#902d50aa,transparent 60%),linear-gradient(145deg,#30162b,#531e38 52%,#251422);}
 :root:not([data-theme]) body>header{background:linear-gradient(120deg,#321a2e,#6d283e);border-bottom:1px solid #cda56e}
 :root:not([data-theme]) #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root:not([data-theme]) #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
@@ -540,3 +540,15 @@ a.research-link::after{
 :root:not([data-theme]) #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}
 :root:not([data-theme]) #onlinePanel :is(.editorial-heading>span,.home-greeting h2,.panel>h3){color:var(--gold)}
 }
+#onlinePanel .travel-reminder:not([open]) summary{background:#f4dbae!important;color:#412033!important;border-radius:12px;padding:8px 12px}
+#onlinePanel .travel-reminder[open] :is(input,summary,legend,label){color:var(--ink)!important;background:var(--field);-webkit-text-fill-color:var(--ink)}
+#onlinePanel figure.place-art{display:block;width:100%;margin:8px 0;min-height:84px;border-radius:12px;overflow:hidden;background:#51243b url(scene-nature.svg) center/cover no-repeat}
+#onlinePanel figure.place-art[data-scene=culture]{background-image:url(scene-culture.svg)}
+#onlinePanel figure.place-art[data-scene=hotel]{background-image:url(scene-hotel.svg)}
+#onlinePanel figure.place-art:has(img){background:var(--inner)}
+#onlinePanel figure.place-art img,#onlinePanel .verified-hotel-gallery img{width:100%;height:124px;object-fit:cover;border-radius:12px}
+#onlinePanel .verified-hotel-gallery{margin:6px 0;background:#51243b url(scene-hotel.svg) center/cover no-repeat;border-radius:12px;min-height:88px}
+#onlinePanel .verified-hotel-gallery small{background:var(--panel);color:var(--ink);align-self:flex-end;padding:3px 6px}
+#onlinePanel .hotel-tile:not(.hotel-photo-ready){background:linear-gradient(transparent,#261326dd),url(scene-hotel.svg) center/cover}
+#onlinePanel .hotel-tile[data-scene=culture]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-culture.svg)}
+#onlinePanel .hotel-tile[data-scene=nature]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-nature.svg)}

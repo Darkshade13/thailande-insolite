@@ -6,7 +6,7 @@ const flexible=process.env.QA_FLEX==="1";
 if(flexible)Object.assign(trip,{date_mode:"month",start_date:null,end_date:null,window_start:"2028-07-01",window_end:"2028-07-31"});
 const stage={id:"test-stage",name:"Lisbonne",position:0,arrival_date:trip.start_date,departure_date:trip.end_date,timezone:trip.timezone,currency:trip.currency};
 const events=[
- {id:"visit",day:trip.start_date,title:"Visite du musée",kind:"activity",local_time:"13:30",notes:"Entrée côté cour"},
+ {id:"visit",day:trip.start_date,title:"Visite du musée",kind:"activity",local_time:"13:30",notes:"Suggestion à confirmer · Wikidata (CC0). GPS : 40.721672, -73.99377. Tarif, disponibilité et horaires non vérifiés. Durées indicatives pour cette journée · 90 min de visite, 40 min de déplacements avec marges et 60 min de pause. Entrée côté cour"},
  {id:"transfer",day:trip.start_date,title:"Transfert depuis la gare",kind:"transport",local_time:"09:05:00"},
  {id:"market",day:"2027-04-16",title:"Marché du quartier",kind:"activity"},
  {id:"hotel",day:trip.start_date,end_day:trip.end_date,title:"Hôtel de test",kind:"hotel"}
@@ -88,6 +88,8 @@ const options=process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMI
  assert.deepEqual(await page.locator(".planning-timeline-row time").allTextContents(),["09:05","13:30"]);
  await page.getByText("Visite du musée",{exact:false}).first().click();
  await page.getByText("Entrée côté cour",{exact:true}).waitFor();
+ assert.equal(await page.locator(".planning-entry[open]").getByText(/GPS :|Durées indicatives/).count(),0);
+ await page.getByText(/Choisis une collection/).first().waitFor();
  await page.evaluate(()=>window.failBudget());
  await next.tap();
  assert.equal(await page.locator(".planning-day-counter").textContent(),"Jour 2 / 4");

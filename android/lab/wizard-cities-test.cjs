@@ -309,7 +309,7 @@ const fake={
   await waitForPage(()=>Boolean(window.testCreatedTrip));
   const saving=page.locator(".trip-saving");
   assert.deepEqual(await saving.boundingBox(),{x:0,y:0,...page.viewportSize()});
-  assert.match(await saving.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),/05-(jour|nuit)/);
+  assert.match(await saving.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),/05[.]png/);
   await page.evaluate(()=>{window.holdCreation=false;window.finishCreation()});
   await page.getByText(/Enregistrement simulé/).waitFor();
   assert.equal(await saving.count(),0);
@@ -843,6 +843,8 @@ const fake={
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
   const nightsFields=hotels.locator(".night-allocation input");
   await nightsFields.first().fill("1");
+  await nightsFields.last().fill("2");
+  assert.equal(await nightsFields.first().inputValue(),"3");
   if(!process.env.SPLIT_TEST)await hotels.getByText("Revenir à un seul hôtel",{exact:true}).click();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();

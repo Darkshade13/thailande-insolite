@@ -164,7 +164,7 @@ LabAuth.addReservation=async row=>{
   const nextDay=page.getByRole("button",{name:"Jour suivant",exact:true});
   await nextDay.click();
   const savedRoute=page.locator(".planning-day-untimed").filter({has:page.getByRole("heading",{name:"Parcours proposé · horaires à confirmer",exact:true})});
-  const persisted=savedRoute.locator(".planning-entry[data-kind=activity] summary");
+  const persisted=savedRoute.locator(".planning-entry[data-kind=activity] > summary");
   await persisted.first().waitFor();
   const savedOrder=await persisted.evaluateAll(rows=>rows.map(row=>
    [...row.childNodes].find(node=>node.nodeType===Node.TEXT_NODE).textContent));
