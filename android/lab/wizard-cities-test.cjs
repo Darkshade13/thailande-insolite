@@ -897,8 +897,26 @@ const fake={
    const pending=JSON.parse(localStorage.getItem("evasion-designer-pending-v1:test-account:"+payload.p_trip.p_id))||[];
    return {payload,pending,hotelActions:window.hotelActionsForDuration};
   });
-  await reviewFlorence({returnDay:28,beforeItinerary:()=>{window.fixtureSandboxDisabled=true}});
+  await reviewFlorence({returnDay:28,beforeItinerary:()=>{
+   window.fixtureSandboxDisabled=true;
+   const schedule=window.setTimeout, cancel=window.clearTimeout;
+   const deferred=new Map();
+   window.setTimeout=(callback,delay,...args)=>{
+    if(delay!==300)return schedule(callback,delay,...args);
+    const id=schedule(callback,30000,...args);
+    deferred.set(id,()=>callback(...args));
+    return id;
+   };
+   window.clearTimeout=id=>{deferred.delete(id);cancel(id)};
+   window.finishHotelPrefetch=()=>{
+    window.setTimeout=schedule;
+    window.clearTimeout=cancel;
+    for(const [id,callback] of deferred){cancel(id);callback()}
+   };
+  }});
   await hotels.getByText(/Le service de test LiteAPI est indisponible/).waitFor();
+  await page.evaluate(()=>window.finishHotelPrefetch());
+  assert.deepEqual(await page.evaluate(()=>window.hotelActionsForDuration),["sandbox-availability-status"]);
   const retry=hotels.getByRole("button",{name:"Actualiser la recherche",exact:true});
   assert.equal(await retry.count(),1);
   await retry.click();
