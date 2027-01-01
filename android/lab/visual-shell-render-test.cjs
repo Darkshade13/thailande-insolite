@@ -185,6 +185,24 @@ LabAuth.addReservation=async row=>{
    await tools.nth(i).tap();
    const back=page.getByRole("button",{name:/Retour à l’assistant/});
    await back.waitFor({timeout:3000});
+   if(i===3){
+    const prefs=page.locator(".trip-tastes");
+    await prefs.getByLabel("Rythme").selectOption("relaxed");
+    await prefs.getByRole("combobox",{name:"Confort",exact:true}).selectOption("premium");
+    await prefs.getByLabel("Priorité").selectOption("price");
+    await prefs.getByLabel("Nature",{exact:true}).check();
+    await prefs.getByRole("button",{name:"Enregistrer mes préférences"}).click();
+    await prefs.getByText("Préférences enregistrées sur cet appareil.").waitFor();
+    await back.tap();
+    await tools.nth(i).tap();
+    await check("preferences",".trip-tastes");
+    assert(await page.locator("#fxBubble").isHidden());
+    assert.deepEqual(await prefs.locator("select").evaluateAll(nodes=>nodes.map(n=>n.value)),["relaxed","premium","price"]);
+    assert(await prefs.getByLabel("Nature",{exact:true}).isChecked());
+    await prefs.getByRole("button",{name:/Rétablir les préférences/}).click();
+    assert.equal(await prefs.getByLabel("Rythme").inputValue(),"any");
+    assert.equal(await prefs.getByLabel("Nature",{exact:true}).isChecked(),false);
+   }
    if(i%2)await back.tap();else assert.equal(await androidBack(),true);
    assert(await tools.nth(i).evaluate(b=>b===document.activeElement));
   }

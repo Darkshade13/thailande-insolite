@@ -567,3 +567,13 @@ a.research-link::after{
 #onlinePanel .hotel-tile:not(.hotel-photo-ready){background:linear-gradient(transparent,#261326dd),url(scene-hotel.svg) center/cover}
 #onlinePanel .hotel-tile[data-scene=culture]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-culture.svg)}
 #onlinePanel .hotel-tile[data-scene=nature]:not(.hotel-photo-ready){background-image:linear-gradient(transparent,#261326dd),url(scene-nature.svg)}
+#onlinePanel .trip-tastes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#onlinePanel .trip-tastes :is(label,select,button,fieldset,p){margin:0;min-width:0}
+#onlinePanel .trip-tastes>label{display:grid;grid-template-columns:30% minmax(0,1fr);align-items:center;gap:6px;color:var(--ink)}
+#onlinePanel .trip-tastes fieldset{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0}
+#onlinePanel .trip-tastes legend{padding:10px 0;font-weight:650;color:var(--ink)}
+#onlinePanel .trip-tastes fieldset label{display:flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:16px;min-height:44px;background:var(--inner);font-size:14px;color:var(--ink)}
+#onlinePanel .trip-tastes input[type=checkbox]{appearance:auto;width:17px;height:17px;min-height:0;margin:0;accent-color:#722541}
+#onlinePanel .trip-tastes fieldset label:has(:checked){background:#f6d69e;color:#49182c;border-color:#bc8a45}
+#onlinePanel .trip-tastes [role=status]:empty{display:none}
+body:has(#onlinePanel .trip-tastes) #fxBubble{display:none!important}
