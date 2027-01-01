@@ -494,12 +494,17 @@ a.research-link::after{
 .night-allocation input{min-width:0}
 
 /* V21.1.27 — parcours et carnet */
-#onlinePanel .travel-reminder{border:1px solid var(--navaccent);background:var(--raised);padding:10px 14px}
-.travel-reminder summary{min-height:44px;align-content:center;color:var(--gold);font-weight:650}
-.travel-reminder fieldset{margin:12px 0;padding:8px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;border:1px solid var(--line);border-radius:12px;min-width:0}
-.travel-reminder :is(label,input){min-width:0;max-width:100%}
-.travel-reminder legend{font-weight:600}
-@media(max-width:375px){.travel-reminder fieldset{grid-template-columns:1fr}}
+#onlinePanel details.travel-reminder.panel{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;border-radius:16px}
+#onlinePanel details.travel-reminder>summary{display:list-item;min-height:48px;align-content:center;margin:0 -12px;padding:12px 14px;background:#69243e;color:#fff8eb;-webkit-text-fill-color:currentColor;border-radius:15px;font-weight:700;line-height:1.35}
+#onlinePanel details.travel-reminder[open]>summary{border-radius:15px 15px 0 0}
+#onlinePanel .travel-reminder fieldset{margin:14px 0;padding:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;border:0;min-width:0}
+#onlinePanel .travel-reminder :is(legend,label,p,small){background:transparent;color:var(--ink);-webkit-text-fill-color:currentColor;min-width:0;max-width:100%}
+#onlinePanel .travel-reminder legend{font-weight:700;color:var(--gold);line-height:1.35;padding:0 0 6px;overflow-wrap:anywhere}
+#onlinePanel .travel-reminder label{margin:0;font-size:14px}
+#onlinePanel .travel-reminder input{display:block;width:100%;min-width:0;max-width:100%;min-height:46px;margin:4px 0 0;padding:7px;background:var(--field);color:var(--ink);-webkit-text-fill-color:currentColor;border:1px solid var(--line)}
+#onlinePanel .travel-reminder[open]{padding-bottom:12px}
+body:has(#onlinePanel .travel-reminder[open]) #fxBubble{display:none!important}
+@media(max-width:375px){#onlinePanel .travel-reminder fieldset{grid-template-columns:1fr}}
 #onlinePanel .destination-proposals .city-bubble>summary{isolation:isolate;position:relative;overflow:hidden;border-radius:13px;min-height:110px;align-items:end;background:linear-gradient(140deg,#704357,#331e30);color:#fff8e9}
 .city-cover,.city-bubble>summary::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .city-bubble>summary::before{content:"";z-index:-1;background:linear-gradient(180deg,transparent 0%,#1d102755 28%,#21111df0 100%)}
@@ -536,9 +541,7 @@ a.research-link::after{
 :root[data-theme=dark] #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root[data-theme=dark] #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
 :root[data-theme=dark] #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#713047,#412037);border-top:2px solid #e8be80}
-:root[data-theme=dark] #onlinePanel :is(.travel-reminder,.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
-:root[data-theme=dark] #onlinePanel .travel-reminder[open]{background:var(--panel);color:var(--ink)}
-:root[data-theme=dark] #onlinePanel .travel-reminder:not([open]) summary{color:#452136}
+:root[data-theme=dark] #onlinePanel :is(.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
 :root[data-theme=dark] #onlinePanel :is(.choice-chips,.date-modes) button[aria-pressed=true]{background:#f1d5a5;color:#442135;border-color:#f1d5a5}
 :root[data-theme=dark] #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}
 :root[data-theme=dark] #onlinePanel :is(.editorial-heading>span,.home-greeting h2,.panel>h3){color:var(--gold)}
@@ -548,15 +551,11 @@ a.research-link::after{
 :root:not([data-theme]) #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root:not([data-theme]) #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
 :root:not([data-theme]) #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#713047,#412037);border-top:2px solid #e8be80}
-:root:not([data-theme]) #onlinePanel :is(.travel-reminder,.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
-:root:not([data-theme]) #onlinePanel .travel-reminder[open]{background:var(--panel);color:var(--ink)}
-:root:not([data-theme]) #onlinePanel .travel-reminder:not([open]) summary{color:#452136}
+:root:not([data-theme]) #onlinePanel :is(.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
 :root:not([data-theme]) #onlinePanel :is(.choice-chips,.date-modes) button[aria-pressed=true]{background:#f1d5a5;color:#442135;border-color:#f1d5a5}
 :root:not([data-theme]) #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}
 :root:not([data-theme]) #onlinePanel :is(.editorial-heading>span,.home-greeting h2,.panel>h3){color:var(--gold)}
 }
-#onlinePanel .travel-reminder:not([open]) summary{background:#f4dbae!important;color:#412033!important;border-radius:12px;padding:8px 12px}
-#onlinePanel .travel-reminder[open] :is(input,summary,legend,label){color:var(--ink)!important;background:var(--field);-webkit-text-fill-color:var(--ink)}
 #onlinePanel figure.place-art{display:block;width:100%;margin:8px 0;min-height:84px;border-radius:12px;overflow:hidden;background:#51243b url(scene-nature.svg) center/cover no-repeat}
 #onlinePanel figure.place-art[data-scene=culture]{background-image:url(scene-culture.svg)}
 #onlinePanel figure.place-art[data-scene=hotel]{background-image:url(scene-hotel.svg)}

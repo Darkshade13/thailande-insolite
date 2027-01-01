@@ -208,7 +208,25 @@ LabAuth.addReservation=async row=>{
   }
   await nav("Accueil");
   const times=page.locator(".travel-reminder");
+  async function checkTimesContrast(){
+   const ratios=await times.evaluate(el=>{
+    const luminance=color=>{
+     const [r,g,b]=color.match(/[\d.]+/g).slice(0,3).map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+     return .2126*r+.7152*g+.0722*b;
+    };
+    return [...el.querySelectorAll("summary,legend,label,input,p")].filter(n=>n.getClientRects().length).map(n=>{
+     let bg=n;
+     while(getComputedStyle(bg).backgroundColor==="rgba(0, 0, 0, 0)")bg=bg.parentElement;
+     const a=luminance(getComputedStyle(n).webkitTextFillColor),b=luminance(getComputedStyle(bg).backgroundColor);
+     return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+   });
+   assert(ratios[0]>=7&&ratios.every(v=>v>=4.5),JSON.stringify(ratios));
+  }
+  await checkTimesContrast();
   await times.locator("summary").click();
+  await checkTimesContrast();
+  assert(await page.locator("#fxBubble").isHidden());
   for(const field of await times.locator('input[type=text]').all())await field.fill("Europe/Paris");
   for(const [i,t] of ["07:00","10:00","15:00","19:00"].entries())await times.locator("input[type=time]").nth(i).fill(t);
   await times.getByText("Confirmer mes horaires",{exact:true}).click();
