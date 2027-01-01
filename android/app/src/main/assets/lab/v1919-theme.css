@@ -574,3 +574,12 @@ body:has(#onlinePanel .travel-reminder[open]) #fxBubble{display:none!important}
 #onlinePanel .trip-tastes fieldset label:has(:checked){background:#f6d69e;color:#49182c;border-color:#bc8a45}
 #onlinePanel .trip-tastes [role=status]:empty{display:none}
 body:has(#onlinePanel .trip-tastes) #fxBubble{display:none!important}
+.explorer-vector,.explorer-vector .maplibregl-canvas{position:absolute;inset:0;pointer-events:none}
+.explorer-vector .maplibregl-control-container,.map-empty .explorer-vector{display:none}
+.explorer-map-frame .explorer-map-canvas{position:relative;background:transparent}
+#onlinePanel .explorer-map-frame .explorer-map-credit{max-width:100%;text-align:right;background:#fffaf0f5;font:11px/1.35 system-ui;color:#442135;text-decoration:none}
+#onlinePanel .explorer-map-credit a{display:inline;color:#442135;text-decoration:underline;white-space:nowrap;font:inherit}
+#onlinePanel .explorer-map-state{bottom:42px}
+#onlinePanel .explorer-map-tools button{width:44px;min-height:44px;background:#482238;color:#ffe1a5}
+body:has(#onlinePanel .explorer-map-shell:not([hidden])) #fxBubble{display:none!important}
+#onlinePanel .explorer-map-state:not(:empty){border-radius:0 12px 12px 0;padding:6px 10px;background:#fffaf0f5;font-size:12px}
