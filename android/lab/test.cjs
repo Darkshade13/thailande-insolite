@@ -568,3 +568,24 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.equal(M.dailyProgramme(dpTrip,dpStages,dpLoop,[],"2027-04-18").ideas.some(x=>x.title==="Retour vers Tokyo"),false);
  console.log("PASS: one return transfer and contiguous hotel stays");
 }
+
+{
+ require("../app/src/main/assets/lab/practical.js");
+ const guides=(name,stages,profile)=>globalThis.LabPractical.guides(M,{destination:name},stages,profile);
+ for(const place of M.destinationCatalog){
+  const [g]=guides(place.name,[place]);
+  assert.equal(g.code,place.countryCode);
+  assert.equal(g.blocks.length,8);
+  assert.equal(g.blocks[7].title,"Depuis l’aéroport");
+  assert(!g.blocks[7].lines[0].startsWith("Vérifier le terminal"));
+  assert(g.blocks[6].lines.length<=3&&!g.blocks[6].lines.includes("Fiche locale à compléter."));
+  const lines=g.blocks.flatMap(x=>x.lines);
+  assert.equal(new Set(lines).size,lines.length);
+  assert.match(g.url,/^https:\/\/(www\.diplomatie\.gouv\.fr|france-visas\.gouv\.fr)\//);
+ }
+ assert.equal(guides("Japon",[])[0].blocks.length,7);
+ assert.equal(guides("Tokyo",[{name:"Tokyo"}],{destination_mode:"known",requested_destinations:["Japon"]})[0].blocks.length,7);
+ const circuit=guides("Lisbonne",["Lisbonne","Séville","Porto"].map(name=>({name})));
+ assert.deepEqual(circuit.map(x=>[x.code,x.blocks.length]),[["PT",7],["ES",7]]);
+ console.log("PASS: country, city, airport and multi-country practical guides");
+}

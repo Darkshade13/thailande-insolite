@@ -326,7 +326,35 @@
    search.oninput=draw;statusFilter.onchange=draw;draw();message.remove();
   }catch(e){if(turn===version)message.textContent="Transports indisponibles."}
  }
- function showPractical(row){++version;onlinePanel.replaceChildren();tripHeader(row,"Infos pratiques");const p=make("section");p.className="panel";p.append(make("h3",row.destination),make("p","Devise : "+(row.currency||"À préciser")),make("p","Fuseau : "+(row.timezone||"À préciser")),button("Profil du voyage",()=>showPreferences(row)),button("Diagnostic et points à vérifier",()=>showTripAudit(row)),button("Préparer les documents",()=>showVault(row,"documents")));onlinePanel.append(p)}
+ async function showPractical(row){
+  const turn=++version;
+  onlinePanel.replaceChildren();tripHeader(row,"Infos pratiques");
+  const notice=status(onlinePanel,"Chargement…");
+  const [stages,profile]=await Promise.all([auth.destinations(row.id).catch(()=>null),tripPreferences(row.id).catch(()=>null)]);
+  if(turn!==version||!auth.connected()||activeTrip?.id!==row.id)return;
+  const guides=LabPractical.guides(M,row,stages||[],profile);
+  notice.textContent=(stages?"":"Étapes indisponibles. ")+"Formalités selon ton passeport et ton transit. Vérifie la fiche officielle avant le départ.";
+  const nav=make("nav");nav.className="guide-nav";nav.setAttribute("aria-label","Pays du voyage");
+  if(guides.length>1)onlinePanel.append(nav);
+  for(const guide of guides){
+   const section=make("section"),title=make("h2",guide.city&&guide.city!==guide.name?guide.city+" · "+guide.name:guide.name);
+   section.className="panel country-guide";title.tabIndex=-1;
+   nav.append(button(guide.name,()=>{title.focus({preventScroll:true});section.scrollIntoView({block:"start"})}));
+   section.append(title);
+   guide.blocks.forEach(({title,lines},index)=>{
+    const block=make("section"),heading=make("h3",title);
+    if(index===0)externalLink(heading,"Site officiel",guide.url);
+    block.append(heading);
+    for(const line of lines)block.append(make("p",line));
+    section.append(block);
+   });
+   onlinePanel.append(section);
+  }
+  const shortcuts=make("details");shortcuts.className="panel";
+  shortcuts.append(make("summary","Préparer mon voyage"),button("Profil du voyage",()=>showPreferences(row)),button("Diagnostic et points à vérifier",()=>showTripAudit(row)),button("Préparer les documents",()=>showVault(row,"documents")));
+  onlinePanel.append(shortcuts);
+ }
+
  function showDocuments(row){if(!auth.connected()||activeTrip?.id!==row.id)return;const turn=++version;onlinePanel.replaceChildren();tripHeader(row,"Mes documents");LabDocuments.show(onlinePanel,row.id,auth,()=>turn===version&&auth.connected()&&activeTrip?.id===row.id)}
  async function showVault(row,view="all",tool=""){if(view==="documents"){showDocuments(row);return}if(!auth.connected()||activeTrip?.id!==row.id)return;const turn=++version;onlinePanel.replaceChildren();tripHeader(row,view==="documents"?"Mes documents":view==="checklist"?"Checklist":"Carnet local",tool);const key=LabVault.scope(auth.localAccountId(),row.id);if(!key){onlinePanel.append(make("p","Carnet indisponible pour cette session."));return}let secret=LabSecureAccess.forAccount(auth.localAccountId());if(!secret){const gate=make("section");gate.className="panel";gate.append(make("h3","Protéger la copie locale"),make("p","Utilise l’empreinte ou le verrouillage du téléphone. Aucun mot de passe supplémentaire."));const activate=button("Activer l’accès protégé",async()=>{activate.disabled=true;try{await LabSecureAccess.enroll(auth);if(turn===version&&auth.connected())showVault(row,view,tool)}catch(e){if(turn===version)status(gate,e.message)}finally{activate.disabled=false}});gate.append(activate);onlinePanel.append(gate);return}LabVaultUI.show(onlinePanel,key,{secureSecret:secret,view,online:true,current:()=>turn===version&&auth.connected()&&activeTrip?.id===row.id,back:()=>tool?showTools(row,tool):showTripHome(row),snapshot:async()=>{const [stages,data,expenses]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id),auth.tripBudget(row.id)]);return {savedAt:new Date().toISOString(),trip:{title:row.title,destination:row.destination,start_date:row.start_date,end_date:row.end_date},stages:stages.map(s=>({id:s.id,name:s.name,arrival_date:s.arrival_date,departure_date:s.departure_date})),events:data.events.map(e=>({id:e.id,title:e.title,kind:e.kind,day:e.day,end_day:e.end_day,local_time:e.local_time,confidence:e.confidence,notes:e.notes})),expenses:expenses.map(e=>({title:e.title,amount:e.amount,currency:e.currency,paid_amount:e.paid_amount}))}}})}
  async function logout(message){if(busy)return;busy=true;stopTimer();++version;onlinePanel.replaceChildren();screen("access");section.replaceChildren();status(section,"Déconnexion…");try{await LabSecureAccess.deactivate();const ok=await auth.signOut();login(message||(ok?"Déconnecté.":"Déconnecté localement ; révocation serveur non confirmée."))}finally{busy=false}}

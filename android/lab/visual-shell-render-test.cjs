@@ -244,6 +244,13 @@ LabAuth.addReservation=async row=>{
   await tripReturn.focus();
   await tripReturn.press("Enter");
   await tripCard.click();
+  // Verify destination-specific practical information.
+  await more("Infos pratiques");
+  await check("infos",".country-guide");
+  const guide=page.locator(".country-guide");
+  assert.deepEqual(await guide.locator("h3").evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent)),["Entrée","Urgences","Argent","Prise","Sur place","À ne pas faire","Spécial Portugal","Depuis l’aéroport"]);
+  assert((await guide.innerText()).includes("LIS"));
+  assert((await guide.locator("a").getAttribute("href")).endsWith("/portugal/"));
   await nav("Hôtels");await check("hotels",".hotel-tile");
   const hotelTitle=await page.locator(".hotel-header h1").boundingBox(),addHotel=await page.locator(".hotel-add").boundingBox();
   assert(addHotel.x>=hotelTitle.x+hotelTitle.width&&addHotel.height>=44);
