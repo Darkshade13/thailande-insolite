@@ -1,0 +1,31 @@
+/* Only the current theme's image is requested. */
+[data-wait]::before{
+ content:"";display:block;width:min(144px,100%);aspect-ratio:420/260;
+ background:var(--ev-wait-day) center/contain no-repeat;margin:4px auto 8px;border-radius:12px;
+}
+figure [data-wait]::before{width:min(94px,100%)}
+:root[data-motion] body>header>img{content:var(--ev-wait-day);height:54px;object-fit:contain;object-position:left center}
+:root[data-theme=dark] [data-wait]::before{background-image:var(--ev-wait-night)}
+:root[data-theme=dark][data-motion] body>header>img{content:var(--ev-wait-night)}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme]) [data-wait]::before{background-image:var(--ev-wait-night)}
+ :root:not([data-theme])[data-motion] body>header>img{content:var(--ev-wait-night)}
+}
+@media(prefers-reduced-motion:reduce){
+ [data-wait]::before{background:none!important;width:16px;aspect-ratio:1;border:3px solid #ddb779;border-top-color:var(--ink);border-radius:50%}
+ :root[data-motion] body>header>img{content:normal!important}
+}
+[data-wait="01"],[data-motion="01"]{--ev-wait-day:url(animations/01-jour.gif);--ev-wait-night:url(animations/01-nuit.gif)}
+[data-wait="02"],[data-motion="02"]{--ev-wait-day:url(animations/02-jour.gif);--ev-wait-night:url(animations/02-nuit.gif)}
+[data-wait="03"],[data-motion="03"]{--ev-wait-day:url(animations/03-jour.gif);--ev-wait-night:url(animations/03-nuit.gif)}
+[data-wait="04"],[data-motion="04"]{--ev-wait-day:url(animations/04-jour.gif);--ev-wait-night:url(animations/04-nuit.gif)}
+[data-wait="05"],[data-motion="05"]{--ev-wait-day:url(animations/05-jour.gif);--ev-wait-night:url(animations/05-nuit.gif)}
+[data-wait="06"],[data-motion="06"]{--ev-wait-day:url(animations/06-jour.gif);--ev-wait-night:url(animations/06-nuit.gif)}
+[data-wait="07"],[data-motion="07"]{--ev-wait-day:url(animations/07-jour.gif);--ev-wait-night:url(animations/07-nuit.gif)}
+[data-wait="08"],[data-motion="08"]{--ev-wait-day:url(animations/08-jour.gif);--ev-wait-night:url(animations/08-nuit.gif)}
+[data-wait="09"],[data-motion="09"]{--ev-wait-day:url(animations/09-jour.gif);--ev-wait-night:url(animations/09-nuit.gif)}
+[data-wait="10"],[data-motion="10"]{--ev-wait-day:url(animations/10-jour.gif);--ev-wait-night:url(animations/10-nuit.gif)}
+[data-wait="11"],[data-motion="11"]{--ev-wait-day:url(animations/11-jour.gif);--ev-wait-night:url(animations/11-nuit.gif)}
+[data-wait="12"],[data-motion="12"]{--ev-wait-day:url(animations/12-jour.gif);--ev-wait-night:url(animations/12-nuit.gif)}
+[data-wait="13"],[data-motion="13"]{--ev-wait-day:url(animations/13-jour.gif);--ev-wait-night:url(animations/13-nuit.gif)}
+[data-wait="14"],[data-motion="14"]{--ev-wait-day:url(animations/14-jour.gif);--ev-wait-night:url(animations/14-nuit.gif)}

@@ -477,6 +477,3 @@ a.research-link::after{
 .night-allocation small{display:block;margin:6px 0}
 #onlinePanel .night-allocation label{display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center}
 .night-allocation input{min-width:0}
-.ev-loading::before{content:"";display:inline-block;width:19px;height:19px;vertical-align:middle;margin-right:9px;border-radius:50%;border:3px solid #ddb779;border-top-color:var(--ink);animation:ev-wait .85s linear infinite}
-@keyframes ev-wait{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.ev-loading::before{animation:none}}

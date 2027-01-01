@@ -1,0 +1,44 @@
+"use strict";
+(()=>{
+ const root=document.documentElement;
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+ let timer;
+ function header(id,ms){
+  clearTimeout(timer);
+  if(reduced.matches)return;
+  root.dataset.motion=id;
+  timer=setTimeout(()=>delete root.dataset.motion,ms);
+ }
+ header("14",2200);
+ const rules=[
+  [/photograph|photo/i,"09"],[/itinéraire|trajet|départ|calcul du/i,"08"],
+  [/carnet protégé|^Ouverture hors connexion/i,"11"],[/lecture des données|synchronisation/i,"12"],
+  [/déconnexion|réseau/i,"13"],[/^Connexion/i,"01"],
+  [/avis officiel|vérification du compte/i,"02"],[/ville|destination|escale/i,"03"],
+  [/hébergement|chambre|disponibilit|marge de 3 jours/i,"04"],
+  [/enregistrement|intégration de tes choix|ajout au planning/i,"05"],
+  [/activit|lieux|préparation en cours/i,"06"]
+ ];
+ function refresh(el){
+  if(!el||!el.matches("p,small,span,div,section,output,[role=status]"))return;
+  const label=el.firstChild?.nodeType===3?el.firstChild.textContent.trim():"";
+  const waiting=el.classList.contains("ev-loading")||(/…$/.test(label)&&/^(Chargement|Recherche|Calcul|Lecture|Ouverture|Vérification|Identification|Consultation|Enregistrement|Préparation|Connexion|Déconnexion|Synchronisation|Ajout|Évasion prépare|Voyage créé)/i.test(label));
+  if(waiting)el.dataset.wait=rules.find(([re])=>re.test(label))?.[1]||"07";
+  else delete el.dataset.wait;
+ }
+ const watch="p,small,span,output,[role=status],.ev-loading,.trip-library,.wizard-label";
+ let step="";
+ new MutationObserver(records=>{
+  for(const record of records){
+   refresh(record.target.nodeType===3?record.target.parentElement:record.target);
+   for(const node of record.addedNodes){
+    if(node.nodeType!==1)continue;
+    refresh(node);
+    node.querySelectorAll(watch).forEach(refresh);
+    if(node.matches(".wizard-label")&&node.textContent!==step){
+     step=node.textContent;header("10",1100);
+    }
+   }
+  }
+ }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["class"]});
+})();

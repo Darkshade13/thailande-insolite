@@ -53,3 +53,4 @@ Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactil
 21.1.23 — Corriger les deux filtres de création V21. Vérifier les enregistrements V20 et V21 avec les données du parcours et la mise à jour depuis la base V21.1.22.
 21.1.24 — Étapes cliquables, villes sur deux colonnes, comparaison d’hôtels par étape, budget repliable et chargement anticipé du statut LiteAPI.
 21.1.25 — Pays, trajets, hébergements et compte
+21.1.26 — Animations jour et nuit, séjours répartis, titres et transferts
