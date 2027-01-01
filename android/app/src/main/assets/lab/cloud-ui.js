@@ -1357,13 +1357,15 @@
    return session.ready??=auth.hotelSandbox?.({action:action("availability-status")}).catch(()=>null);
   }
   const maxStageNights=30;
+  let capabilityTimer;
   if(stageRequests.every(r=>M.validDate(r.checkin)&&M.validDate(r.checkout)&&M.geoPoint(r)&&
     (!sandbox||M.days(r.checkin,r.checkout)<=maxStageNights))&&(!sandbox||sandboxDatesCovered())){
-   setTimeout(()=>{if(!opened&&guard()&&section.isConnected)void capabilityCheck()},300);
+   capabilityTimer=setTimeout(()=>{if(!opened&&guard()&&section.isConnected)void capabilityCheck()},300);
   }
   async function open(){
    if(opened||!guard())return;
    opened=true;
+   clearTimeout(capabilityTimer);
    if(stageRequests.some(stage=>!M.validDate(stage.checkin)||!M.validDate(stage.checkout))){
     message.textContent="La disponibilité des hôtels sera recherchée quand le séjour aura des dates précises.";
     showDocumentedFallback();
