@@ -42,3 +42,13 @@ body>button#launch-screen{
 @media(prefers-color-scheme:dark){
  :root:not([data-theme]) #launch-screen{background-color:#251923;background-image:var(--ev-wait-night)}
 }
+
+/* Only sustained accommodation and activity searches need the larger format. */
+@media(prefers-reduced-motion:no-preference){
+ .ev-loading:is([data-wait="04"],[data-wait="06"])::before{
+  animation:expand-search 180ms ease-out 800ms forwards;
+ }
+ @keyframes expand-search{
+  to{width:min(300px,100%,48vh)}
+ }
+}

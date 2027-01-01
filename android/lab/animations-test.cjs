@@ -42,6 +42,17 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   }
   await icon.evaluate(e=>e.textContent="Calcul du trajet en arrière-plan…");
   assert.equal(await icon.getAttribute("data-wait"),"08");
+  await page.setViewportSize({width:360,height:800});
+  const width=()=>icon.evaluate(e=>parseFloat(getComputedStyle(e,"::before").width));
+  assert.equal(await width(),144);
+  for(const label of ["Évasion prépare les activités…","Recherche d’hébergements documentés…"]){
+   await icon.evaluate((e,label)=>{e.classList.add("ev-loading");e.textContent=label},label);
+   assert.equal(await width(),144);
+   await icon.evaluate(async e=>{await Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))});
+   assert(await width()>200&&await width()<=300);
+   await icon.evaluate(e=>{e.classList.remove("ev-loading");e.textContent="Chargement…"});
+   assert.equal(await width(),144);
+  }
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await icon.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),"none");
   await icon.evaluate(e=>e.textContent="Terminé");
