@@ -176,6 +176,14 @@ LabAuth.addReservation=async row=>{
   await tripReturn.tap();
   await tripCard.click();
   await checkHome();
+  const times=page.locator(".travel-reminder");
+  await times.locator("summary").click();
+  for(const field of await times.locator('input[type=text]').all())await field.fill("Europe/Paris");
+  for(const [i,t] of ["07:00","10:00","15:00","19:00"].entries())await times.locator("input[type=time]").nth(i).fill(t);
+  await times.getByText("Confirmer mes horaires",{exact:true}).click();
+  await times.getByText(/Horaires enregistrés/).waitFor({timeout:4000});
+  await check("horaires",".travel-reminder");
+  await times.locator("summary").click();
   await page.locator("#fxBubble").click();
   await check("convertisseur","#fxDialog[open]");
   assert.equal(await page.locator("#fxDialog .fx-amounts input").count(),2);

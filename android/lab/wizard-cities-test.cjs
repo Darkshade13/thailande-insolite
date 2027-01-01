@@ -208,9 +208,8 @@ const fake={
   await budget.press("Tab");
   await page.locator(".itinerary-budget-allocation").getByText(/Budget indiqué.*2.*500/).waitFor();
   const proposeRoute=page.getByRole("button",{name:"Proposer le meilleur itinéraire",exact:true});
-  assert(await proposeRoute.isVisible());
+  assert.equal(await proposeRoute.count(),0);
   assert.equal(await page.getByRole("button",{name:/^(Monter|Descendre) /}).count(),0);
-  await proposeRoute.click();
   await page.getByText(/Ordre proposé .* de trajets estimés/).waitFor();
   assert.deepEqual(await timeline.allTextContents(),["Bogotá","Cali","Popayán"]);
   const duration=page.getByLabel("Trajet depuis Bogotá (minutes, facultatif)");
@@ -269,6 +268,7 @@ const fake={
   await waitForPage(previous=>scrollY>previous,beforeScroll);
   assert.deepEqual(await timeline.allTextContents(),originalOrder);
 
+  await page.waitForTimeout(500); // Laisser finir le défilement inertiel avant de saisir la poignée.
   await firstRow.evaluate(row=>row.scrollIntoView({block:"center"}));
   const draggable=center(await firstRow.locator(".route-stage-grip").boundingBox());
   const beforeAutoScroll=await page.evaluate(()=>scrollY);
@@ -624,7 +624,8 @@ const fake={
   const tileA=await tokyoCard.boundingBox(),tileB=await alicanteCard.boundingBox();
   assert(Math.abs(tileA.y-tileB.y)<2&&tileA.x!==tileB.x,"two city columns");
 
-  assert.equal(await tokyoCard.locator("img").count(),0);
+  await tokyoCard.scrollIntoViewIfNeeded();
+  await tokyoCard.locator(".city-cover").waitFor();
   assert(!await tokyoSummary.isVisible());
   await tokyoCard.locator(".city-bubble > summary").click();
   assert((await tokyoCard.boundingBox()).width>tileA.width*1.7);
@@ -825,11 +826,20 @@ const fake={
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),5);
   await hotels.getByRole("button",{name:"Montrer plus d’hôtels",exact:true}).click();
   assert.equal(await hotels.locator(".verified-hotel-card:visible").count(),8);
-  const compare=hotels.locator(".hotel-compare-choice");
-  await compare.nth(1).click();await compare.nth(2).click();
-  assert.equal(await hotels.locator(".hotel-compare div").count(),2);
+  if(process.env.VISUAL_QA_DIR){
+   for(const [name,selector] of [["hotels-step",".hotel-rail"],["activities-step",".designer-programme"]]){
+    await page.locator(selector).first().evaluate(el=>el.scrollIntoView({block:"start"}));
+    await page.screenshot({path:path.join(process.env.VISUAL_QA_DIR,name+".png")});
+   }
+  }
+  if(!process.env.SPLIT_TEST){
+   const compare=hotels.locator(".hotel-compare-choice");
+   await compare.nth(1).click();await compare.nth(2).click();
+   assert.equal(await hotels.locator(".hotel-compare div").count(),2);
+  }
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),1);
-  await hotels.getByText("Répartir mes nuits entre ces hôtels",{exact:true}).click();
+  if(process.env.SPLIT_TEST)await hotels.getByRole("button",{name:"Ajouter au séjour",exact:true}).first().click();
+  else await hotels.getByText("Répartir mes nuits entre ces hôtels",{exact:true}).click();
   assert.equal(await hotels.getByRole("button",{name:"Hôtel retenu",exact:true}).count(),0);
   const nightsFields=hotels.locator(".night-allocation input");
   await nightsFields.first().fill("1");
@@ -1114,16 +1124,9 @@ const fake={
   const transport=await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent();
   const hotelBefore=await itineraryEstimate.locator(".itinerary-budget-lines p").filter({hasText:/^Hébergement/}).textContent();
   const flights=page.locator(".itinerary-flight-dates");
-  await flights.getByText("Dates et heures de l’aller et du retour",{exact:true}).click();
-  for(const [name,value] of [
-   ["Départ de Toulouse","2027-05-10"],["Heure locale · Départ de Toulouse","19:00"],
-   ["Arrivée à Tokyo","2027-05-11"],["Heure locale · Arrivée à Tokyo","18:00"],
-   ["Départ de Tokyo","2027-05-19"],["Heure locale · Départ de Tokyo","23:00"],
-   ["Arrivée à Toulouse","2027-05-20"],["Heure locale · Arrivée à Toulouse","07:00"]
-  ])await flights.getByLabel(name,{exact:true}).fill(value);
-  await flights.getByRole("button",{name:"Confirmer les dates locales",exact:true}).click();
+  assert.equal(await flights.count(),0);
   await nights.getByRole("heading",{name:"Nuits d’hôtel à prévoir · 8"}).waitFor();
-  assert.equal(await nights.getByText(/Trajet de nuit/).count(),2);
+  assert.equal(await nights.getByText(/Trajet de nuit/).count(),0);
   assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines p").first().textContent(),transport);
   assert.equal(await itineraryEstimate.locator(".itinerary-budget-lines p").filter({hasText:/^Hébergement/}).textContent(),hotelBefore);
   await itineraryEstimate.getByText(/Budget retenu.*2.*900/).waitFor();
@@ -1152,7 +1155,7 @@ const fake={
   assert.deepEqual(airborne.request.stages.map(stage=>[stage.checkin,stage.checkout]),[["2027-05-11","2027-05-19"]]);
   const hotel=airborne.pending.find(x=>x.p_kind==="hotel");
   assert.deepEqual([hotel.p_day,hotel.p_end_day,hotel.p_confirmed,hotel.p_expense],["2027-05-11","2027-05-19",false,null]);
-  console.log("PASS: confirmed local dates exclude both flight nights from the hotel quote, budget and trip draft.");
+  console.log("PASS: estimated local dates exclude both flight nights from the hotel quote, budget and trip draft.");
   await reviewFlorence({returnDay:20,beforeItinerary:()=>{
    LabAuth.discoverExperiences=()=>new Promise(()=>{});
   }});
