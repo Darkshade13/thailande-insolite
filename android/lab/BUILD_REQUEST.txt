@@ -55,3 +55,4 @@ Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactil
 21.1.25 — Pays, trajets, hébergements et compte
 21.1.26 — Animations jour et nuit, séjours répartis, titres et transferts
 21.1.27 — Séjours multi-hôtels, itinéraire automatique, horaires sur l’accueil et thème prune et or
+21.1.27 — Vérification du nouveau fond prune et des contrastes
