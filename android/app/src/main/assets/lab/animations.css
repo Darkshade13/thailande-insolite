@@ -29,3 +29,16 @@ figure [data-wait]::before{width:min(94px,100%)}
 [data-wait="12"],[data-motion="12"]{--ev-wait-day:url(animations/12-jour.gif);--ev-wait-night:url(animations/12-nuit.gif)}
 [data-wait="13"],[data-motion="13"]{--ev-wait-day:url(animations/13-jour.gif);--ev-wait-night:url(animations/13-nuit.gif)}
 [data-wait="14"],[data-motion="14"]{--ev-wait-day:url(animations/14-jour.gif);--ev-wait-night:url(animations/14-nuit.gif)}
+
+/* Extend the GIF's canvas colour across the full WebView. */
+body>button#launch-screen{
+ position:fixed;inset:0;z-index:2147483647;display:block;
+ width:100%;height:100%;max-width:none;max-height:none;
+ margin:0!important;padding:0;border:0;border-radius:0;box-shadow:none;
+ background:#f3eadc var(--ev-wait-day) center/contain no-repeat;
+ touch-action:manipulation;transform:none;
+}
+:root[data-theme=dark] #launch-screen{background-color:#251923;background-image:var(--ev-wait-night)}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme]) #launch-screen{background-color:#251923;background-image:var(--ev-wait-night)}
+}

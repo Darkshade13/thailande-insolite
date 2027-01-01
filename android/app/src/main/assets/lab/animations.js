@@ -9,7 +9,23 @@
   root.dataset.motion=id;
   timer=setTimeout(()=>delete root.dataset.motion,ms);
  }
- header("14",2200);
+ // One complete Cœur or loop, independent of the navigation logo.
+ if(!reduced.matches){
+  const splash=document.createElement("button");
+  splash.type="button";
+  splash.id="launch-screen";
+  splash.dataset.motion="14";
+  splash.setAttribute("aria-label","Passer l’animation de démarrage");
+  document.body.prepend(splash);
+  const timeout=setTimeout(close,4000);
+  function close(){
+   clearTimeout(timeout);
+   reduced.removeEventListener("change",close);
+   splash.remove();
+  }
+  splash.addEventListener("click",close);
+  reduced.addEventListener("change",close);
+ }
  const rules=[
   [/photograph|photo/i,"09"],[/itinéraire|trajet|départ|calcul du/i,"08"],
   [/carnet protégé|^Ouverture hors connexion/i,"11"],[/lecture des données|synchronisation/i,"12"],

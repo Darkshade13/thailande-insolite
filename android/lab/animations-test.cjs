@@ -11,6 +11,19 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
    return route.fulfill({path:file});
   });
   await page.goto(base);
+  const splash=page.locator("#launch-screen");
+  for(const [width,height,theme,mode] of [[360,800,"light","jour"],[800,360,"dark","nuit"]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+   assert.deepEqual(await splash.boundingBox(),{x:0,y:0,width,height});
+   assert((await splash.evaluate(e=>getComputedStyle(e).backgroundImage)).includes("14-"+mode+".gif"));
+   assert.equal(await page.locator("html").getAttribute("data-motion"),null);
+  }
+  await splash.click();
+  assert.equal(await splash.count(),0);
+  await page.reload();
+  await splash.waitFor();
+  await splash.waitFor({state:"detached",timeout:6000});
   const outcomes=await page.evaluate(async()=>{
    const ids=Array.from({length:14},(_,i)=>String(i+1).padStart(2,"0"));
    const result=[];
@@ -33,6 +46,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
   assert.equal(await icon.evaluate(e=>getComputedStyle(e,"::before").backgroundImage),"none");
   await icon.evaluate(e=>e.textContent="Terminé");
   assert.equal(await icon.getAttribute("data-wait"),null);
-  console.log("PASS: 28 GIFs, day/night, routing, reduced motion and cleanup");
+  await page.reload();
+  assert.equal(await splash.count(),0);
+  console.log("PASS: fullscreen startup, skip, timeout, 28 GIFs, day/night, routing, reduced motion and cleanup");
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
