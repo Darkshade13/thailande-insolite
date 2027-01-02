@@ -58,3 +58,4 @@ Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactil
 21.1.27 — Vérification du nouveau fond prune et des contrastes
 21.1.28 — Animations transparentes, assistant, préférences, hôtels et activités
 21.1.29 — Trajets automatiques, infos pratiques, carte Liberty, horaires et photos des hôtels
+21.1.29 — Test de carte compatible avec la politique de sécurité WebView
