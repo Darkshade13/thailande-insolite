@@ -637,30 +637,52 @@
    const info=Object.values(result.query?.pages||{})[0]?.imageinfo?.[0];
    const clean=k=>String(info?.extmetadata?.[k]?.value||"").replace(/<[^>]*>/g,"").trim().slice(0,180);
    const author=clean("Artist"),license=clean("LicenseShortName");
-   if(!author||!license||!/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/[^/?#]+\/[^/?#]+\.(jpe?g|webp)$/i.test(info?.thumburl))continue;
+   if(!author||!license)continue;
+   let thumb;
+   try{thumb=new URL(info.thumburl)}catch{continue}
+   if(!/^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/thumb\/[a-f0-9]\/[a-f0-9]{2}\/[^/?#]+\/[^/?#]+\.(jpe?g|webp)$/i.test(thumb.origin+thumb.pathname)||
+    thumb.username||thumb.password||thumb.hash||[...thumb.searchParams.keys()].some(k=>!["utm_source","utm_campaign","utm_content"].includes(k)))continue;
+   thumb.search="";
    if(/engraving|illustration|drawing|lithograph|painting|sketch|gravure|dessin/i.test(clean("Categories")+" "+clean("ImageDescription")))continue;
-   return {urls:[info.thumburl],source:author+" · "+license+" · Wikimedia Commons · "+file,file};
+   return {urls:[thumb.href],source:author+" · "+license+" · Wikimedia Commons · "+file,file};
   }
   return null;
  }
  function hotelRecord(e){return {id:"hotel-"+e.id}}
- function hotelPhotoLoader(row,stages,data){
-  const searches=new Map(),pictures=new Map();let profile;
+ async function hotelSourceId(source){
+  const direct=source?.match(/^https:\/\/www\.wikidata\.org\/wiki\/(Q[1-9][0-9]*)$/);
+  if(direct)return direct[1];
+  const article=source?.match(/^https:\/\/(fr|en)\.wikipedia\.org\/\?curid=([0-9]+)$/);
+  if(article){
+   const raw=await hotelWikiRequest(article[1]+".wikipedia.org",{action:"query",prop:"pageprops",pageids:article[2],ppprop:"wikibase_item"});
+   return raw.query?.pages?.[article[2]]?.pageprops?.wikibase_item;
+  }
+  const osm=source?.match(/^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/([0-9]+)$/);
+  if(osm){
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000);
+   try{
+    const response=await fetch("https://api.openstreetmap.org/api/0.6/"+osm[1]+"/"+osm[2]+".json",{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:controller.signal});
+    if(!response.ok)return;
+    const element=(await response.json()).elements?.[0];
+    if(element?.type===osm[1]&&String(element.id)===osm[2])return element.tags?.wikidata;
+   }finally{clearTimeout(timeout)}
+  }
+ }
+ function hotelPhotoLoader(row,stages,data,profile){
+  const searches=new Map(),pictures=new Map();
   async function resolve(e){
-   let source=data.sources.find(s=>s.id===e.source_id)?.url;
-   if(!source){
+   const source=data.sources.find(s=>s.id===e.source_id)?.url;
+   let id=await hotelSourceId(source).catch(()=>null);
+   if(!/^Q[1-9][0-9]*$/.test(id)){
     const stage=stages.find(s=>s.id===e.destination_id);
     if(!stage)return null;
-    profile??=auth.getPreferences(row.id).catch(()=>null);
-    const loc=savedStageLocation(stage,await profile);
+    const loc=savedStageLocation(stage,profile);
     if(!loc||!auth.discoverWikidataHotels)return null;
     if(!searches.has(stage.id))searches.set(stage.id,auth.discoverWikidataHotels(loc.latitude,loc.longitude,"fr"));
     const matches=M.normalizeWikidataHotels(await searches.get(stage.id),loc).filter(x=>M.searchText(x.title)===M.searchText(e.title));
     if(matches.length!==1)return null;
-    source=matches[0].sourceUrl;
+    id=matches[0].sourceUrl.split("/").pop();
    }
-   const id=source.match(/^https:\/\/www\.wikidata\.org\/wiki\/(Q[1-9][0-9]*)$/)?.[1];
-   if(!id)return null;
    if(!pictures.has(id))pictures.set(id,wikidataHotelPhoto(id));
    return pictures.get(id);
   }
@@ -672,7 +694,11 @@
     for(const url of ref?.urls||[]){
      if(!img.isConnected)return false;
      img.src=url;
-     try{await img.decode();if(img.naturalWidth>=160&&img.naturalHeight>=100){ready(ref);return true}}catch{}
+     let timer;
+     try{
+      await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,8000)})]);
+      if(img.naturalWidth>=160&&img.naturalHeight>=100){ready(ref);return true}
+     }catch{}finally{clearTimeout(timer)}
     }
     return false;
    }
@@ -685,11 +711,17 @@
   };
  }
  function hotelPicturesKey(id){return "evasion-hotel-pictures:"+auth.localAccountId()+":"+id}
- function hotelPicture(row,e){
+ function storedHotel(row,e){
   try{
    const pictures=JSON.parse(localStorage.getItem(hotelPicturesKey(row.id))||"[]");
-   const url=M.hotelProviderPhoto(pictures.find(x=>x.title===e.title&&x.stage===e.destination_id)?.url);
-   if(url)return {source:"LiteAPI",urls:[url]};
+   return pictures.find(x=>x.title===e.title&&x.stage===e.destination_id&&(!x.event||x.event===e.id));
+  }catch{return null}
+ }
+ function hotelPicture(row,e){
+  try{
+   const item=storedHotel(row,e);
+   const urls=(item?.urls||[item?.url]).map(M.hotelProviderPhoto).filter(Boolean).slice(0,8);
+   if(urls.length)return {source:"LiteAPI",urls};
   }catch{}
   return M.hotelPhotoReference(e.title);
  }
@@ -713,16 +745,54 @@
   const turn=++version;onlinePanel.replaceChildren();tripHeader(row,"Hôtels");const add=button("+ Ajouter",()=>showReservation(row,undefined,{kind:"hotel-prefill"}));add.className="primary hotel-add";
   const header=make("div");header.className="hotel-header";
   header.append(onlinePanel.lastElementChild,add);onlinePanel.append(header);
-  savedHotelChoices(row);const note=status(onlinePanel,"Chargement…");try{const [stages,data,expenses]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id),auth.tripBudget(row.id)]);if(turn!==version||!auth.connected())return;const hotelImage=hotelPhotoLoader(row,stages,data);const hotels=data.events.filter(e=>e.kind==="hotel").sort((a,b)=>(a.day||"9999").localeCompare(b.day||"9999")),filters=make("div"),search=make("input"),filter=make("select"),grid=make("div");filters.className="hotel-search";search.type="search";search.placeholder="Rechercher…";search.setAttribute("aria-label","Rechercher un hôtel");for(const [v,t] of [["","Tous les statuts"],["confirmed","Confirmés"],["pending","À confirmer"]]){const opt=make("option",t);opt.value=v;filter.append(opt)}filter.setAttribute("aria-label","Statut des hôtels");filters.append(search,filter);grid.className="hotel-grid";onlinePanel.append(filters,grid);function showHotel(e){if(turn!==version)return;const h=M.hotelCardData(row,stages,e,expenses,data.sources);if(!h)return;++version;onlinePanel.replaceChildren();tripHeader(row,"Hôtels");onlinePanel.append(button("‹ Nos escales",()=>showTripHotels(row)));const card=make("section");card.className="panel hotel-detail-screen";const photo=make("img");photo.alt=e.title;card.append(photo,make("h2",e.title));const credit=make("small","Recherche de la photo…");
-   hotelImage(photo,e,p=>{
-    credit.textContent=p.source;
-    if(p.file)externalLink(credit,"Voir la source","https://commons.wikimedia.org/wiki/File:"+encodeURIComponent(p.file));
-   },()=>{photo.remove();credit.textContent="Aucune photo vérifiée pour cet établissement."});
-   const record=hotelRecord(e);
-   const own=readManual(manualKey(auth.localAccountId(),null,e.title,record));
-   const controls=make("div");
-   manualActions(controls,e.title,record,()=>card.isConnected,()=>showTripHotels(row,e.id),own);
-   card.append(credit,controls,make("p",M.compactHotelDates(e.day,e.end_day)+(h.nights===null?"":" · "+h.nights+" nuit(s)")),make("p",h.confirmed?"✓ Confirmé":"À confirmer"));const detail=make("details");detail.append(make("summary","Informations de réservation"),make("p",e.notes||"Aucune note enregistrée."));if(placeSources(h.source?.url).length)externalLink(detail,"Découvrir cet hébergement",h.source.url);if(h.source?.url)detail.append(make("small",h.source.url),button("Copier le lien",async()=>{try{await navigator.clipboard.writeText(h.source.url)}catch{}}));card.append(detail,button("Modifier",()=>showEditReservation(row,e,h.source,e.day||undefined,h.expense)));if(e.day)card.append(button("Voir la journée",()=>showPlanning(row,e.day)));if(h.expense)card.append(button("Budget",()=>showBudget(row)));card.append(button("Mes documents",()=>showVault(row,"documents")));onlinePanel.append(card)}
+  savedHotelChoices(row);const note=status(onlinePanel,"Chargement…");try{const [stages,data,expenses,profile]=await Promise.all([auth.destinations(row.id),auth.reservationData(row.id),auth.tripBudget(row.id),tripPreferences(row.id).catch(()=>null)]);if(turn!==version||!auth.connected())return;const hotelImage=hotelPhotoLoader(row,stages,data,profile);const hotels=data.events.filter(e=>e.kind==="hotel").sort((a,b)=>(a.day||"9999").localeCompare(b.day||"9999")),filters=make("div"),search=make("input"),filter=make("select"),grid=make("div");filters.className="hotel-search";search.type="search";search.placeholder="Rechercher…";search.setAttribute("aria-label","Rechercher un hôtel");for(const [v,t] of [["","Tous les statuts"],["confirmed","Confirmés"],["pending","À confirmer"]]){const opt=make("option",t);opt.value=v;filter.append(opt)}filter.setAttribute("aria-label","Statut des hôtels");filters.append(search,filter);grid.className="hotel-grid";onlinePanel.append(filters,grid);function showHotel(e){if(turn!==version)return;const h=M.hotelCardData(row,stages,e,expenses,data.sources);if(!h)return;++version;onlinePanel.replaceChildren();tripHeader(row,"Hôtels");onlinePanel.lastElementChild.replaceWith(button("‹ Nos escales",()=>showTripHotels(row)));const card=make("section");card.className="panel hotel-detail-screen";const media=make("div");media.className="stay-media";
+   const edit=()=>showEditReservation(row,e,h.source,e.day||undefined,h.expense);
+   hotelSheet({card,row,e,h,profile,offer:storedHotel(row,e),account:auth.localAccountId(),make,button,externalLink,edit,media});
+   function renderMedia(){
+    media.replaceChildren();
+    const photo=make("img"),credit=make("small","Recherche de la photo…"),controls=make("div");
+    photo.alt=e.title;
+    media.append(photo,credit,controls);
+    controls.append(make("small","Couverture · façade, vue ou piscine"));
+    const record=hotelRecord(e),account=auth.localAccountId();
+    const own=readManual(manualKey(account,null,e.title,record));
+    manualActions(controls,e.title,record,()=>controls.isConnected,renderMedia,own);
+    const gallery=make("div");gallery.className="stay-gallery";
+    const slots=make("details");slots.className="stay-block";
+    slots.append(make("summary","Compléter les photos · 8 maximum"));
+    media.append(gallery,slots);
+    const labels=["Chambre réservée","Deuxième angle de la chambre","Salle de bain","Vue depuis la chambre","Espaces communs","Petit-déjeuner ou restaurant","Rue ou environs"];
+    let room=7;
+    for(const [index,label] of labels.entries()){
+     const context=hotelRecord(e);context.id+="-"+(index+1);
+     const saved=readManual(manualKey(account,null,e.title,context));
+     const box=make("div");
+     if(saved){
+      room--;
+      const image=make("img"),figure=make("figure");image.alt=label;
+      figure.append(image,make("figcaption",label));gallery.append(figure);
+      loadPhoto(image,saved,()=>{},()=>image.remove());
+      box.append(button("Retirer · "+label,()=>{
+       if(!box.isConnected||!confirm("Retirer cette photo ?"))return;
+       localStorage.removeItem(saved.key);renderMedia();
+      }));
+     }
+     box.append(button((saved?"Remplacer":"Ajouter")+" · "+label,()=>chooseManual(e.title,context,()=>box.isConnected,renderMedia,box)));
+     slots.append(box);
+    }
+    hotelImage(photo,e,p=>{
+     credit.textContent=p.source;
+     if(p.file)externalLink(credit,"Voir la source","https://commons.wikimedia.org/wiki/File:"+encodeURIComponent(p.file));
+     const provider=hotelPicture(row,e);
+     if(provider?.source!=="LiteAPI")return;
+     for(const url of provider.urls.filter(x=>x!==photo.src).slice(0,room)){
+      const image=make("img");image.alt="Photo de "+e.title+" · LiteAPI";image.loading="lazy";
+      image.onerror=()=>image.remove();image.src=url;gallery.append(image);
+     }
+    },()=>{photo.remove();credit.textContent="Aucune photo vérifiée disponible. Ajoute une photo de cet hôtel."});
+   }
+   renderMedia();
+   const detail=make("details");detail.append(make("summary","Informations de réservation"),make("p",e.notes||"Aucune note enregistrée."));if(placeSources(h.source?.url).length)externalLink(detail,"Découvrir cet hébergement",h.source.url);if(h.source?.url)detail.append(make("small",h.source.url),button("Copier le lien",async()=>{try{await navigator.clipboard.writeText(h.source.url)}catch{}}));card.append(detail,button("Modifier",edit));if(e.day)card.append(button("Voir la journée",()=>showPlanning(row,e.day)));if(h.expense)card.append(button("Budget",()=>showBudget(row)));card.append(button("Mes documents",()=>showVault(row,"documents")));onlinePanel.append(card)}
   function draw(){grid.replaceChildren();const q=M.searchText(search.value),rows=hotels.filter(e=>(!q||M.searchText(e.title).includes(q))&&(!filter.value||(filter.value==="confirmed"?e.confidence==="confirmed":e.confidence!=="confirmed")));note.textContent=rows.length+" hébergement(s)";for(const e of rows){const stage=stages.find(s=>s.id===e.destination_id),tile=button("",()=>showHotel(e)),img=make("img"),mark=make("span",e.confidence==="confirmed"?"✓ Confirmé":"À confirmer"),copy=make("div"),caption=make("small");tile.className="hotel-tile";img.alt="";img.loading="eager";mark.className="hotel-mark";copy.className="hotel-tile-copy";copy.append(make("strong",e.title),make("small",M.compactHotelDates(e.day,e.end_day)),caption);tile.append(img,mark,copy);caption.textContent="Recherche de la photo…";
     hotelImage(img,e,p=>{
      tile.classList.add("hotel-photo-ready");caption.textContent="";tile.title=p.source;
@@ -954,7 +1024,30 @@
  }
  function illustrate(card,p){
   const figure=make("figure");figure.className="place-art";
-  figure.dataset.scene=p.kind==="hotel"?"hotel":/musée|museum|art|temple|culture|monument/i.test([p.title,p.type,p.tags].join(" "))?"culture":"nature";
+  if(p.kind==="hotel"){
+   figure.dataset.scene="hotel";card.append(figure);
+   const watcher=new IntersectionObserver(async entries=>{
+    if(!entries.some(entry=>entry.isIntersecting))return;
+    watcher.disconnect();
+    try{
+     const id=await hotelSourceId(p.sourceUrl);
+     const ref=/^Q[1-9][0-9]*$/.test(id)?await wikidataHotelPhoto(id):null;
+     if(!figure.isConnected)return;
+     if(!ref){
+      if(M.designerArticleRequest(p))addHomePlacePhoto(figure,p,()=>figure.isConnected,true);
+      return;
+     }
+     const img=make("img");img.alt=p.title;img.referrerPolicy="no-referrer";
+     img.src=ref.urls[0];await img.decode();
+     if(!figure.isConnected)return;
+     const caption=make("figcaption",ref.source);
+     externalLink(caption,"Source","https://commons.wikimedia.org/wiki/File:"+encodeURIComponent(ref.file));
+     figure.append(img,caption);
+    }catch{figure.remove()}
+   });
+   watcher.observe(figure);return;
+  }
+  figure.dataset.scene=/musée|museum|art|temple|culture|monument/i.test([p.title,p.type,p.tags].join(" "))?"culture":"nature";
   card.append(figure);
   if(!M.designerArticleRequest(p)||typeof addHomePlacePhoto!=="function")return;
   const observer=new IntersectionObserver(entries=>{
@@ -1164,7 +1257,7 @@
       if(!guard()||!details.isConnected)return;
       const places=[...found.hotels];
       session.hotelSources??=new Map();
-      for(const place of places)if(place.source==="Wikidata")session.hotelSources.set(JSON.stringify([i,place.title]),place.sourceUrl);
+      for(const place of places)if(placeSources(place.sourceUrl).length)session.hotelSources.set(JSON.stringify([i,place.title]),place.sourceUrl);
       const current=documentedForStage(i);
       if(current&&!places.some(place=>place.id===current.id))places.push(current);
       if(!places.length){notice.textContent=found.partial||found.status!=="ok"?"Sources d’hébergement momentanément indisponibles.":"Aucun hébergement documenté trouvé.";return}
@@ -1203,13 +1296,16 @@
   function gallery(card,hotel,featured,index){
    const host=make("div");host.className="verified-hotel-gallery";card.append(host);
    const photos=new Set();
+   const pictureKey=JSON.stringify([index,hotel.name]);
+   session.pictures??=new Map();
+   session.pictures.set(pictureKey,photos);
+   session.offerDetails??=new Map();
+   session.offerDetails.set(pictureKey,{stars:hotel.stars,address:hotel.address,extraFees:hotel.extraFees,refundable:hotel.refundable});
    function showPhoto(url){
     const safe=M.hotelProviderPhoto(url);
     if(!safe||photos.has(safe))return;
     photos.add(safe);
-    const key=JSON.stringify([index,hotel.name]);
-    session.pictures??=new Map();
-    session.pictures.set(key,photos);
+
     const image=make("img");
     image.alt="Photo de "+hotel.name;image.loading=featured?"eager":"lazy";
     image.referrerPolicy="no-referrer";
@@ -1235,11 +1331,11 @@
    if(!session.photos.has(hotel.id)){
     session.photos.set(hotel.id,auth.hotelSandbox({action:action("hotel-photos"),id:hotel.id}).then(raw=>
      raw?.status==="ok"&&raw.mode===mode&&raw.provider==="LiteAPI"&&raw.id===hotel.id&&Array.isArray(raw.photos)
-      ?raw.photos.slice(0,3):[]).catch(()=>[]));
+      ?raw.photos.slice(0,8):[]).catch(()=>[]));
    }
    session.photos.get(hotel.id).then(urls=>{
     if(!guard()||!host.isConnected)return;
-    for(const url of urls)if(photos.size<3)showPhoto(url);
+    for(const url of urls)if(photos.size<8)showPhoto(url);
     if(!host.children.length)host.append(make("small","Photo indisponible."));
    });
   }
@@ -3072,6 +3168,7 @@
    submitting=true;busy=true;fields.disabled=true;updateCreation();cancel.disabled=true;
    msg.classList.add("trip-saving");msg.dataset.motion="05";msg.textContent="Création de ton voyage…";
    try{await auth.createItineraryTrip(payload);
+    let storageMessage="";
     try{
      const pictures=[];
      for(const item of readDesignerPending(payload.p_trip.p_id)){
@@ -3079,13 +3176,13 @@
       const stage=item.p_destination;
       const index=payload.p_preferences.itinerary_draft.stops.findIndex(stop=>stop.id===stage);
       const urls=hotelSession.pictures?.get(JSON.stringify([index,item.p_title]));
-      const url=Array.from(urls||[]).find(candidate=>!pictures.some(x=>x.stage===stage&&x.url===candidate));
-      if(url)pictures.push({stage,title:item.p_title,url});
+      const candidates=Array.from(urls||[]).map(M.hotelProviderPhoto).filter(Boolean).slice(0,8);
+      const offer=hotelSession.offerDetails?.get(JSON.stringify([index,item.p_title]));
+      if(candidates.length||offer)pictures.push({stage,event:item.p_id,title:item.p_title,urls:candidates,...offer});
      }
      if(pictures.length)localStorage.setItem(hotelPicturesKey(payload.p_trip.p_id),JSON.stringify(pictures));
-    }catch{}
+    }catch{storageMessage="Voyage créé. Photos des hôtels non enregistrées sur cet appareil."}
     const savedChoices=designerView.hotels.savedChoices();
-    let storageMessage="";
     if(savedChoices.length)try{localStorage.setItem(hotelChoicesKey(payload.p_trip.p_id),JSON.stringify(savedChoices))}catch{storageMessage="Voyage créé. Sélection d’hôtels non enregistrée sur cet appareil."}
     rememberTravelHabits(payload.p_preferences);const r=payload.p_trip,items=readDesignerPending(r.p_id);if(items.length){msg.textContent="Voyage créé · intégration de tes choix…";try{await applyDesignerPending({id:r.p_id},items)}catch{}}openTrip({id:r.p_id,title:r.p_title,destination:r.p_destination,start_date:r.p_start,end_date:r.p_end,date_mode:r.p_mode,window_start:r.p_month_from,window_end:r.p_month_to,preferred_nights:r.p_nights,currency:r.p_currency,timezone:r.p_timezone,archived:false});if(storageMessage)status(onlinePanel,storageMessage)}catch(err){creationError((err.message||"Échec de connexion.")+" Réessaie avec les mêmes données ou reviens à la liste pour vérifier si le voyage existe.");submit.textContent="Réessayer";if(err.status===400||err.status===403){attempt=null;fields.disabled=false;submit.textContent="Créer ce voyage"}}finally{msg.classList.remove("trip-saving");delete msg.dataset.motion;submitting=false;busy=false;updateCreation();cancel.disabled=false}
   };

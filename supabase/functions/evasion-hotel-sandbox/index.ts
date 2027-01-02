@@ -206,7 +206,7 @@ async function photos(id:unknown,key:string,quota:LiveQuota|null,sandbox=false){
  const {data}=await r.json();
  if(data?.id!==id)return resultStatus("unavailable");
  const images=Array.isArray(data.hotelImages)?data.hotelImages.slice(0,15):[];
- const urls=[...new Set([hotelPhoto(data.main_photo),...images.map((image:any)=>hotelPhoto(image?.url))].filter(Boolean))].slice(0,3);
+ const urls=[...new Set([hotelPhoto(data.main_photo),...images.map((image:any)=>hotelPhoto(image?.url))].filter(Boolean))].slice(0,8);
  return reply({status:"ok",mode,provider:"LiteAPI",id,photos:urls});
 }
 

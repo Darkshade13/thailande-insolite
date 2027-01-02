@@ -847,6 +847,10 @@ const fake={
   assert.equal(await nightsFields.first().inputValue(),"3");
   if(!process.env.SPLIT_TEST)await hotels.getByText("Revenir à un seul hôtel",{exact:true}).click();
   assert.equal(await page.evaluate(()=>window.testCreatedTrip),undefined);
+  if(process.env.SPLIT_TEST)await page.evaluate(()=>{
+   LabAuth.createItineraryTrip=async payload=>{window.testCreatedTrip=payload};
+   LabAuth.destinations=async()=>{throw Error("Fin du test après enregistrement des photos")};
+  });
   await page.getByRole("button",{name:"Créer ce voyage",exact:true}).click();
   await waitForPage(()=>Boolean(window.testCreatedTrip));
   const checked=await page.evaluate(()=>{
@@ -860,6 +864,14 @@ const fake={
   if(process.env.SPLIT_TEST){
    const stays=checked.pending.filter(x=>x.p_kind==="hotel");
    const trips=checked.pending.filter(x=>x.p_kind==="transport");
+   const pictures=await page.evaluate(()=>JSON.parse(localStorage.getItem("evasion-hotel-pictures:test-account:"+window.testCreatedTrip.p_trip.p_id)));
+   for(const stay of stays){
+    const album=pictures.find(p=>p.event===stay.p_id);
+    assert.equal(album.title,stay.p_title);
+    assert.equal(album.stage,stay.p_destination);
+    assert(album.urls.includes("https://static.cupid.travel/hotels/101.jpg"));
+   }
+   assert(pictures.some(p=>p.urls.length===2));
    assert.equal(trips.length,5);assert.equal(trips[2].p_day,stays[1].p_day);
    assert(trips[2].p_title.startsWith("Changement d’hôtel"));
    assert.equal(stays.length,2);assert.equal(stays[0].p_day,bookedStage.arrival);assert.equal(stays[0].p_end_day,stays[1].p_day);assert.equal(stays[1].p_end_day,bookedStage.departure);

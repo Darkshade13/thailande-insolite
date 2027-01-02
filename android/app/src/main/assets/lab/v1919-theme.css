@@ -564,10 +564,11 @@ body:has(#onlinePanel .travel-reminder[open]) #fxBubble{display:none!important}
 }
 #onlinePanel figure.place-art{display:block;width:100%;margin:8px 0;min-height:84px;border-radius:12px;overflow:hidden;background:#51243b url(scene-nature.svg) center/cover no-repeat}
 #onlinePanel figure.place-art[data-scene=culture]{background-image:url(scene-culture.svg)}
-#onlinePanel figure.place-art[data-scene=hotel]{background-image:url(scene-hotel.svg)}
+#onlinePanel figure.place-art[data-scene=hotel]{background:var(--inner);min-height:1px}
+#onlinePanel figure.place-art[data-scene=hotel] figcaption{font-size:12px;overflow-wrap:anywhere}
 #onlinePanel figure.place-art:has(img){background:var(--inner)}
 #onlinePanel figure.place-art img,#onlinePanel .verified-hotel-gallery img{width:100%;height:124px;object-fit:cover;border-radius:12px}
-#onlinePanel .verified-hotel-gallery{margin:6px 0;background:#51243b url(scene-hotel.svg) center/cover no-repeat;border-radius:12px;min-height:88px}
+#onlinePanel .verified-hotel-gallery{margin:6px 0;background:var(--inner);border-radius:12px;min-height:88px}
 #onlinePanel .verified-hotel-gallery small{background:var(--panel);color:var(--ink);align-self:flex-end;padding:3px 6px}
 #onlinePanel .hotel-tile:not(.hotel-photo-ready){background:linear-gradient(145deg,#74384d,#301729)}
 #onlinePanel .trip-tastes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -599,3 +600,36 @@ body:has(#onlinePanel .explorer-map-shell:not([hidden])) #fxBubble{display:none!
 #onlinePanel .guide-nav{display:flex;gap:6px;flex-wrap:wrap}
 #onlinePanel .guide-nav button{min-height:44px;width:auto;margin:0}
 body:has(#onlinePanel .country-guide) #fxBubble{display:none!important}
+
+/* Fiche de séjour */
+#onlinePanel .hotel-detail-screen{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
+.hotel-detail-screen .stay-intro{background:linear-gradient(115deg,#f8e6c6,#e9bf88);color:#422136;border-radius:16px;padding:14px}
+#onlinePanel .stay-intro :is(h2,p,small){color:#422136;margin:4px 0}
+#onlinePanel .stay-block>button{background:#69283e;color:#fff4de;border-color:#672640;margin-top:8px}
+.stay-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.stay-fields>:is(small,.stay-wide){grid-column:1/-1}
+#onlinePanel .hotel-detail-screen label{display:grid;gap:4px;font-size:14px;color:var(--ink);min-width:0}
+#onlinePanel .hotel-detail-screen :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box;min-height:44px;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit}
+#onlinePanel .hotel-detail-screen textarea{min-height:72px}
+#onlinePanel .hotel-detail-screen :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+.stay-block{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--inner)}
+.stay-block[open]{padding-bottom:12px}
+.stay-block summary{cursor:pointer;padding:13px 0;font-weight:650;color:var(--gold)}
+.stay-block label,.stay-block strong{margin-top:8px}
+.stay-media,.stay-media>div{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.stay-media img{width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:var(--inner)}
+.stay-media>div.stay-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stay-gallery figure{margin:0;font-size:13px}
+.stay-gallery img{aspect-ratio:4/3;object-fit:cover}
+.stay-media button{width:100%;margin-block:4px}
+@media(max-width:380px){.stay-fields{grid-template-columns:minmax(0,1fr)}}
+
+#onlinePanel .stay-intro h2{font:500 26px/1.15 var(--font-editorial)}
+#onlinePanel .stay-intro strong{color:#592238}
+#onlinePanel .stay-intro p{font-size:14px;line-height:1.45}
+.stay-about{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stay-media>img:not([src]){display:none}
+.stay-media>img{width:100%;height:auto;max-height:270px;object-fit:cover}
+.stay-media small{display:block;overflow-wrap:anywhere}
+.stay-fields{margin:12px 0}
+body:has(.hotel-detail-screen) #fxBubble{display:none}

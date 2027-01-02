@@ -18,6 +18,7 @@ const media=["https://static.cupid.travel/hotels/101.jpg","https://snaphotelapi.
 const exactRate={offerId:"multi-room-offer",offerRetailRate:{amount:450,currency:"EUR"},rates:rooms.map((room,i)=>({
  rateId:"room-"+i,adultCount:room.adults,childCount:room.children.length,childrenAges:room.children
 }))};
+const album=[...media,...Array.from({length:8},(_,i)=>"https://static.cupid.travel/hotels/"+(103+i)+".jpg")];
 const hotels=[{id:"lpValid",name:"Hôtel disponible",main_photo:media[0]},{id:"lpMismatch",name:"Chambre incomplète"}];
 const inventory={sandbox:false,hotels,
  data:[{hotelId:"lpValid",roomTypes:[exactRate]},
@@ -39,7 +40,7 @@ function makeInstance(){let handler;const context=vm.createContext({URL,URLSearc
   if(url.startsWith("https://api.liteapi.travel/v3.0/data/hotel?")){
    photoCalls++;assert.equal(new URL(url).searchParams.get("hotelId"),"lpValid");
    return Response.json({data:{id:"lpValid",main_photo:media[0],
-    hotelImages:[{url:media[1]},{url:"https://snaphotelapi.com/not-hotel/999.jpg"},{url:"https://unrelated.invalid/x.jpg"}]}});
+    hotelImages:[...album.map(url=>({url})),{url:"https://snaphotelapi.com/not-hotel/999.jpg"},{url:"https://unrelated.invalid/x.jpg"}]}});
   }
   assert.equal(url,"https://api.liteapi.travel/v3.0/hotels/rates");
   const body=JSON.parse(options.body);liveCalls.push(body);
@@ -157,7 +158,7 @@ assert.equal(context.validateAvailability({...liveRequest,stages:[{...nearHorizo
  assert.equal(context.normalizeLive({...inventory,sandbox:undefined},rooms,"EUR"),null);
  assert.equal(context.normalizeLive(inventory,rooms,"USD").length,0);
  assert.equal((await call({action:"hotel-photos",id:"../../secrets"})).status,400);
- assert.deepEqual((await(await call({action:"hotel-photos",id:"lpValid"})).json()).photos,media);
+ assert.deepEqual((await(await call({action:"hotel-photos",id:"lpValid"})).json()).photos,album.slice(0,8));
  const period=M.period("flex",future,shift(end,2));
  const draft={start:future,end:shift(end,2),stops:liveRequest.stages.map((s,i)=>({
   name:i===0?"Bordeaux":"La Rochelle",arrival:s.checkin,departure:s.checkout
