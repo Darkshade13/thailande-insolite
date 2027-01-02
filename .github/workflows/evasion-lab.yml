@@ -79,7 +79,7 @@ jobs:
       - name: Render destination photos in Chromium (creation and existing voyages)
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/evasion-browser" --no-save --ignore-scripts playwright@1.51.1 @electric-sql/pglite@0.6.4
+          npm install --prefix "$RUNNER_TEMP/evasion-browser" --no-save --ignore-scripts playwright@1.55.0 @electric-sql/pglite@0.6.4
           # Chromium's packages come from Ubuntu. The runner also configures unrelated third-party APT feeds.
           playwright_cli="$RUNNER_TEMP/evasion-browser/node_modules/playwright/cli.js"
           browser_apt_sources="$RUNNER_TEMP/evasion-chromium-apt-sources"

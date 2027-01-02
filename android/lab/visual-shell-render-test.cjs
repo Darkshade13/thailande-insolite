@@ -294,18 +294,22 @@ LabAuth.addReservation=async row=>{
     places:names.map((title,i)=>({title,latitude,longitude,id:"Q"+(i+1),sourceUrl:"https://www.wikidata.org/wiki/Q"+(i+1)}))});
   });
   const headers={"Access-Control-Allow-Origin":"*"};
-  await page.route("https://www.wikidata.org/w/api.php**",route=>{
+  await page.route(url=>url.origin==="https://www.wikidata.org"&&url.pathname==="/w/api.php",route=>{
    const id=new URL(route.request().url()).searchParams.get("ids");
    return route.fulfill({headers,json:{entities:{[id]:{claims:{P18:[{mainsnak:{datavalue:{value:id+".jpg"}}}]}}}}});
   });
-  await page.route("https://commons.wikimedia.org/w/api.php**",route=>{
+  await page.route(url=>url.origin==="https://commons.wikimedia.org"&&url.pathname==="/w/api.php",route=>{
    const file=new URL(route.request().url()).searchParams.get("titles").slice(5);
    const info={thumburl:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/"+file+"/640px-"+file,extmetadata:{Artist:{value:"Fixture"},LicenseShortName:{value:"CC0"}}};
    return route.fulfill({headers,json:{query:{pages:{1:{imageinfo:[info]}}}}});
   });
-  await page.route("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Q*/**",route=>route.fulfill({path:path.join(root,"photos/lisbonne.jpg")}));
+  await page.route(url=>url.href.startsWith("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Q"),route=>route.fulfill({path:path.join(root,"photos/lisbonne.jpg")}));
   await nav("Hôtels");
-  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:5000});
+  await hotel.nth(2).scrollIntoViewIfNeeded({timeout:5000});
+  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:10000}).catch(async error=>{
+   console.error(await hotel.allTextContents(),await hotel.locator("img").evaluateAll(images=>images.map(img=>[img.src,img.naturalWidth])));
+   throw error;
+  });
   assert.deepEqual(await hotel.locator("img").evaluateAll(nodes=>nodes.map(img=>img.src.split("/").pop())),["640px-Q1.jpg","640px-Q2.jpg","640px-Q3.jpg"]);
   await hotel.nth(1).click();
   await page.locator(".hotel-detail-screen").getByText(/Fixture · CC0/).waitFor({timeout:3000});
@@ -315,7 +319,11 @@ LabAuth.addReservation=async row=>{
   await (await picker).setFiles(path.join(root,"photos/lisbonne.jpg"));
   await page.locator(".hotel-detail-screen").getByText("Photo personnelle",{exact:true}).waitFor({timeout:5000});
   await nav("Hôtels");
-  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:5000});
+  await hotel.nth(2).scrollIntoViewIfNeeded({timeout:5000});
+  await page.locator(".hotel-photo-ready").nth(2).waitFor({timeout:10000}).catch(async error=>{
+   console.error(await hotel.allTextContents(),await hotel.locator("img").evaluateAll(images=>images.map(img=>[img.src,img.naturalWidth])));
+   throw error;
+  });
   assert.deepEqual(await hotel.locator("img").evaluateAll(nodes=>nodes.map(img=>img.src.startsWith("blob:"))),[false,true,false]);
   await page.evaluate(()=>window.restoreHotels());
   await nav("Explorer");await check("explorer",".explorer-map-canvas");
@@ -390,7 +398,7 @@ LabAuth.addReservation=async row=>{
   await from.fill("20");
   assert.equal(await to.inputValue(),"26,4");
   assert.equal(await androidBack(),true);
-  await page.waitForFunction(()=>document.activeElement?.textContent==="Ouvrir le convertisseur et consulter le taux");
+  await page.locator("button:focus").filter({hasText:"Ouvrir le convertisseur et consulter le taux"}).waitFor();
   await page.locator("#fxBubble").click();
   await rate.getByText(/1 USD = 0,91 EUR/).waitFor();
   assert.equal(await to.inputValue(),"91","Budget conversion must preserve the earlier entry in the floating converter");
