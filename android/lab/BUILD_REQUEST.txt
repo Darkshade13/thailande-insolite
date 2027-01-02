@@ -60,3 +60,4 @@ Relance 21.1.21 — Vérification des cinq boutons de navigation, hauteur tactil
 21.1.29 — Trajets automatiques, infos pratiques, carte Liberty, horaires et photos des hôtels
 21.1.29 — Test de carte compatible avec la politique de sécurité WebView
 21.1.29 — Photos des hébergements et tests mobiles Playwright
+21.1.30 — Thème automatique, photos et fiches hôtels, budget mobile.

@@ -128,7 +128,7 @@
   }
   mode.onchange=describe;
   describe();
-  panel.append(hint,make("small","ÉVASION · V21.1.29 · Enregistre tes préférences avant de créer ton prochain voyage."));
+  panel.append(hint,make("small","ÉVASION · V21.1.30 · Enregistre tes préférences avant de créer ton prochain voyage."));
   return mode;
  }
  function personalSpace(nav,nick){
@@ -191,7 +191,7 @@
   ["Sécurité du compte","Accès réservé aux comptes autorisés. Utilise un mot de passe unique. La biométrie se règle sur cet appareil."],
   ["Confidentialité et données personnelles","Supabase gère la connexion et les données du carnet. Les voyages partagés sont accessibles aux membres autorisés. Cartes, photos et disponibilités utilisent des services tiers. Les préférences locales restent sur cet appareil."],
   ["Mentions légales","Évasion est une application privée en développement. Les droits des contenus tiers restent à leurs auteurs. Coordonnées de l’éditeur, durée de conservation et modalités d’exercice des droits à compléter."],
-  ["À propos d’Évasion","Carnet de voyage personnel et partagé · V21.1.29"]]){
+  ["À propos d’Évasion","Carnet de voyage personnel et partagé · V21.1.30"]]){
    const box=make("details");box.append(make("summary",title),make("p",body));privacy.append(box);
  }
  onlinePanel.append(tripTools,biometric,privacy,legal,button("Déconnexion",()=>logout()))}
