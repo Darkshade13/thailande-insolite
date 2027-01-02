@@ -388,7 +388,7 @@ LabAuth.addReservation=async row=>{
   assert.deepEqual(await usd.locator(".budget-line b").allTextContents(),["0 USD","0 USD","60 USD"]);
   assert.deepEqual(await euro.locator(".budget-payment-bar > span").evaluateAll(segments=>segments.map(s=>parseFloat(s.style.width))),[32,68,0]);
   assert.deepEqual(await usd.locator(".budget-payment-bar > span").evaluateAll(segments=>segments.map(s=>parseFloat(s.style.width))),[0,0,100]);
-  await global.getByText("1 dépense(s) sans montant.",{exact:true}).waitFor();
+  await global.getByText("1 dépense sans montant.",{exact:true}).waitFor();
   const groups=page.locator(".budget-category-group");
   assert.deepEqual(await groups.locator(".budget-group-name strong").allTextContents(),["Hôtels","Transports","Activités","Autres dépenses"]);
   const groupColors=await groups.locator("summary.budget-category-summary").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
@@ -399,6 +399,20 @@ LabAuth.addReservation=async row=>{
   await budgetActions.getByRole("button",{name:"Tout déplier",exact:true}).click();
   assert.equal(await groups.filter({has:page.getByText("Bagages à chiffrer",{exact:true})}).locator("summary.budget-category-summary").count(),1);
   assert.equal(await page.locator(".budget-category-group[open]").count(),4);
+  assert(await page.locator("#fxBubble").isHidden());
+  const missingExpense=page.locator('[data-expense-id="expense-d"]');
+  async function checkExpenseLayout(entry){
+   assert(await entry.evaluate(el=>{
+    const rect=node=>node.getBoundingClientRect();
+    const summary=el.querySelector("summary"),actions=el.querySelector(".budget-entry-actions");
+    return rect(summary).width>=rect(el).width-2&&rect(summary.firstChild).width>100&&
+     rect(actions).top>=rect(summary).bottom-1&&el.scrollWidth<=el.clientWidth+1&&
+     [...actions.children].every(b=>rect(b).height>=44&&rect(b).right<=rect(el).right+1);
+   }),"Expense summary and controls must occupy separate rows");
+  }
+  await missingExpense.locator("summary").click();
+  await checkExpenseLayout(missingExpense);
+  await missingExpense.locator("summary").click();
   await budgetActions.getByRole("button",{name:"Tout replier",exact:true}).click();
   assert.equal(await page.locator(".budget-category-group[open]").count(),0);
   await page.locator(".budget-category-bar").getByRole("button",{name:"Hôtels",exact:true}).click();
@@ -409,6 +423,9 @@ LabAuth.addReservation=async row=>{
   const expense=page.locator('[data-expense-id="expense-a"]');
   await expense.locator("summary").click();
   await expense.getByRole("button",{name:"Réservation associée",exact:true}).waitFor();
+  await checkExpenseLayout(expense);
+  await expense.evaluate(el=>el.scrollIntoView({block:"center"}));
+  await check("budget-depense",".budget-entry[open]");
   await expense.getByRole("button",{name:"Modifier",exact:true}).click();
   assert.equal(await page.getByLabel("Montant total (vide = à renseigner)").inputValue(),"220");
   assert.equal(await page.getByLabel("Déjà payé",{exact:true}).inputValue(),"80");
@@ -421,7 +438,7 @@ LabAuth.addReservation=async row=>{
   const budgetTools=page.locator(".budget-tools"),rate=page.locator("#fxRate"),from=page.locator("#fxEUR"),to=page.locator("#fxForeign");
   const openConverter=budgetTools.getByRole("button",{name:"Ouvrir le convertisseur et consulter le taux",exact:true});
   await budgetTools.locator("summary").click();
-  await page.locator("#fxBubble").click();
+  await budgetHeader.getByRole("button",{name:"Convertir",exact:true}).click();
   await rate.getByText(/1 USD = 0,91 EUR/).waitFor();
   await to.fill("91");
   assert.equal(await from.inputValue(),"100");
@@ -433,7 +450,7 @@ LabAuth.addReservation=async row=>{
   assert.equal(await to.inputValue(),"26,4");
   assert.equal(await androidBack(),true);
   await page.locator("button:focus").filter({hasText:"Ouvrir le convertisseur et consulter le taux"}).waitFor();
-  await page.locator("#fxBubble").click();
+  await budgetHeader.getByRole("button",{name:"Convertir",exact:true}).click();
   await rate.getByText(/1 USD = 0,91 EUR/).waitFor();
   assert.equal(await to.inputValue(),"91","Budget conversion must preserve the earlier entry in the floating converter");
   await page.locator("#fxClose").click();

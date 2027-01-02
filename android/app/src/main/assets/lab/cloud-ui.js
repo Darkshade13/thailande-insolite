@@ -3212,7 +3212,9 @@
   onlinePanel.replaceChildren();tripHeader(row,"Budget");
   const header=make("div"),add=button("+ Dépense",()=>showAddExpense(row));
   header.className="budget-header";add.className="primary";
-  header.append(onlinePanel.lastElementChild,add);onlinePanel.append(header);
+  const convert=button("Convertir",()=>LabConverter.open());
+  convert.className="budget-convert";
+  header.append(onlinePanel.lastElementChild,convert,add);onlinePanel.append(header);
   const list=make("div");onlinePanel.append(list);
   if(message)status(list,message);
   const content=make("div");list.append(content);content.textContent="Chargement…";
@@ -3228,6 +3230,7 @@
    const names=new Map(categories.map(([id,label])=>[id,label]));
    const destinations=new Map(dests.map(d=>[d.id,d.name]));
    destinations.set(null,"Dépenses générales");
+   const expenseCount=n=>n+" dépense"+(n===1?"":"s");
    const paymentLabels={paid:"Payé",due:"À régler",partial:"Partiellement payé",unknown:"Paiement à vérifier",missing:"Montant à renseigner"};
    const lines=[["paid","Déjà payé"],["due","Reste à payer confirmé"],["unknown","Paiement à vérifier"]];
    function totalCard(parent,{totals,missing},title,recorded=false){
@@ -3247,7 +3250,7 @@
      }
      block.append(amounts,bar);card.append(block);
     }
-    card.append(make("small",missing+" dépense(s) sans montant."));
+    card.append(make("small",expenseCount(missing)+" sans montant."));
     parent.append(card);
    }
    const categoryBar=make("div"),chips=[];
@@ -3382,7 +3385,7 @@
     visible=M.filterExpenses(rows,dests,view);
     const active=Boolean(view.query||view.destination||view.category||view.currency||view.payment||view.link);
     exportVisible.hidden=!active;exportVisible.disabled=exporting||!visible.length;
-    count.textContent=visible.length+" dépense(s) sur "+rows.length;
+    count.textContent=expenseCount(visible.length)+" sur "+rows.length;
     results.replaceChildren();groups.replaceChildren();
     if(active)totalCard(results,M.expenseTotals(visible),"Sous-total filtré");
     if(!visible.length)results.append(make("p",active?"Aucune dépense correspondant aux filtres.":"Aucune dépense enregistrée."));
@@ -3395,7 +3398,7 @@
      group.open=(view.groups.get(id)??(active&&items.length>0))||items.some(e=>e.id===view.focus);
      group.ontoggle=()=>{if(group.isConnected)view.groups.set(id,group.open)};
      name.className="budget-group-name";summary.className="budget-category-summary";
-     labels.append(make("strong",label),make("small",items.length+" dépense(s)"+(missing?" · "+missing+" à renseigner":"")));
+     labels.append(make("strong",label),make("small",expenseCount(items.length)+(missing?" · "+missing+" à renseigner":"")));
      name.append(glyph(icon),labels);
      const amounts=make("span"),chevron=make("span","⌄");
      amounts.className="budget-group-total";chevron.setAttribute("aria-hidden","true");chevron.className="budget-group-chevron";
@@ -3405,16 +3408,21 @@
      if(!items.length)body.append(make("p","Aucune dépense enregistrée."));
      for(const e of items){
       const item=make("details"),title=make("summary"),left=make("span"),right=make("span");
-      item.className="expense budget-entry";item.dataset.expenseId=e.id;item.open=view.opened.has(e.id)||e.id===view.focus;
+      item.className="budget-entry";item.dataset.expenseId=e.id;item.open=view.opened.has(e.id)||e.id===view.focus;
       item.ontoggle=()=>{if(item.isConnected){if(item.open)view.opened.add(e.id);else view.opened.delete(e.id)}};
       left.append(make("strong",e.title),make("small",destinations.get(e.destination_id)||"Destination à préciser"));
-      right.append(make("strong",e.amount==null?"À renseigner":money(Math.round(Number(e.amount)*100),e.currency)),
-       make("small",paymentLabels[M.expensePaymentState(e)]));
+      right.append(make("strong",e.amount==null?"À renseigner":money(Math.round(Number(e.amount)*100),e.currency)));
+      if(e.amount!=null)right.append(make("small",paymentLabels[M.expensePaymentState(e)]));
       title.append(left,right);
-      item.append(title,make("p",expenseSummary(e)+" · "+(e.event_id?"Réservation associée":"Dépense indépendante")),
-       button("Modifier",()=>{view.focus=e.id;showEdit(row,e)}));
-      if(e.event_id)item.append(button("Réservation associée",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
-      else if(e.source_id===null)item.append(button("Relier à une réservation",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
+      const controls=make("div");controls.className="budget-entry-actions";
+      item.append(title);
+      if(e.amount!=null&&e.paid_amount!=null){
+       item.append(make("p","Déjà payé · "+money(Math.round(Number(e.paid_amount)*100),e.currency)));
+      }
+      controls.append(button("Modifier",()=>{view.focus=e.id;showEdit(row,e)}));
+      if(e.event_id)controls.append(button("Réservation associée",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
+      else if(e.source_id===null)controls.append(button("Relier à une réservation",()=>{view.focus=e.id;showExpenseReservation(row,e)}));
+      item.append(controls);
       body.append(item);
      }
      const target=view.destination&&view.destination!=="general"?view.destination:null;
