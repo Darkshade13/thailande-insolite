@@ -30,11 +30,21 @@ public class MainActivity extends Activity {
  private final LabAccess deviceAccess=new LabAccess();
  private final java.util.concurrent.atomic.AtomicBoolean pdfBusy=new java.util.concurrent.atomic.AtomicBoolean(false);
  private LinearLayout root;
- private void applyTheme(boolean dark){int color=Color.parseColor(dark?"#34252C":"#F0E2D0");int bottom=Color.parseColor(dark?"#241A21":"#F5ECE0");if(root!=null)root.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(bottom);if(Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}if(Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(dark?0:mask,mask);}}else{int flags=dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(!dark&&Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;getWindow().getDecorView().setSystemUiVisibility(flags);}}
+ private void applyTheme(boolean dark){int color=Color.parseColor(dark?"#401E34":"#F0E2D0");int bottom=Color.parseColor(dark?"#361C31":"#F5ECE0");if(root!=null)root.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(bottom);if(Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}if(Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(dark?0:mask,mask);}}else{int flags=dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(!dark&&Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;getWindow().getDecorView().setSystemUiVisibility(flags);}}
 
  private void notifyNativeReady(){if(web!=null&&HOME.equals(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event(\'evasion-native-ready\'))",null);}
  @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus)notifyNativeReady();}
  private static final String HOME="https://appassets.androidplatform.net/assets/lab/index.html";
+ private void sendPhoneTheme(){
+  if(web==null || !HOME.equals(web.getUrl()))return;
+  int mode=getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+  String theme=mode==android.content.res.Configuration.UI_MODE_NIGHT_YES?"dark":"light";
+  web.evaluateJavascript("window.dispatchEvent(new CustomEvent('evasion-phone-theme',{detail:'"+theme+"'}))",null);
+ }
+ @Override public void onConfigurationChanged(android.content.res.Configuration config){
+  super.onConfigurationChanged(config);
+  sendPhoneTheme();
+ }
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -54,6 +64,10 @@ public class MainActivity extends Activity {
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setBlockNetworkLoads(false);s.setCacheMode(WebSettings.LOAD_DEFAULT);s.setUserAgentString(s.getUserAgentString()+" EvasionLab/20.58 (+https://github.com/Darkshade13/thailande-insolite)");
   WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
   web.setWebViewClient(new WebViewClient(){
+    @Override public void onPageFinished(WebView view,String url){
+      super.onPageFinished(view,url);
+      if(HOME.equals(url))sendPhoneTheme();
+    }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r){Uri u=r.getUrl();
       if("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost())&&u.getPort()==-1&&u.getPath()!=null&&u.getPath().startsWith("/assets/lab/")){
         WebResourceResponse local=loader.shouldInterceptRequest(u);if(local!=null)return local;

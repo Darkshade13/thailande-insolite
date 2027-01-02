@@ -536,21 +536,27 @@ body:has(#onlinePanel .travel-reminder[open]) #fxBubble{display:none!important}
 #onlinePanel .designer-day .designer-unscheduled-card strong{display:block;font-size:16px}
 #onlinePanel :is(.panel,.wizard-stage)>h3:first-child{margin-top:0}
 #onlinePanel .wizard-stage :is(.panel,.designer-stage) p{line-height:1.45;margin-block:7px}
-:root[data-theme=dark]{--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#902d50aa,transparent 60%),linear-gradient(145deg,#30162b,#531e38 52%,#251422);}
+:root[data-theme=dark]{--bg:#251422;--chrome:#401e34;--panel:#422a34;--inner:#583039;--raised:#713143;--field:#301f29;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#94394299,transparent 60%),linear-gradient(145deg,#35202c,#522732 52%,#251422);}
 :root[data-theme=dark] body>header{background:linear-gradient(120deg,#321a2e,#6d283e);border-bottom:1px solid #cda56e}
 :root[data-theme=dark] #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root[data-theme=dark] #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
-:root[data-theme=dark] #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#713047,#412037);border-top:2px solid #e8be80}
+:root[data-theme=dark] #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#f8e6c6,#e6bc89);color:#422136;border-top:2px solid #e8be80}
+:root[data-theme=dark] #onlinePanel .home-split-cover .home-cover-copy :is(h1,p,small){color:#422136;text-shadow:none;opacity:1}
+:root[data-theme=dark] #onlinePanel .home-split-cover .home-countdown{background:#70283c;color:#ffe5af}
+:root[data-theme=dark] #onlinePanel :is(.trip-heading,.editorial-heading)>h1{color:var(--gold)}
 :root[data-theme=dark] #onlinePanel :is(.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
 :root[data-theme=dark] #onlinePanel :is(.choice-chips,.date-modes) button[aria-pressed=true]{background:#f1d5a5;color:#442135;border-color:#f1d5a5}
 :root[data-theme=dark] #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}
 :root[data-theme=dark] #onlinePanel :is(.editorial-heading>span,.home-greeting h2,.panel>h3){color:var(--gold)}
 @media(prefers-color-scheme:dark){
-:root:not([data-theme]){--bg:#251422;--chrome:#401e34;--panel:#402536;--inner:#533045;--raised:#633047;--field:#2e1a2a;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#902d50aa,transparent 60%),linear-gradient(145deg,#30162b,#531e38 52%,#251422);}
+:root:not([data-theme]){--bg:#251422;--chrome:#401e34;--panel:#422a34;--inner:#583039;--raised:#713143;--field:#301f29;--ink:#fff5e5;--muted:#e5cdc1;--line:#b4887c;--gold:#ffda99;--navaccent:#eac17f;--action:#87374e;--action-reflect:#662442;--action-text:#fff5de;--detail-surface:#613049;--detail-ink:#fff3e1;--detail-line:#af8278;--canvas-gradient:radial-gradient(ellipse at 95% 0%,#b4764590,transparent 49%),radial-gradient(ellipse at 0% 70%,#94394299,transparent 60%),linear-gradient(145deg,#35202c,#522732 52%,#251422);}
 :root:not([data-theme]) body>header{background:linear-gradient(120deg,#321a2e,#6d283e);border-bottom:1px solid #cda56e}
 :root:not([data-theme]) #tripBottomNav{background:#361c31;border-top:1px solid #b98d6a}
 :root:not([data-theme]) #tripBottomNav .trip-nav-tab[aria-current=page]{background:#f1d5a5;color:#422136;border-radius:12px}
-:root:not([data-theme]) #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#713047,#412037);border-top:2px solid #e8be80}
+:root:not([data-theme]) #onlinePanel .home-split-cover .home-cover-copy{background:linear-gradient(120deg,#f8e6c6,#e6bc89);color:#422136;border-top:2px solid #e8be80}
+:root:not([data-theme]) #onlinePanel .home-split-cover .home-cover-copy :is(h1,p,small){color:#422136;text-shadow:none;opacity:1}
+:root:not([data-theme]) #onlinePanel .home-split-cover .home-countdown{background:#70283c;color:#ffe5af}
+:root:not([data-theme]) #onlinePanel :is(.trip-heading,.editorial-heading)>h1{color:var(--gold)}
 :root:not([data-theme]) #onlinePanel :is(.designer-day[open]>summary,.itinerary-budget-kept){background:linear-gradient(110deg,#f8e6c6,#e6bc89);color:#452136}
 :root:not([data-theme]) #onlinePanel :is(.choice-chips,.date-modes) button[aria-pressed=true]{background:#f1d5a5;color:#442135;border-color:#f1d5a5}
 :root:not([data-theme]) #onlinePanel :is(.designer-stage,.hotel-compare,.home-phase){background:linear-gradient(130deg,#672b42,#462238);border-color:#b78b65}

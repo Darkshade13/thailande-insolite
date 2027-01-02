@@ -46,6 +46,7 @@ const profile={adults:"2",children:"0",budget:"3000",budget_currency:"eur",origi
   LabModel: M,
   LabAuth: {localAccountId: () => account},
   document: {documentElement: {dataset: {}}},
+  window: {addEventListener() {}},
   matchMedia: () => ({matches: false, addEventListener() {}}),
   localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)}
  };

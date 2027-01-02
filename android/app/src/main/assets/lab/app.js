@@ -240,7 +240,32 @@ function reservationDateControls(parent,trip,start,end,time,initial,editing){
  toggle.onchange=()=>{ack.checked=false;draw()};draw();
  return ()=>{if(M.reservationDateStatus(trip,start.value,end.value)==="outside"&&(!toggle.checked||!ack.checked))throw Error("Confirme la réservation hors de la période du voyage.");};
 }
-function syncTheme(){const r=document.documentElement;const th=r.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");if(globalThis.LabTheme?.postMessage)globalThis.LabTheme.postMessage(th)}
-function setAppearance(value){if(!["auto","light","dark"].includes(value))return;const r=document.documentElement;try{if(value==="auto")localStorage.removeItem(key+"-theme-v2");else localStorage.setItem(key+"-theme-v2",value)}catch{}if(value==="auto")delete r.dataset.theme;else r.dataset.theme=value;syncTheme()}
-try{const th=localStorage.getItem(key+"-theme-v2");if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch{}
-matchMedia("(prefers-color-scheme:dark)").addEventListener("change",syncTheme);syncTheme();
+const systemColors=matchMedia("(prefers-color-scheme:dark)");
+let phoneTheme, appearanceMode="auto";
+function syncTheme(){
+ const root=document.documentElement;
+ const forced=appearanceMode==="auto"?phoneTheme:appearanceMode;
+ if(forced)root.dataset.theme=forced;
+ else delete root.dataset.theme;
+ globalThis.LabTheme?.postMessage?.(forced||(systemColors.matches?"dark":"light"));
+}
+function setAppearance(value){
+ if(!["auto","light","dark"].includes(value))return;
+ appearanceMode=value;
+ try{
+  if(value==="auto")localStorage.removeItem(key+"-theme-v2");
+  else localStorage.setItem(key+"-theme-v2",value);
+ }catch{}
+ syncTheme();
+}
+try{
+ const saved=localStorage.getItem(key+"-theme-v2");
+ if(saved==="light"||saved==="dark")appearanceMode=saved;
+}catch{}
+window.addEventListener("evasion-phone-theme",({detail})=>{
+ if(detail!=="light"&&detail!=="dark")return;
+ phoneTheme=detail;
+ syncTheme();
+});
+systemColors.addEventListener("change",syncTheme);
+syncTheme();
