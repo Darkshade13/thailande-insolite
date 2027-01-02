@@ -159,6 +159,26 @@ LabAuth.addReservation=async row=>{
   };
   await checkHome();
   assert(await page.evaluate(()=>Boolean(window.fixtureCreatedTrip)));
+  await more("Transports");
+  await check("trajets-generes",".transport-card");
+  const autoTrips=page.locator(".transport-card");
+  assert.equal(await autoTrips.count(),4);
+  assert.deepEqual(await autoTrips.locator("summary strong").evaluateAll(nodes=>nodes.map(n=>n.textContent.split(" · ")[0])),["Aller","Arrivée","Vers l’aéroport","Retour"]);
+  assert.equal(await autoTrips.getByText("À organiser",{exact:true}).count(),4);
+  await autoTrips.first().locator("summary").click();
+  await autoTrips.first().getByRole("button",{name:"Modifier",exact:true}).waitFor();
+  await nav("Accueil");
+  const journeyTimes=page.locator(".travel-reminder");
+  await journeyTimes.locator("summary").click();
+  for(const field of await journeyTimes.locator('input[type=text]').all())await field.fill("Europe/Paris");
+  for(const [i,t] of ["07:00","10:00","15:00","19:00"].entries())await journeyTimes.locator('input[type=time]').nth(i).fill(t);
+  await journeyTimes.getByText("Confirmer mes horaires",{exact:true}).click();
+  await journeyTimes.getByText(/Horaires enregistrés/).waitFor({timeout:4000});
+  await more("Transports");
+  await autoTrips.first().waitFor();
+  assert.equal(await autoTrips.count(),4);
+  assert.deepEqual(await autoTrips.locator("summary small").filter({hasText:/Heure/}).allTextContents(),
+   ["Heures locales · 07:00 → 10:00","Heure à préciser","Heure à préciser","Heures locales · 15:00 → 19:00"]);
   await nav("Mon voyage");
   await check("parcours-enregistre",".planning-day-counter");
   const nextDay=page.getByRole("button",{name:"Jour suivant",exact:true});

@@ -859,6 +859,9 @@ const fake={
   assert.equal(checked.request.action,"sandbox-availability");
   if(process.env.SPLIT_TEST){
    const stays=checked.pending.filter(x=>x.p_kind==="hotel");
+   const trips=checked.pending.filter(x=>x.p_kind==="transport");
+   assert.equal(trips.length,5);assert.equal(trips[2].p_day,stays[1].p_day);
+   assert(trips[2].p_title.startsWith("Changement d’hôtel"));
    assert.equal(stays.length,2);assert.equal(stays[0].p_day,bookedStage.arrival);assert.equal(stays[0].p_end_day,stays[1].p_day);assert.equal(stays[1].p_end_day,bookedStage.departure);
    assert(stays.every(x=>!x.p_confirmed&&x.p_expense===null));console.log("PASS: split stay");return;
   }
@@ -1150,6 +1153,9 @@ const fake={
    ["exact","2027-05-10","2027-05-20"]);
   if(process.env.TRIP_FIXTURES)fs.writeFileSync(path.join(process.env.TRIP_FIXTURES,"v21.json"),JSON.stringify(airborne.payload));
   const stayDraft=airborne.payload.p_preferences.itinerary_draft;
+  const legs=airborne.pending.filter(x=>x.p_kind==="transport");
+  assert.deepEqual(legs.map(x=>[x.p_day,x.p_end_day]),[["2027-05-10","2027-05-11"],["2027-05-11",null],["2027-05-19",null],["2027-05-19","2027-05-20"]]);
+  assert(legs.every(x=>!x.p_time&&!x.p_confirmed&&x.p_expense===null));
   assert.deepEqual([stayDraft.nights,stayDraft.start,stayDraft.end],[8,"2027-05-11","2027-05-19"]);
   assert.equal(stayDraft.flight_gateway.calendar.outbound.arrival.timezone,"Asia/Tokyo");
   assert.equal(airborne.payload.p_preferences.budget,2900);

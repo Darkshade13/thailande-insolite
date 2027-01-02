@@ -589,3 +589,34 @@ console.log("PASS: curated scenic cover aliases for all three user-reported citi
  assert.deepEqual(circuit.map(x=>[x.code,x.blocks.length]),[["PT",7],["ES",7]]);
  console.log("PASS: country, city, airport and multi-country practical guides");
 }
+
+{
+ const stops=[{id:"a",name:"Tokyo",arrival:"2027-05-11",departure:"2027-05-15"},{id:"b",name:"Kyoto",arrival:"2027-05-15",departure:"2027-05-19"}];
+ const calendar={estimated:true,outbound:{departure:{day:"2027-05-10"},arrival:{day:"2027-05-11"}},inbound:{departure:{day:"2027-05-19"},arrival:{day:"2027-05-20"}}};
+ const draft={stops,flight_gateway:{...M.flightGatewayPlan(stops,{},true),calendar}};
+ const payload={p_trip:{p_id:"trip"},p_preferences:{origin:"Paris",itinerary_draft:draft}};
+ const hotel=(title,day)=>({p_kind:"hotel",p_title:title,p_day:day,p_destination:"a"});
+ let counter=0;
+ const build=()=>M.transportDrafts(payload,[hotel("Second","2027-05-13"),hotel("Premier","2027-05-11")],()=>String(++counter));
+ const rows=build();
+ assert.deepEqual(rows.map(x=>x.p_day),["2027-05-10","2027-05-11","2027-05-13","2027-05-15","2027-05-19","2027-05-19"]);
+ assert.equal(rows[0].p_end_day,"2027-05-11");
+ assert.equal(rows[5].p_end_day,"2027-05-20");
+ assert.match(rows[1].p_title,/Aéroport de Tokyo → Premier/);
+ assert.match(rows[2].p_title,/Premier → Second/);
+ assert.match(rows[3].p_title,/Second → .*Kyoto/);
+ assert.match(rows[4].p_title,/Kyoto → Aéroport de Tokyo/);
+ assert.match(rows[5].p_title,/Tokyo → Paris/);
+ assert(rows.every(x=>x.p_kind==="transport"&&x.p_confirmed===false&&x.p_time===null&&x.p_expense===null));
+ assert.equal(new Set(rows.map(x=>x.p_id)).size,rows.length);
+ const events=rows.map(x=>({kind:x.p_kind,title:x.p_title,notes:x.p_notes}));
+ const adjusted=M.transportSchedule(events,{...calendar,outbound:{...calendar.outbound,departure:{day:"2027-05-10",time:"13:20"}}});
+ assert.equal(adjusted[0].local_time,"13:20");assert.equal(adjusted[1].local_time,null);
+ assert.equal(M.transportSchedule([{...events[0],local_time:"16:00"}],calendar)[0].local_time,"16:00");
+ draft.flight_gateway=M.flightGatewayPlan(stops,{},false);
+ assert.match(build().at(-1).p_title,/Kyoto → Paris/);
+ draft.stops=[{name:"Tokyo",id:"a"}];draft.flight_gateway={};
+ const flexible=M.transportDrafts(payload,[],()=>String(++counter));
+ assert.equal(flexible.length,4);assert(flexible.every(x=>x.p_day===null&&x.p_end_day===null));
+ console.log("PASS: generated transports, local dates, hotel changes, open and round trips, flexible dates");
+}
